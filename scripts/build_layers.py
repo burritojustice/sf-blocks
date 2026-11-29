@@ -689,6 +689,7 @@ def _frame_walk(fa, fb, forward):
 
 
 PART_BRIDGE_M = 150   # 1853 needs 101 m, where its sheet cuts off the south side of Mission Creek
+UNTANGLE_PTS = 8      # loops of up to this many points where the shore crosses itself are cut out
 PART_SPLICE_M = 8     # a pier line whose two ends are this close to the shore becomes part of it
 # the box for a survey of part of the shore: east from its south end, round the frame's northeast corner
 # (west of Yerba Buena Island), north to its west end
@@ -748,6 +749,26 @@ def _crossings(ring):
     return n
 
 
+def _untangle(line, span=UNTANGLE_PTS):
+    """cut out the small loops where a line crosses itself within span points (a jog folded over by the bend
+    and rounding to 5 decimals), keeping the crossing point"""
+    side = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    out, i, cut = list(line), 0, 0
+    while i < len(out) - 3:
+        a, b = out[i], out[i + 1]
+        for j in range(i + 2, min(i + 2 + span, len(out) - 1)):
+            c, d = out[j], out[j + 1]
+            if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+                t = side(c, d, a) / (side(c, d, a) - side(c, d, b))
+                out[i + 1:j + 1] = [(round(a[0] + t * (b[0] - a[0]), 7), round(a[1] + t * (b[1] - a[1]), 7))]; cut += 1
+                break
+        else:
+            i += 1
+    if cut:
+        print(f'    {cut} small loop(s) cut out of the shore', flush=True)
+    return out
+
+
 def _partial_water(survey, feats):
     """Water for a survey of part of the shore, from every line it has (not the sheet edges, already left
     out, or the few pieces past the frame's north edge). The lines, apart from alongshore features, are
@@ -771,7 +792,7 @@ def _partial_water(survey, feats):
     chains, gaps = _chain([c for c, k in lines if k != 'Alongshore feature'], PART_BRIDGE_M)
     if not chains:
         return None
-    shore = chains[0]
+    shore = _untangle(chains[0])
     if (shore[0][1] - shore[0][0]) < (shore[-1][1] - shore[-1][0]):
         shore = shore[::-1]   # north-west end first
     close = lambda sh: sh + [(PART_NE[0][0], sh[-1][1])] + PART_NE + [(sh[0][0], PART_NE[-1][1])]

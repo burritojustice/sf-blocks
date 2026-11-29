@@ -61,13 +61,15 @@ The 1850–52 bay sheet, **T-00352** (North Beach to Hunters Point), sat about 6
 
 The 60 m move fixed T-00352 along the bay front, but not inland: on the same sheet, the Mission Creek marsh and North Beach still sat 25–60 m north of the chart. So after the move, the build bends the sheet:
 
-- **Tie points** are in `data/georef/shoreline_ties.csv`: a spot on the moved 1850–52 line (`lon`, `lat`) and the same feature on the chart (`to_lon`, `to_lat`), with a note. John picked them in the tie picker, an artifact page that shows the chart under NOAA's lines: 167 so far, 166 on T-00352 and one on T-00314 (Fort Mason, as far west as the 1853 chart goes). Ties picked on the bent line are stored as the matching point on the moved line, since the two match vertex for vertex.
+- **Tie points** are in `data/georef/shoreline_ties.csv`: a spot on the moved 1850–52 line (`lon`, `lat`) and the same feature on the chart (`to_lon`, `to_lat`), with a note and `how` (`across`: dragged straight across the line; `free`: matched to a feature; empty for ties made before the picker had the choice). John picked them in the tie picker, an artifact page that shows the chart under NOAA's lines: 222 so far, 208 on T-00352, 13 on the 1853 sheet T-00398 and one on T-00314 (Fort Mason, as far west as the 1853 chart goes). Ties picked on a bent line are stored as the matching point on the line it was bent from, since the two match vertex for vertex. A few T-00352 ties sit on joining lines, which have no sheet of their own; they count for T-00352.
 - **The bend** (`bend_sheets()`) fits a thin-plate spline to a sheet's ties, if it has at least 10 (`BEND_MIN_TIES`), and moves every point of the sheet by it.
   - `BEND_SMOOTH` lets it miss a tie that disagrees with its neighbors, rather than kink.
   - Farther than 300 m from every tie (`BEND_REACH_M`), it holds the value it has at that distance instead of extrapolating. That covers Islais Creek and Hunters Point, south of Pt. San Quentin, which the 1853 chart doesn't reach; they wait for the 1857 chart.
   - Within 150 m of a seam with an unbent sheet (`BEND_EASE_M`), it eases to nothing.
-- **How well it fits:** the bent line passes within 2.7 m of its ties (median), 15 m at most. Holding each tie out in turn and predicting it from the others gives 5 m (median). The ties that disagree most with their neighbors are on the south edge of Mission Creek, where the marsh and water lines are smooth and close together and good ties are hard to find, and Van Ness, at the edge of the ties beside the seam.
-- **Before the bend,** the ties were 29 m off (median): mostly south, and about 20 m west along the waterfront.
+- **How well it fits:** the bent 1850–52 line passes within 2.9 m of its ties (median), 21 m at most. Holding each tie out in turn and predicting it from the others gives 4.7 m (median). The ties that disagree most with their neighbors are on the south edge of Mission Creek, where the marsh and water lines are smooth and close together and good ties are hard to find, and Van Ness, at the edge of the ties beside the seam.
+- **Before the bend,** the ties were 30 m off (median): mostly south, and about 20 m west along the waterfront.
+
+**The 1853 sheet, T-00398,** is bent the same way, straight from NOAA's line (no move first). Its 13 ties were 47 m off before the bend, nearly all of it the same 48 m east: NOAA's tracing of this sheet sits that far east of the chart, a digitizing offset like T-00352's. The bent line passes within 0.2 m of its ties; held out in turn, they're predicted to within 2.7 m (median).
 
 T-00314 (the north shore, Fort Mason west) has a single tie, so it isn't bent yet.
 
@@ -79,6 +81,7 @@ A water area is the shore closed into a ring, with the land left out:
 - **1853 and 1857** cover only part of the waterfront, so `_partial_water()` closes each one with a box to the north and east (`PART_NE`):
   - It chains the lines end to end, bridging gaps of up to 150 m (`PART_BRIDGE_M`).
   - Piers and wharves that touch the shore within 8 m (`PART_SPLICE_M`) are spliced in, so they show as land.
+  - Loops of up to 8 points where the shore crosses itself are cut out first (`_untangle`): a tight jog the bend and rounding can fold over (one, at the foot of Market Street on the bent 1853 line).
   - The ring is checked so it never crosses itself (`_crossings`).
   - Closed loops out in the water become holes (islands, piers standing on their own); loops on land become ponds.
   - A few short stubs that touch nothing stay as lines.
