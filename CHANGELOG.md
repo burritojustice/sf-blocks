@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.11.30.4
+- `shoreline_marsh` also has the 1850–52 and 1853 water with Mission Bay cut out, so see-through water (Block Party over satellite) isn't stacked three deep in the bay.
+
 ## 2026.11.30.3
 - Piers and wharves show as land in the 1850–52 water too, not just 1853 and 1857 (10 of them; the Market Street wharf among them).
 - Piers drawn in pieces (side, end, side) are joined before they're spliced into the shore, and may stop up to 25 m short of it: 5 more piers in 1853 and 1857 show as land.
