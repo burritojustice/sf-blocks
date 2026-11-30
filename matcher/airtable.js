@@ -1,9 +1,9 @@
 // Matcher ↔ Airtable with a personal access token. Self-contained (window.MatcherAirtable), so other pages
 // can copy it; the reading half follows Joiner's js/airtable.js.
 //
-// The token stays in this browser tab (sessionStorage) and is sent only to api.airtable.com. Contact fields
-// (email, phone, street address, attachments, Airtable users) aren't read unless the person ticks them, and
-// nothing from the source table is copied into the geo table except the link back to its record.
+// The token stays in this browser tab (sessionStorage) and is sent only to api.airtable.com. The person picks
+// which fields to read (text fields to start with), and nothing from the source table is copied into the geo
+// table except the link back to its record.
 (function () {
 'use strict';
 
@@ -14,11 +14,11 @@ const CHUNK = 10;                         // records per create / update / delet
 const SCOPES = ['data.records:read', 'data.records:write', 'schema.bases:read', 'schema.bases:write'];
 const TOKEN_URL = 'https://airtable.com/create/tokens';
 
-const SKIP_TYPES = {
-    email: 'email', phoneNumber: 'phone', multipleAttachments: 'attachments', button: 'button',
-    singleCollaborator: 'Airtable user', multipleCollaborators: 'Airtable users', createdBy: 'Airtable user', lastModifiedBy: 'Airtable user',
-};
-const SKIP_NAMES = /(e-?mail|phone|street address|mailing address|home address|^address$|contact info)/i;
+// Fields that can hold a description or a name, read unless unticked. Other readable fields start unticked;
+// linked records (record ids) and buttons can't be read as text at all.
+const TEXT_TYPES = new Set(['singleLineText', 'multilineText', 'richText', 'formula', 'multipleLookupValues', 'rollup',
+    'singleSelect', 'multipleSelects', 'aiText']);
+const NEVER = new Set(['multipleRecordLinks', 'button']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -77,21 +77,13 @@ async function tables(base) {
     return (await call(`/meta/bases/${base}/tables`)).tables || [];
 }
 
-// Which fields to read: text-like fields, minus contact fields unless asked for. Linked records arrive as
-// record ids, so they're left out; lookups and formulas come as their values.
-const NOT_TEXT = new Set(['multipleRecordLinks', 'checkbox', 'multipleAttachments', 'button']);
-function planFields(table, include = []) {
-    const read = [], skipped = [];
-    for (const f of table.fields) {
-        if (NOT_TEXT.has(f.type) && !SKIP_TYPES[f.type]) continue;
-        const why = SKIP_TYPES[f.type] || (SKIP_NAMES.test(f.name) && f.id !== table.primaryFieldId ? 'contact info' : '');
-        if (why && !include.includes(f.name)) skipped.push({ name: f.name, type: f.type, why });
-        else read.push(f);
-    }
-    return { read, skipped };
+// Every field that can be read, and whether it's read to start with.
+function fieldChoices(table) {
+    return table.fields.filter(f => !NEVER.has(f.type))
+        .map(f => ({ name: f.name, type: f.type, on: TEXT_TYPES.has(f.type) || f.id === table.primaryFieldId }));
 }
 const cellText = v => v == null ? '' : Array.isArray(v) ? v.map(cellText).filter(Boolean).join(', ')
-    : typeof v === 'object' ? String(v.name ?? v.text ?? v.email ?? v.url ?? '') : String(v);
+    : typeof v === 'object' ? String(v.name ?? v.text ?? v.value ?? v.email ?? v.url ?? v.filename ?? '') : String(v);
 
 async function listAll(base, table, body, onPage) {
     const out = [];
@@ -106,23 +98,25 @@ async function listAll(base, table, body, onPage) {
     return out;
 }
 
-// A table (or view) as rows of text: { name, headers, rows, ids, table, view, skipped, tables }.
-async function load(link, { include = [], onProgress } = {}) {
+// A table (or view) as rows of text: { name, headers, rows, ids, table, view, tables }. `fields` names the
+// fields to read (default: the ones fieldChoices ticks).
+async function load(link, { fields = null, onProgress } = {}) {
     const all = await tables(link.base);
     const table = link.table ? all.find(t => t.id === link.table) : all[0];
     if (!table) throw new AirtableError('That table isn’t in the base, or the token can’t see it.');
     const view = link.view ? (table.views || []).find(v => v.id === link.view) : null;
     if (link.view && !view) throw new AirtableError('That view isn’t in the table.');
-    const { read, skipped } = planFields(table, include);
-    const recs = await listAll(link.base, table.id, { fields: read.map(f => f.name), ...(view ? { view: view.id } : {}) },
+    const names = new Set(fields || fieldChoices(table).filter(f => f.on).map(f => f.name));
+    const headers = table.fields.filter(f => names.has(f.name) && !NEVER.has(f.type)).map(f => f.name);
+    if (!headers.length) throw new AirtableError('Pick at least one field to read.');
+    const recs = await listAll(link.base, table.id, { fields: headers, ...(view ? { view: view.id } : {}) },
         (n, more) => onProgress?.(n, more));
-    const headers = read.map(f => f.name);
     return {
         name: `${table.name.trim()}${view ? ' · ' + view.name : ''}`,
         headers, ids: recs.map(r => r.id),
         rows: recs.map(r => Object.fromEntries(headers.map(h => [h, cellText(r.fields[h])]))),
         base: link.base, table: { id: table.id, name: table.name.trim(), primaryFieldId: table.primaryFieldId },
-        view: view ? { id: view.id, name: view.name } : null, skipped, include, tables: all,
+        view: view ? { id: view.id, name: view.name } : null, tables: all,
     };
 }
 
@@ -149,6 +143,6 @@ const updateRecords = (base, table, recs, onProgress) => inChunks(recs,
 const deleteRecords = (base, table, ids, onProgress) => inChunks(ids,
     async part => (await call(`/${base}/${table}?${part.map(id => 'records[]=' + encodeURIComponent(id)).join('&')}`, { method: 'DELETE' })).records, onProgress);
 
-window.MatcherAirtable = { parseLink, linkFor, token, listBases, tables, load, planFields, listAll, createTable, createField,
+window.MatcherAirtable = { parseLink, linkFor, token, listBases, tables, load, fieldChoices, listAll, createTable, createField,
     createRecords, updateRecords, deleteRecords, SCOPES, TOKEN_URL, AirtableError };
 })();

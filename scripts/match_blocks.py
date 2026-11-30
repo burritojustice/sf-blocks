@@ -351,6 +351,9 @@ def clean(text):
     t = t.replace("(", ", ").replace(")", ", ")
     t = re.sub(r"\bbtwn\b|\bb/w\b|\bin between\b", "between", t, flags=re.I)
     t = re.sub(r"\bblk\b", "block", t, flags=re.I)
+    # how many blocks something takes ("3-block set up", "a 4-block party") isn't a street; "2100-block of" is
+    t = re.sub(r"\b(?:\d{1,2}|one|two|three|four|five|six)[- ]blocks?\b(?!\s+of\b)", " ", t, flags=re.I)
+    t = re.sub(r"\b(\d{3,5})-(blocks?\s+of)\b", r"\1 \2", t, flags=re.I)   # "2100-block of" reads as "2100 block of"
     return t
 
 
@@ -360,6 +363,9 @@ def street_phrase(st, text):
     stop = {"on", "the", "of", "block", "blocks", "in", "front", "at", "also", "and", "a", "we", "are",
             "repeating", "both", "north", "south", "east", "west", "side", "sf"}
     places = {"park", "plaza", "center", "playground", "garden", "square", "commons"}
+    # dates aren't streets: "March" isn't a misspelled Arch St (an exact street name still counts)
+    when = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+            "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
     best = None
     for n in range(min(5, len(words)), 0, -1):
         for i in range(len(words) - n, -1, -1):
@@ -368,6 +374,8 @@ def street_phrase(st, text):
             if len(win) == 1 and (win[0] in stop or win[0] in SUFFIXES or win[0] in places):
                 continue
             hits, note = st.candidates(win)
+            if note and any(x in when for x in win):
+                continue
             # a window starting with a filler word ("front", "on") only counts if it's exactly a street name
             # ("Front St", "South Van Ness Ave"), never as a fuzzy guess
             if win[0] in stop and not directional and (note or not hits):
@@ -449,8 +457,15 @@ def try_between(st, main_txt, a_txt, b_txt, text, block=None, tail=""):
         blk = st.in_block(street, block)
         if blk and not ({s["cnn"] for s in blk} & {s["cnn"] for s in segs}):
             conf = "low"; notes.append(f"block {block} doesn't match the cross streets; used cross streets")
-    if len(segs) > 12:
-        conf = "low"; notes.append(f"long stretch: {len(segs)} segments")
+    # a long stretch gets a look, but it's often what was asked for (a street closure, a festival): only
+    # very long ones (over 5 km) are low
+    km = sum(s["len"] for s in segs) / 1000
+    if len(segs) > 12 or km > 0.8:
+        if km > 5:
+            conf = "low"
+        elif conf == "high":
+            conf = "medium"
+        notes.append(f"long stretch: {km:.1f} km, {len(segs)} segments")
     return result("between", segs, conf, street, text, a, b, notes)
 
 

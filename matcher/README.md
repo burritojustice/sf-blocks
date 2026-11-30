@@ -26,13 +26,15 @@ For testing without the CDN, `?pyodide=<url>/` loads Pyodide from another copy; 
 
 **Parcels** come from `data/Land_Use_with_Active_Parcel_Information.pmtiles` (PMTiles 4.5.0 reads it): drawn from zoom 15 with the Parcels button and while picking parcels in the fix bar, and decoded at zoom 15 (`ParcelTiles`, `decodeMVT`, the same reader as Block Party's) to list the lots inside polygons. A lot is inside when the middle of its outline is. Rows get `parcels` / `parcel_addresses`; polygon rows of `type` parcel add `blklot`, `landuse` and `homes`. Testing needs a server that answers range requests.
 
-**Learning:** rows fixed on the map can be shared as test cases (`tests/corrections/`, see its README).
+**Points and places:** the fix bar's **Point** drops a point anywhere, and **Place** searches parks, schools, city-owned land and landmarks (`data/layers/lands.geojson`, `schools.geojson`, `data/search/landmarks.json`). A row with no match gets a "Maybe <place>" button when its text names one ("Dolores Park" → Mission Dolores Park). Either one gives the row `type` point or place, its WKT (a point, or the place's outline), the nearest block in `nearby_cnns`, and confidence manual. The matcher itself never returns these, so Matcher's own results still match the command line's.
+
+**Learning:** rows fixed on the map can be shared as test cases (`tests/corrections/`, see its README). A point or place fix goes in as "no match", since the right answer for the street matcher is that it isn't a street.
 
 **Open in Joiner** and **Open in Block Party** pass the results on. Joiner is on the same site, so Matcher opens it, waits for it to start, and hands it the results GeoJSON with `window.Joiner.loadFile`, as if the file had been dropped there; from another site (a local copy, say) it saves the GeoJSON for you to drop instead. Block Party gets the matched blocks and intersections in its link (`#cnn=…`). `?joiner=<url>` and `?blockparty=<url>` point the buttons at other copies.
 
 ## Airtable
 
-**Open from Airtable** takes a personal access token, then a base, table and view (or a pasted Airtable link), and loads the records as rows. Contact fields aren't read (email, phone, street addresses, attachments, Airtable users); the panel lists them, and ticking one reads it, for when the address *is* the location. Linked-record fields are left out. The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
+**Open from Airtable** takes a personal access token, then a base, table and view (or a pasted Airtable link), and loads the records as rows. **Fields to read** lists every field: text fields (text, long text, formulas, lookups, choices) are ticked to start with, and the rest (email, phone, money, dates, files…) aren't; All, None and Text fields set them all at once, and the choice is remembered for that table in this browser. Linked-record fields are left out (they'd come through as record ids). The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
 
 Make the token at https://airtable.com/create/tokens with `data.records:read`, `data.records:write`, `schema.bases:read` and `schema.bases:write`, and add the bases to it.
 
