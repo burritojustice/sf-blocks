@@ -124,6 +124,23 @@ https://allmaps.xyz/{z}/{x}/{y}.png?url=https://burritojustice.github.io/sf-bloc
 
 That works as a raster source in MapLibre. Apps can use it as an overlay, credited "David Rumsey Map Collection".
 
+## The 1857 chart: georeference
+
+`data/georef/uscs-1857/` holds `control_points.csv` (338 points) and `annotation.json` (Allmaps), laid out like the 1853 ones. The chart is David Rumsey's scan [RUMSEY~8~1~239938~5512085](https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~239938~5512085), 11297 × 7822 px at about 0.9 m a pixel, printed with north to the right.
+
+**How the control points were found** (the same steps as 1853; the scripts are in `tools/georef/`, which need numpy and Pillow, unlike the build):
+
+1. Start from the georeference Allmaps already had: 3 points, made in 2022 (`annotations.allmaps.org/images/33bfac893e1eb729`).
+2. `match_streets.py`: for each of about 2,900 intersections with 3 or more legs inside the chart, draw today's streets around it into the scan's pixels at their real widths, slide the drawing up to 45 px, and keep the shift that best matches the chart's white street corridors.
+3. `fit_affine.py`: an affine fit with RANSAC, keeping matches within 10 px; then a second pass from that fit, searching 15 px, keeping matches within 8 px with a score of 0.2 or more. That leaves 337 intersections from Black Point to the Mission, **3.7 m RMS**, 7.1 m at most.
+4. Mission Dolores (the adobe church, which hasn't moved) was added by eye, as a check on the south: the fit put it within 3 m before it was added.
+
+South of Townsend the chart draws streets as dashed survey lines through plowed fields instead of white corridors, and today's freeways sit where there were none, so the matcher finds little there; matching street edges against the dashed lines didn't help either. Second- and third-order fits gain under 0.7 m, so the affine stands. There are no control points out at Potrero Point and Islais Creek, where the fit is stretched furthest: check it against the shore there before trusting it to a few meters.
+
+The georeference Allmaps had masks the chart to the land. This one uses the chart's neat line (the ruled border), so the water and the shoreline stay in.
+
+**Tiles:** `https://allmaps.xyz/{z}/{x}/{y}.png?url=https://burritojustice.github.io/sf-blocks/data/georef/uscs-1857/annotation.json`
+
 ## Using intersections to check alignment
 
 Street intersections are the best way to check these layers, because the city grid laid out in the late 1840s is mostly still there:
