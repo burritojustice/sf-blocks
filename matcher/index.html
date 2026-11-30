@@ -50,13 +50,14 @@
           <div class="saves"><button type="button" class="btn primary" id="at-token-go">Use this token</button></div>
         </div>
         <div id="at-pick" hidden>
-          <p class="hint at-token-row">Using your Airtable token <code id="at-token-id"></code> in this tab. <button type="button" class="btn small ghost" id="at-forget">Forget it</button></p>
+          <div class="at-token-row"><p class="hint">Using your Airtable token in this tab:<br><code id="at-token-id"></code></p><button type="button" class="btn small ghost" id="at-forget">Forget it</button></div>
           <label class="field">Base <select id="at-base"></select></label>
           <label class="field">Table <select id="at-table"></select></label>
           <label class="field">View <select id="at-view"></select></label>
-          <label class="field stack">or paste a link to the table or view
-            <input type="url" id="at-link" placeholder="https://airtable.com/app…/tbl…/viw…">
-          </label>
+          <details class="at-linkrow">
+            <summary>Or paste a link to the table or view</summary>
+            <input type="url" id="at-link" placeholder="https://airtable.com/app…/tbl…/viw…" aria-label="Airtable link">
+          </details>
           <details class="at-fields" id="at-fields" hidden>
             <summary id="at-fields-sum">Fields to read</summary>
             <div class="at-fields-tools"><button type="button" class="btn small ghost" data-at-all="1">All</button><button type="button" class="btn small ghost" data-at-all="0">None</button><button type="button" class="btn small ghost" data-at-all="text">Text fields</button></div>
@@ -173,18 +174,19 @@
         <div class="pick-place" id="pick-place" hidden>
           <input type="search" id="place-q" placeholder="Search parks, schools, city land, landmarks" aria-label="Search places" autocomplete="off">
           <ul id="place-list"></ul>
-        </div></div>
+        </div>
       <div class="pick-buttons">
         <button type="button" class="btn primary" id="pick-use">Use selection</button>
         <button type="button" class="btn" id="pick-none">No match</button>
         <button type="button" class="btn ghost" id="pick-cancel">Cancel</button>
-      </div>
+      </div></div>
     </div>
     <div class="drawer" id="drawer" hidden>
       <div class="drawer-bar">
         <div class="chips" id="chips"></div>
         <input type="search" id="search" placeholder="Search rows" aria-label="Search rows">
         <label class="cols-toggle"><input type="checkbox" id="show-cols" checked> Your columns</label>
+        <button type="button" class="btn small ghost" id="cols-reset" hidden title="Put the columns back in their first order">Reset columns</button>
         <button type="button" class="btn ghost" id="drawer-toggle" aria-expanded="true">Hide table</button>
       </div>
       <div class="table-wrap" id="table-wrap"><table id="table"></table></div>
