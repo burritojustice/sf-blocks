@@ -119,7 +119,8 @@ Not stored; worked out from the data when it's loaded:
 - "100 block of Winfield", "600 - 700 block of Shotwell"
 - "300 Otsego Ave"
 - "Haight and Masonic" (an intersection)
-- a short street on its own ("Coventry Court"), and several blocks in one description
+- "Grant Ave@California St Grant Ave@Clay St … Grant Ave@Pacific Ave" (corners on one street, even run together): the street from the first corner to the last
+- a short street on its own ("Coventry Court"), and several blocks in one description ("Tenderloin on Eddy from Mason to Larkin, Mission on Valencia from 15th to 24th, …"); a piece naming a street and only one cross street ("on Lane to Oakdale") comes back as that corner, marked low
 
 Cross streets are checked against the streets that actually meet the named street, so misspellings and missing suffixes usually resolve. It also handles streets with gaps in the city data (matched by position along the street), directional names ("South Van Ness", "West Portal"), and intersections recorded as two nearby points.
 
@@ -147,8 +148,8 @@ Standard library only; no installs.
 - **Load** a file from Google Drive (a Google Sheet or a file stored there, through Google's picker), a CSV, an Excel workbook (.xlsx or .xls; it opens on the sheet with the most rows), a GeoJSON file, a link (Google Sheets shared to anyone with the link, DataSF datasets, any CSV or GeoJSON link the site allows other pages to load), or rows pasted in.
 - **Polygons:** the table lists them before matching. Delete the ones you don't need, keep some as plain polygons with no matching, and choose blocks only or blocks and intersections.
 - **Pick what to match:** one column that describes each location, or street and cross street columns. Matcher reads the first 80 rows of each column, suggests which hold street names or locations, and labels each column with what it found (the same check as `--suggest`). GeoJSON with polygons matches the blocks and intersections inside each polygon.
-- **Map or Satellite:** switch the background to check a match against the street itself.
-- **Check and fix:** the map and table color each row by confidence, with the ones that need a look first. **Fix** lets you click the right block (shift-click for several) or intersection on the map, or mark a row as no match. Fixed rows say `method: manual`. For polygons, Fix adds or removes blocks and intersections, and the table lists each polygon's parts with a Remove button.
+- **Map or Satellite:** switch the background to check a match against the street itself. On Satellite the labels turn white with a dark outline.
+- **Check and fix:** the map and table color each row by confidence, with the ones that need a look first. **Fix** lets you click blocks or intersections on the map (a click adds one, another click takes it out), pick a point, or pick a park, school, city land or landmark, or mark a row as no match. A row with no match whose text names a place gets a **Maybe …** button, which opens Fix zoomed to that place so you can check it before using it. Rows at exactly the same place get a count on the map and a ×N by their row number; hovering the count lists them, and clicking it steps through them. Fixed rows say `method: manual`. For polygons, Fix adds or removes blocks and intersections, and the table lists each polygon's parts with a Remove button.
 - **Save** a CSV with the same columns the command line writes, GeoJSON, or Excel.
 
 Nothing is uploaded: the file stays in the browser, and the matching runs there with [Pyodide](https://pyodide.org) (Python compiled for the browser). The page loads `scripts/match_blocks.py`, `scripts/match_polygons.py` and `data/streets.json` from this site, so a change to a script reaches Matcher as soon as it's merged. The first visit downloads Python (about 10 MB, cached after that); 4,000 rows take about 10 seconds.
