@@ -94,6 +94,7 @@ NOAA's 1850–52 tracing follows the upland edge of Mission Bay and Mission Cree
 
 - `shoreline_marsh.geojson` (`mission_bay_marsh()`) holds two areas inside `MISSION_BAY`, a convex outline of the bay whose east side runs straight from Steamboat Point to Pt. San Quentin: the 1850–52 water there (`kind` marsh) and the 1853 water there (`kind` water), each clipped with `_clip()` (Sutherland–Hodgman).
 - Apps draw the 1850s water, then the marsh over it, then the 1853 water over the marsh, so Mission Creek's channels show through the marsh. The layer's `draw` is `marsh`.
+- It also holds the 1850–52 and 1853 water with the bay cut out (`kind` outside, `_outside()`: the area outside the outline as slices, one per side, each clipped with the same clipper). An app that draws its water see-through, as Block Party does over satellite, draws these beside the marsh instead of the whole water area under it; stacked, three see-through layers came out nearly solid.
 - Shoreline lines of any survey that are mostly inside the outline get `mission_bay: true` (`tag_mission_bay()`), so apps can show the 1850–52 and 1853 shores there together while showing one survey at a time elsewhere.
 - None of NOAA's tracings has marsh edges inside Mission Bay. The 1850–52 tracing's marsh edges are near Fort Mason; the 1857 tracing's are around Potrero Point and Islais Creek.
 
