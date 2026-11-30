@@ -699,7 +699,8 @@ def _frame_walk(fa, fb, forward):
 
 PART_BRIDGE_M = 150   # 1853 needs 101 m, where its sheet cuts off the south side of Mission Creek
 UNTANGLE_PTS = 8      # loops of up to this many points where the shore crosses itself are cut out
-PART_SPLICE_M = 8     # a pier line whose two ends are this close to the shore becomes part of it
+PIER_JOIN_M = 2       # pier pieces whose ends are this close are joined into one line before splicing
+PART_SPLICE_M = 25    # a pier line whose two ends are this close to the shore becomes part of it
 # the box for a survey of part of the shore: east from its south end, round the frame's northeast corner
 # (west of Yerba Buena Island), north to its west end
 PART_NE = [(-122.35, 37.79), (-122.376, 37.79), (-122.376, 37.817)]
@@ -778,6 +779,36 @@ def _untangle(line, span=UNTANGLE_PTS):
     return out
 
 
+def _splice_piers(shore, pieces, close):
+    """splice pier lines into the shore so piers show as land: each piece whose two ends are within
+    PART_SPLICE_M of the shore replaces the stretch between them, unless it runs along the shore rather than out
+    from it, or the ring (close(shore)) would cross itself. Longest first. Returns the shore and how many were
+    spliced and left."""
+    near = lambda p: min(range(len(shore)), key=lambda i: _m(shore[i], p))
+    spliced = left = 0
+    pieces, _ = _chain(pieces, PIER_JOIN_M) if pieces else ([], [])   # a pier drawn as side, end, side is one line
+    for pc in sorted(pieces, key=len, reverse=True):
+        a, b = near(pc[0]), near(pc[-1])
+        if _m(shore[a], pc[0]) > PART_SPLICE_M or _m(shore[b], pc[-1]) > PART_SPLICE_M:
+            left += 1; continue
+        if b < a:
+            a, b, pc = b, a, pc[::-1]
+        if _len_m(shore[a:b + 1]) > 3 * _len_m(pc) + 50:   # it runs along the shore, not out from it
+            left += 1; continue
+        cand = shore[:a] + pc + shore[b + 1:]
+        if _crossings(close(cand)):
+            left += 1; continue
+        shore = cand; spliced += 1
+    return shore, spliced, left
+
+
+def _wind(rings):
+    """GeoJSON's winding (RFC 7946): the outer ring counterclockwise, holes clockwise. MapLibre fills a hole
+    that winds the same way as its outer ring, so a pier drawn as a ring showed as water."""
+    area = lambda r: sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:]))
+    return [r if (area(r) > 0) == (i == 0) else r[::-1] for i, r in enumerate(rings)]
+
+
 def _partial_water(survey, feats):
     """Water for a survey of part of the shore, from every line it has (not the sheet edges, already left
     out, or the few pieces past the frame's north edge). The lines, apart from alongshore features, are
@@ -808,27 +839,14 @@ def _partial_water(survey, feats):
     if _crossings(close(shore)):
         print(f'  shoreline water {survey}: the shore crosses itself once closed, no water area', flush=True)
         return None
-    near = lambda p: min(range(len(shore)), key=lambda i: _m(shore[i], p))
-    spliced = left = 0
-    for pc in sorted(chains[1:] + [c for c, k in lines if k == 'Alongshore feature'], key=len, reverse=True):
-        a, b = near(pc[0]), near(pc[-1])
-        if _m(shore[a], pc[0]) > PART_SPLICE_M or _m(shore[b], pc[-1]) > PART_SPLICE_M:
-            left += 1; continue
-        if b < a:
-            a, b, pc = b, a, pc[::-1]
-        if _len_m(shore[a:b + 1]) > 3 * _len_m(pc) + 50:   # it runs along the shore, not out from it
-            left += 1; continue
-        cand = shore[:a] + pc + shore[b + 1:]
-        if _crossings(close(cand)):
-            left += 1; continue
-        shore = cand; spliced += 1
+    shore, spliced, left = _splice_piers(shore, chains[1:] + [c for c, k in lines if k == 'Alongshore feature'], close)
     ring = close(shore)
     holes, ponds = [], []
     for lp in loops:
         mid = (sum(p[0] for p in lp) / len(lp), sum(p[1] for p in lp) / len(lp))
         (holes if _in_ring(mid, ring) else ponds).append(lp)
     rnd = lambda r: [[round(x, 6), round(y, 6)] for x, y in r] + [[round(r[0][0], 6), round(r[0][1], 6)]]
-    polys = [[rnd(ring)] + [rnd(h) for h in holes]] + [[rnd(p)] for p in ponds]
+    polys = [_wind([rnd(ring)] + [rnd(h) for h in holes])] + [_wind([rnd(p)]) for p in ponds]
     g = {'type': 'Polygon', 'coordinates': polys[0]} if len(polys) == 1 else {'type': 'MultiPolygon', 'coordinates': polys}
     km = round(_len_m(shore) / 1000, 1)
     print(f'  shoreline water {survey}: one shore of {km} km ({len(gaps)} gaps bridged, the longest {max(gaps, default=0)} m), '
@@ -879,17 +897,27 @@ def shoreline_water(feats):
             if w:
                 out.append(w)
             continue
-        ring = None
+        ring = way = None
         for fw in (True, False):
             r = shore + _frame_walk(fa, fb, fw)[:-1]
             if not _in_ring(WATER_LAND, r):
-                ring = r
+                ring, way = r, fw
                 break
         if not ring:
             print(f'  shoreline water {survey}: couldn\'t close the shore away from land, skipped', flush=True)
             continue
+        # piers (alongshore features) whose two ends touch the shore become part of it, so they show as land
+        piers = []
+        for f in feats:
+            pr, g = f['properties'], f['geometry']
+            if pr['survey'] == survey and pr['kind'] == 'Alongshore feature':
+                piers += [[tuple(p) for p in c] for c in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates']) if len(c) > 1]
+        shore, spliced, left = _splice_piers(shore, piers, lambda sh: sh + _frame_walk(fa, fb, way)[:-1])
+        print(f'  shoreline water {survey}: {spliced} pier lines spliced in, {left} left as lines', flush=True)
+        ring = shore + _frame_walk(fa, fb, way)[:-1]
         ring = [[round(x, 6), round(y, 6)] for x, y in ring]
         ring.append(ring[0])
+        ring = _wind([ring])[0]
         out.append(feat({'type': 'Polygon', 'coordinates': [ring]}, {'survey': survey, 'shore_km': round(sum(_m(p, q) for p, q in zip(shore, shore[1:])) / 1000, 1),
                     'note': 'Water between the surveyed shore and a line out in the bay and ocean; shore gaps up to 1.2 km bridged straight across'}))
         print(f'  shoreline water {survey}: {len(segs)} shore pieces → one shore of {out[-1]["properties"]["shore_km"]} km, closed offshore', flush=True)
@@ -939,7 +967,7 @@ def _clip(g, clip):
             continue
         holes = [h for h in (_clip_ring(r, clip) for r in poly[1:]) if h]
         rnd = lambda r: [[round(x, 6), round(y, 6)] for x, y in r] + [[round(r[0][0], 6), round(r[0][1], 6)]]
-        out.append([rnd(outer)] + [rnd(h) for h in holes])
+        out.append(_wind([rnd(outer)] + [rnd(h) for h in holes]))
     if not out:
         return None
     return {'type': 'Polygon', 'coordinates': out[0]} if len(out) == 1 else {'type': 'MultiPolygon', 'coordinates': out}

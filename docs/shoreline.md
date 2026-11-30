@@ -77,13 +77,14 @@ T-00314 (the north shore, Fort Mason west) has a single tie, so it isn't bent ye
 
 A water area is the shore closed into a ring, with the land left out:
 
-- **1850–52** reaches all the way round, so its shore is closed offshore along a frame (`WATER_FRAME`) that runs well out into the bay and the ocean.
+- **1850–52** reaches all the way round, so its shore is closed offshore along a frame (`WATER_FRAME`) that runs well out into the bay and the ocean. Its piers are spliced in the same way as below (`_splice_piers()`), so they show as land.
 - **1853 and 1857** cover only part of the waterfront, so `_partial_water()` closes each one with a box to the north and east (`PART_NE`):
   - It chains the lines end to end, bridging gaps of up to 150 m (`PART_BRIDGE_M`).
-  - Piers and wharves that touch the shore within 8 m (`PART_SPLICE_M`) are spliced in, so they show as land.
+  - Piers and wharves are spliced in, so they show as land (`_splice_piers()`): pieces that meet end to end within 2 m (`PIER_JOIN_M`) are joined first, since a pier is often drawn as side, end and side, and a pier whose two ends come within 25 m of the shore (`PART_SPLICE_M`) replaces the stretch between them, unless it runs along the shore or the ring would cross itself.
   - Loops of up to 8 points where the shore crosses itself are cut out first (`_untangle`): a tight jog the bend and rounding can fold over (one, at the foot of Market Street on the bent 1853 line).
   - The ring is checked so it never crosses itself (`_crossings`).
   - Closed loops out in the water become holes (islands, piers standing on their own); loops on land become ponds.
+- Every ring is wound the GeoJSON way (`_wind()`): outer rings counterclockwise, holes clockwise. MapLibre fills a hole that winds the same way as its outer ring, which drew 7 of the 1857 piers and one 1853 pier as water.
   - A few short stubs that touch nothing stay as lines.
 - The only real gap is at Mission Creek on the 1853 sheet, about 100 m, where the sheet is cut off.
 
