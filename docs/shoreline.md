@@ -87,6 +87,15 @@ A water area is the shore closed into a ring, with the land left out:
   - A few short stubs that touch nothing stay as lines.
 - The only real gap is at Mission Creek on the 1853 sheet, about 100 m, where the sheet is cut off.
 
+### Mission Bay's marsh
+
+NOAA's 1850–52 tracing follows the upland edge of Mission Bay and Mission Creek, so its water area takes in the marsh. The 1853 tracing follows the edge of the open water instead. Between Steamboat Point and Pt. San Quentin (where the 1853 chart puts them), the space between the two shores is marsh.
+
+- `shoreline_marsh.geojson` (`mission_bay_marsh()`) holds two areas inside `MISSION_BAY`, a convex outline of the bay whose east side runs straight from Steamboat Point to Pt. San Quentin: the 1850–52 water there (`kind` marsh) and the 1853 water there (`kind` water), each clipped with `_clip()` (Sutherland–Hodgman).
+- Apps draw the 1850s water, then the marsh over it, then the 1853 water over the marsh, so Mission Creek's channels show through the marsh. The layer's `draw` is `marsh`.
+- Shoreline lines of any survey that are mostly inside the outline get `mission_bay: true` (`tag_mission_bay()`), so apps can show the 1850–52 and 1853 shores there together while showing one survey at a time elsewhere.
+- None of NOAA's tracings has marsh edges inside Mission Bay. The 1850–52 tracing's marsh edges are near Fort Mason; the 1857 tracing's are around Potrero Point and Islais Creek.
+
 ## The 1853 chart: georeference and names
 
 `data/georef/uscs-1853/` holds:

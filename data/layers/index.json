@@ -225,7 +225,7 @@
    "format": "geojson",
    "geometry": "LineString",
    "features": 460,
-   "bytes": 653087,
+   "bytes": 653942,
    "fields": {
     "id": "number",
     "survey": "text",
@@ -234,7 +234,8 @@
     "sheet": "text",
     "kind": "text",
     "class": "text",
-    "note": "text"
+    "note": "text",
+    "mission_bay": "text"
    },
    "category": "survey",
    "name": "kind",
@@ -317,6 +318,36 @@
    },
    "draw": "water",
    "title": "NOAA historical shoreline surveys (T-sheets): water areas",
+   "dataset": null,
+   "page": "https://shoreline.noaa.gov/t-sheets.html",
+   "data_as_of": null
+  },
+  {
+   "id": "shoreline_marsh",
+   "label": "Mission Bay marsh, 1850s",
+   "file": "shoreline_marsh.geojson",
+   "format": "geojson",
+   "geometry": "Polygon",
+   "features": 2,
+   "bytes": 80767,
+   "fields": {
+    "kind": "text",
+    "survey": "text",
+    "area": "text",
+    "note": "text"
+   },
+   "category": "kind",
+   "name": "kind",
+   "categories": {
+    "marsh": 1,
+    "water": 1
+   },
+   "colors": {
+    "marsh": "#7A7A3A",
+    "water": "#1C7ED6"
+   },
+   "draw": "marsh",
+   "title": "NOAA historical shoreline surveys (T-sheets): Mission Bay marsh",
    "dataset": null,
    "page": "https://shoreline.noaa.gov/t-sheets.html",
    "data_as_of": null

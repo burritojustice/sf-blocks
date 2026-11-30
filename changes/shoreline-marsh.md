@@ -1,0 +1,2 @@
+- New layer `shoreline_marsh`: Mission Bay's marsh in the 1850s, the space between the 1850–52 shore and the 1853 shore from Steamboat Point to Pt. San Quentin, with the 1853 open water to draw over it.
+- Shoreline lines inside Mission Bay are tagged `mission_bay`, so apps can show both surveys' shores there together.
