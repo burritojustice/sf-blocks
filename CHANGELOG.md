@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.11.30.5
+- The 1857 Coast Survey chart is georeferenced to 338 street corners and Mission Dolores (3.7 m RMS), with an Allmaps annotation for map tiles. The matching scripts are in `tools/georef/`.
+
 ## 2026.11.30.4
 - `shoreline_marsh` also has the 1850–52 and 1853 water with Mission Bay cut out, so see-through water (Block Party over satellite) isn't stacked three deep in the bay.
 
