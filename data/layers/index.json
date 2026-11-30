@@ -225,7 +225,7 @@
    "format": "geojson",
    "geometry": "LineString",
    "features": 460,
-   "bytes": 653942,
+   "bytes": 655259,
    "fields": {
     "id": "number",
     "survey": "text",
@@ -235,6 +235,9 @@
     "kind": "text",
     "class": "text",
     "note": "text",
+    "marsh": "text",
+    "marsh_area": "text",
+    "marsh_with": "text",
     "mission_bay": "text"
    },
    "category": "survey",
@@ -245,15 +248,19 @@
     "1853": 112
    },
    "colors": {
-    "1850\u201352": "#1C7ED6",
+    "1850\u201352": "#7048E8",
     "1853": "#E8590C",
-    "1857": "#2F9E44"
+    "1857": "#A61E4D"
    },
    "draw": null,
    "title": "NOAA historical shoreline surveys (T-sheets)",
    "dataset": null,
    "page": "https://shoreline.noaa.gov/t-sheets.html",
-   "data_as_of": null
+   "data_as_of": null,
+   "roles": {
+    "edge": "#4C8C2B",
+    "water": "#1971C2"
+   }
   },
   {
    "id": "chart_1853",
@@ -312,9 +319,9 @@
     "1857": 1
    },
    "colors": {
-    "1850\u201352": "#1C7ED6",
+    "1850\u201352": "#7048E8",
     "1853": "#E8590C",
-    "1857": "#2F9E44"
+    "1857": "#A61E4D"
    },
    "draw": "water",
    "title": "NOAA historical shoreline surveys (T-sheets): water areas",
@@ -329,7 +336,7 @@
    "format": "geojson",
    "geometry": "Polygon",
    "features": 4,
-   "bytes": 217708,
+   "bytes": 217689,
    "fields": {
     "kind": "text",
     "survey": "text",

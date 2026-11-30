@@ -84,12 +84,14 @@ LAYER_INFO = {
     'health': {'label': 'Health care facilities', 'category': 'kind', 'name': 'name'},
     'lands': {'label': 'City-owned land', 'category': 'cat', 'name': 'name'},
     'shoreline': {'label': 'Shoreline 1850–1857', 'category': 'survey', 'name': 'kind',
-                  'colors': {'1850–52': '#1C7ED6', '1853': '#E8590C', '1857': '#2F9E44'}},
+                  # survey colors stay off blue and green: those mean a marsh's water edge and marsh edge (roles)
+                  'colors': {'1850–52': '#7048E8', '1853': '#E8590C', '1857': '#A61E4D'},
+                  'roles': {'edge': '#4C8C2B', 'water': '#1971C2'}},
     'chart_1853': {'label': 'Names on the 1853 chart', 'category': 'kind', 'name': 'name'},
     # draw 'water': apps paint it in the basemap's water color, just above the basemap's water and under its
     # roads, so land that was water then shows as water
     'shoreline_water': {'label': 'Water in the 1850s', 'category': 'survey', 'name': 'survey', 'draw': 'water',
-                        'colors': {'1850–52': '#1C7ED6', '1853': '#E8590C', '1857': '#2F9E44'}},
+                        'colors': {'1850–52': '#7048E8', '1853': '#E8590C', '1857': '#A61E4D'}},
     # draw 'marsh': apps paint the marsh (kind marsh) as marsh and the 1853 water (kind water) over it in the
     # basemap's water color, both over the 1850s water
     'shoreline_marsh': {'label': 'Mission Bay marsh, 1850s', 'category': 'kind', 'name': 'kind', 'draw': 'marsh',
@@ -133,6 +135,8 @@ def write_index():
                        'fields': fields, 'category': info.get('category'), 'name': info.get('name'),
                        'categories': cats(feats, info.get('category')), 'colors': info.get('colors'), 'draw': info.get('draw'),
                        'title': src.get('title'), 'dataset': src.get('id'), 'page': src.get('url'), 'data_as_of': src.get('data_as_of')})
+        if info.get('roles'):
+            layers[-1]['roles'] = info['roles']   # colors by a line's role (the shoreline's marsh edge and water edge)
     out = OUT / 'index.json'
     out.write_text(json.dumps({'_doc': 'Small map layers: data/layers/<file>, GeoJSON, built by scripts/build_layers.py.', 'layers': layers}, indent=1) + '\n')
     print(f'{out.relative_to(ROOT)}: {len(layers)} layers', flush=True)
@@ -634,10 +638,10 @@ def build_shoreline(folder):
         print(f'  shoreline {SHORE_SURVEY[reg]}: {joins} joining lines kept, {edges} sheet edges left out', flush=True)
     if files:
         water = shoreline_water(feats)
-        tag_mission_bay(feats)
+        tag_marsh_lines(feats)
         write('shoreline', feats, files[-1], None)
         write('shoreline_water', water, files[-1], None)
-        write('shoreline_marsh', mission_bay_marsh(water), files[-1], None)
+        write('shoreline_marsh', marsh_areas(water), files[-1], None)
 
 
 # Water areas from the shoreline surveys. A survey of the whole shore (1850–52): its shoreline pieces (mean high
@@ -985,37 +989,58 @@ def _outside(g, clip):
     return {'type': 'MultiPolygon', 'coordinates': polys} if polys else None
 
 
-def mission_bay_marsh(water):
+# Marsh areas: where an earlier survey's water takes in marsh that a later survey shows as open water. Each has a
+# convex outline; the earlier survey's water inside it is marsh, the later survey's water inside it is drawn over
+# the marsh. Only Mission Bay so far; Crissy Field and the marsh south and east of Bernal Heights (Islais Creek,
+# Du Vrees Creek) go here once there are outlines and a later survey for them.
+MARSH_AREAS = [
+    {'name': 'Mission Bay', 'outline': MISSION_BAY, 'marsh': '1850–52', 'water': '1853',
+     'note': 'from Steamboat Point to Pt. San Quentin'},
+]
+
+
+def marsh_areas(water):
     by = {f['properties']['survey']: f for f in water}
     out = []
-    for survey, kind, note in (('1850–52', 'marsh', 'Marsh: inside the 1850–52 shore (the upland edge) and outside the 1853 shore (the open water), from Steamboat Point to Pt. San Quentin'),
-                               ('1853', 'water', 'Open water in 1853, drawn over the marsh')):
-        if survey not in by:
-            continue
-        g = _clip(by[survey]['geometry'], MISSION_BAY)
+    for a in MARSH_AREAS:
+        for survey, kind, note in ((a['marsh'], 'marsh', f"Marsh: inside the {a['marsh']} shore and outside the {a['water']} shore, {a['note']}"),
+                                   (a['water'], 'water', f"Open water in {a['water']}, drawn over the marsh")):
+            if survey in by:
+                g = _clip(by[survey]['geometry'], a['outline'])
+                if g:
+                    out.append(feat(g, {'kind': kind, 'survey': survey, 'area': a['name'], 'note': note}))
+    # each survey's water with every marsh area it's in cut out, so an app can draw the areas' layers side by side
+    # instead of stacked: over satellite, see-through layers stacked in a marsh came out nearly solid
+    for survey in sorted({s for a in MARSH_AREAS for s in (a['marsh'], a['water'])}):
+        g = by.get(survey, {}).get('geometry')
+        for a in MARSH_AREAS:
+            if g and survey in (a['marsh'], a['water']):
+                g = _outside(g, a['outline'])
         if g:
-            out.append(feat(g, {'kind': kind, 'survey': survey, 'area': 'Mission Bay', 'note': note}))
-    # each survey's water with Mission Bay cut out, so an app can draw the bay's layers side by side instead of
-    # stacked: over satellite, see-through layers stacked in the bay came out nearly solid
-    for survey in ('1850–52', '1853'):
-        if survey in by:
-            g = _outside(by[survey]['geometry'], MISSION_BAY)
-            if g:
-                out.append(feat(g, {'kind': 'outside', 'survey': survey, 'area': 'outside Mission Bay',
-                                    'note': 'Water outside Mission Bay, to draw beside the marsh instead of under it'}))
-    print(f'  shoreline marsh: {", ".join(f["properties"]["kind"] for f in out) or "nothing"} in Mission Bay', flush=True)
+            out.append(feat(g, {'kind': 'outside', 'survey': survey, 'area': 'outside the marsh areas',
+                                'note': 'Water outside the marsh areas, to draw beside the marsh instead of under it'}))
+    print(f'  shoreline marsh: {len(MARSH_AREAS)} area(s), {len(out)} features', flush=True)
     return out
 
 
-def tag_mission_bay(feats):
+def tag_marsh_lines(feats):
+    """lines mostly inside a marsh area get its role: marsh 'edge' (the earlier survey's shore, the marsh's upland
+    edge) or 'water' (the later survey's shore, the open water's edge), with marsh_area and marsh_with (the two
+    surveys, '|'-joined), so apps color them by role and show both surveys there together. Mission Bay's lines
+    also keep mission_bay: true, which Block Party v116–v121 read."""
     n = 0
     for f in feats:
-        g = f['geometry']
+        g, pr = f['geometry'], f['properties']
         pts = [p for l in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates']) for p in l]
-        inside = sum(_in_ring(p, MISSION_BAY) for p in pts)
-        if pts and inside * 2 > len(pts):
-            f['properties']['mission_bay'] = True; n += 1
-    print(f'  shoreline: {n} lines in Mission Bay tagged mission_bay', flush=True)
+        for a in MARSH_AREAS:
+            role = 'edge' if pr['survey'] == a['marsh'] else 'water' if pr['survey'] == a['water'] else None
+            if role and pts and sum(_in_ring(p, a['outline']) for p in pts) * 2 > len(pts):
+                pr.update(marsh=role, marsh_area=a['name'], marsh_with=f"{a['marsh']}|{a['water']}")
+                if a['name'] == 'Mission Bay':
+                    pr['mission_bay'] = True
+                n += 1
+                break
+    print(f'  shoreline: {n} lines in marsh areas tagged with their role', flush=True)
 
 
 def main():
