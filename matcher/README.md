@@ -12,6 +12,7 @@ It runs sf-blocks' own `scripts/match_blocks.py` and `scripts/match_polygons.py`
 | `matcher.js` | Reading files and links, guessing columns, sending rows to the worker in batches, the map, the table, fixing on the map, saving |
 | `worker.js` | Loads Pyodide and the scripts, and runs `match_rows`, `match_features`, `manual` and `suggest_columns` |
 | `google-drive.js` | Signing in to Google, Google's file picker, and reading a Google Sheet or a Drive file. Self-contained, so other pages can copy it |
+| `airtable.js` | Reading an Airtable table or view, and writing a geo table back, with a personal access token. Self-contained, like `google-drive.js` |
 | `google.json` | Google Drive settings for each site Matcher runs on |
 | `matcher.css` | Styles |
 
@@ -28,6 +29,24 @@ For testing without the CDN, `?pyodide=<url>/` loads Pyodide from another copy; 
 **Learning:** rows fixed on the map can be shared as test cases (`tests/corrections/`, see its README).
 
 **Open in Joiner** and **Open in Block Party** pass the results on. Joiner is on the same site, so Matcher opens it, waits for it to start, and hands it the results GeoJSON with `window.Joiner.loadFile`, as if the file had been dropped there; from another site (a local copy, say) it saves the GeoJSON for you to drop instead. Block Party gets the matched blocks and intersections in its link (`#cnn=…`). `?joiner=<url>` and `?blockparty=<url>` point the buttons at other copies.
+
+## Airtable
+
+**Open from Airtable** takes a personal access token, then a base, table and view (or a pasted Airtable link), and loads the records as rows. Contact fields aren't read (email, phone, street addresses, attachments, Airtable users); the panel lists them, and ticking one reads it, for when the address *is* the location. Linked-record fields are left out. The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
+
+Make the token at https://airtable.com/create/tokens with `data.records:read`, `data.records:write`, `schema.bases:read` and `schema.bases:write`, and add the bases to it.
+
+**Save to Airtable** writes a geo table, the same shape as the Block Party 2025 and 2026 geo tables:
+
+- One row per place (a cell naming two blocks makes two rows), linked to the record it came from. Nothing else from the source table is copied.
+- `Location` (the primary field), the link, `review`, `source_text` (the whole description read), `matched_text`, `part` / `parts`, Matcher's columns (`type`, `cnn`, `nearby_cnns`, streets, addresses, `supervisor_district`, `nhood`, `wkt`, `confidence`, `method`, `notes`), `latitude` / `longitude` (the middle of the block, or the corner) and `matched_by` (Matcher and sf-blocks versions, and the date).
+- **Write to** a new table (named "<table> geo"; Airtable adds the link field to the source table too) or an existing one. Matcher adds any field an existing table is missing, including the link.
+- **review:** Matcher sets *Matched* (high confidence) or *Needs review* (everything else), and *Fixed* or *Can't place* for rows fixed on the map. A person sets *OK*, *Fixed* or *Can't place* after checking.
+- **Saving again:** records already in the geo table are left alone, or, if asked, their rows are replaced, except those a person marked OK, Fixed or Can't place.
+
+Point Airmapper at the geo table to map it, and use an Airtable record review page filtered to *Needs review* to work through the rest.
+
+OAuth, so people can sign in to Airtable instead of making a token, is planned. It needs a small server, because Airtable doesn't let a browser trade the sign-in code for a token.
 
 ## Google Drive
 

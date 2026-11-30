@@ -2,7 +2,7 @@
 // own Python scripts (run in a worker with Pyodide); show and fix results on a map and in a table; save
 // the enhanced file. Nothing leaves the browser except requests for the map and the libraries.
 'use strict';
-const MATCHER_VERSION = '11';
+const MATCHER_VERSION = '12';
 const BASE = new URL('../', location.href).href;          // the sf-blocks site root
 const STYLE = key => `https://api.protomaps.com/styles/v5/white/en.json?key=${key}`;
 const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.github.io (localhost accepts any key)
@@ -27,6 +27,7 @@ const S = {
     name: '', ext: '',   // file name without extension, and its type
     headers: [], rows: [], features: [], workbook: null,
     drive: null,         // the Google Drive file this came from: {id, name, kind, tabs?}
+    airtable: null,      // the Airtable table this came from: {base, table, view, ids (record id per row), tables}
     showCols: true,      // show the person's other columns in the table
     results: [],         // rows: {key, src, out, fixed}; polygons: {key, index, name, feature, rows, fixed, only}
     polys: [],           // polygons loaded, before matching: {index (in the file), feature, removed, only}
@@ -479,7 +480,8 @@ $('load-another').addEventListener('click', () => { $('load-inputs').hidden = fa
 $('start-over').addEventListener('click', startOver);
 function startOver() {
     reset();
-    Object.assign(S, { kind: null, name: '', ext: '', headers: [], rows: [], features: [], workbook: null, drive: null });
+    Object.assign(S, { kind: null, name: '', ext: '', headers: [], rows: [], features: [], workbook: null, drive: null, airtable: null });
+    $('at-load').hidden = true; $('at-panel').hidden = true; $('at-open').setAttribute('aria-expanded', 'false');
     ['card-match', 'card-results', 'drawer', 'loaded-file'].forEach(id => { $(id).hidden = true; });
     $('load-inputs').hidden = false;
     $('link').value = ''; $('paste').value = '';
@@ -498,6 +500,7 @@ function reveal(el) {
 
 function useRows(headers, rows, name, ext) {
     reset();
+    S.airtable = S.airtableNext || null; S.airtableNext = null;
     Object.assign(S, { kind: 'rows', headers, rows: rows.map(r => Object.fromEntries(headers.map(h => [h, r[h] == null ? '' : String(r[h])]))), features: [], name, ext });
     if (!['xlsx', 'xls', 'xlsm', 'ods', 'gsheet'].includes(ext)) S.workbook = null;
     $('text-opts').hidden = false; $('poly-opts').hidden = true;
@@ -513,7 +516,7 @@ function useRows(headers, rows, name, ext) {
     $('suggest').textContent = 'Looking through the columns…';
     showMode();
     $('card-match').hidden = false;
-    loaded(`${name}${S.drive ? ' (Google Drive)' : ''}`);
+    loaded(`${name}${S.drive ? ' (Google Drive)' : S.airtable ? ' (Airtable)' : ''}`);
     reveal($('card-match'));
     done(`Loaded ${fmt(rows.length)} rows from ${name}. Check the columns, then Match.`);
     suggest(S.rows);
@@ -890,6 +893,7 @@ function showResults(final) {
     findSpelling();
     showLearn();
     $('save-gsheet').hidden = S.drive?.kind !== 'sheet' || S.kind !== 'rows';
+    $('save-airtable').hidden = !S.airtable || S.kind !== 'rows';
 }
 
 function drawChips(c) {
@@ -1759,6 +1763,258 @@ function finishSave(id, sheetId, msg) {
     done(msg, 6000);
 }
 
+// ------------------------------------------------------------------ Airtable
+// Open from Airtable reads a table or view with a personal access token (airtable.js). Save to Airtable
+// writes a geo table: one row per place, linked to its record, with Matcher's columns and a review field.
+// Matcher's own review states are Matched (high) and Needs review (the rest); a person sets OK, Fixed or
+// Can't place, and Matcher never overwrites those. Nothing else from the source table is copied.
+const AT = window.MatcherAirtable;
+const REVIEW = { matched: 'Matched', look: 'Needs review', ok: 'OK', fixed: 'Fixed', cant: "Can't place" };
+const KEEP = new Set([REVIEW.ok, REVIEW.fixed, REVIEW.cant]);
+let atTables = null;                                   // the chosen base's tables (Airtable's schema)
+
+$('at-open').addEventListener('click', () => {
+    const open = $('at-load').hidden;
+    $('at-load').hidden = !open; $('at-open').setAttribute('aria-expanded', String(open));
+    if (open) { atShowToken(); reveal($('at-load')); }
+});
+$('at-load-cancel').addEventListener('click', () => { $('at-load').hidden = true; $('at-open').setAttribute('aria-expanded', 'false'); });
+function atShowToken() {
+    const has = !!AT.token.get();
+    $('at-token-ask').hidden = has; $('at-pick').hidden = !has;
+    if (has && !$('at-base').options.length) atBases();
+}
+$('at-token-go').addEventListener('click', () => {
+    const v = $('at-token').value.trim();
+    if (!v.startsWith('pat')) return done('That doesn’t look like a personal access token (they start with “pat”).', 6000);
+    AT.token.set(v); $('at-token').value = '';
+    atShowToken();
+});
+$('at-token').addEventListener('keydown', e => { if (e.key === 'Enter') $('at-token-go').click(); });
+$('at-forget').addEventListener('click', () => {
+    AT.token.set(''); atTables = null;
+    for (const id of ['at-base', 'at-table', 'at-view']) $(id).innerHTML = '';
+    $('at-skipped').hidden = true; $('at-load-msg').textContent = '';
+    atShowToken();
+});
+const atMsg = text => { $('at-load-msg').textContent = text; };
+const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+
+async function atBases(pick = null) {
+    atMsg('Reading your bases…');
+    try {
+        const bases = await AT.listBases();
+        if (!bases.length) return atMsg('This token can’t see any bases. Add bases to it in Airtable’s token settings.');
+        $('at-base').innerHTML = bases.map(b => opt(b.id, b.name, b.id === pick?.base)).join('');
+        atMsg('');
+        await atBaseTables(pick);
+    } catch (e) { atMsg(e.message); }
+}
+async function atBaseTables(pick = null) {
+    $('at-table').innerHTML = ''; $('at-view').innerHTML = ''; $('at-skipped').hidden = true;
+    try {
+        atTables = await AT.tables($('at-base').value);
+        $('at-table').innerHTML = atTables.map(t => opt(t.id, t.name.trim(), t.id === pick?.table)).join('');
+        atTableViews(pick);
+    } catch (e) { atMsg(e.message); }
+}
+function atTableViews(pick = null) {
+    const t = atTables?.find(x => x.id === $('at-table').value);
+    if (!t) return;
+    $('at-view').innerHTML = opt('', 'All records') + (t.views || []).map(v => opt(v.id, v.name, v.id === pick?.view)).join('');
+    const { skipped } = AT.planFields(t);
+    $('at-skipped').innerHTML = skipped.length ? `<span>Not read, so they stay in Airtable (tick one to match it):</span>` +
+        skipped.map(f => `<label><input type="checkbox" value="${esc(f.name)}"> ${esc(f.name)} <span>(${esc(f.why)})</span></label>`).join('') : '';
+    $('at-skipped').hidden = !skipped.length;
+}
+$('at-base').addEventListener('change', () => atBaseTables());
+$('at-table').addEventListener('change', () => atTableViews());
+$('at-link').addEventListener('change', async () => {
+    const l = AT.parseLink($('at-link').value);
+    if (!l) return atMsg('That isn’t an Airtable link (it should have app… in it).');
+    if (![...$('at-base').options].some(o => o.value === l.base)) return atMsg('This token can’t see that base. Add it in Airtable’s token settings.');
+    $('at-base').value = l.base;
+    await atBaseTables(l);
+    $('at-link').value = '';
+});
+$('at-load-go').addEventListener('click', async () => {
+    const link = { base: $('at-base').value, table: $('at-table').value, view: $('at-view').value || null };
+    if (!link.base || !link.table) return atMsg('Pick a base and a table.');
+    const include = [...$('at-skipped').querySelectorAll('input:checked')].map(i => i.value);
+    $('at-load-go').disabled = true;
+    try {
+        toast('Reading from Airtable…');
+        const got = await AT.load(link, { include, onProgress: n => toast(`Reading from Airtable… ${fmt(n)} records`) });
+        if (!got.rows.length) return done('That table or view has no records.', 6000);
+        S.drive = null;
+        S.airtableNext = { base: got.base, table: got.table, view: got.view, ids: got.ids, tables: got.tables };
+        $('at-load').hidden = true; $('at-open').setAttribute('aria-expanded', 'false');
+        useRows(got.headers, got.rows, got.name, 'airtable');
+    } catch (e) {
+        atMsg(e.message); done(`Couldn't read from Airtable: ${e.message}`, 8000);
+    } finally { $('at-load-go').disabled = false; }
+});
+
+// ---- saving a geo table
+const atGeoName = () => `${S.airtable.table.name} geo`;
+const num0 = { precision: 0 }, num6 = { precision: 6 };
+function geoFieldSpecs(linkName) {
+    return [
+        { name: 'Location', type: 'singleLineText', description: 'The place as matched: street and cross streets, or the corner' },
+        { name: linkName, type: 'multipleRecordLinks', options: { linkedTableId: S.airtable.table.id }, description: 'The record this place came from' },
+        { name: 'review', type: 'singleSelect', description: 'Matched and Needs review come from Matcher. Set OK, Fixed or Can’t place after checking, and Matcher leaves the row alone.',
+          options: { choices: [{ name: REVIEW.look, color: 'yellowLight2' }, { name: REVIEW.matched, color: 'blueLight2' }, { name: REVIEW.ok, color: 'greenLight2' },
+              { name: REVIEW.fixed, color: 'purpleLight2' }, { name: REVIEW.cant, color: 'grayLight2' }] } },
+        { name: 'source_text', type: 'multilineText', description: 'The whole description Matcher read from the record' },
+        { name: 'matched_text', type: 'multilineText', description: 'The part of it this row came from' },
+        { name: 'part', type: 'number', options: num0 }, { name: 'parts', type: 'number', options: num0 },
+        { name: 'type', type: 'singleLineText' }, { name: 'cnn', type: 'singleLineText', description: 'CNN(s) of the block(s) or corner(s), separated by ;' },
+        { name: 'nearby_cnns', type: 'singleLineText', description: 'For corners: the blocks touching it' },
+        { name: 'street', type: 'singleLineText' }, { name: 'from_street', type: 'singleLineText' }, { name: 'to_street', type: 'singleLineText' },
+        { name: 'address_low', type: 'number', options: num0 }, { name: 'address_high', type: 'number', options: num0 },
+        { name: 'address_ranges', type: 'singleLineText' }, { name: 'supervisor_district', type: 'singleLineText' }, { name: 'nhood', type: 'singleLineText' },
+        { name: 'wkt', type: 'multilineText', description: 'LINESTRING / MULTILINESTRING for blocks, POINT / MULTIPOINT for corners (WGS84)' },
+        { name: 'latitude', type: 'number', options: num6, description: 'Middle of the block, or the corner' }, { name: 'longitude', type: 'number', options: num6 },
+        { name: 'confidence', type: 'singleSelect', options: { choices: ['high', 'medium', 'low', 'none', 'manual'].map(name => ({ name })) } },
+        { name: 'method', type: 'singleLineText' }, { name: 'notes', type: 'multilineText' },
+        { name: 'matched_by', type: 'singleLineText', description: 'Matcher and sf-blocks versions, and the date' },
+    ];
+}
+// The middle of a block (the middle vertex, or halfway between the two middle ones), or the corner.
+function midOfWkt(wkt) {
+    const g = parseWkt(wkt);
+    if (!g) return null;
+    if (g.type === 'Point') return g.coordinates;
+    if (g.type === 'MultiPoint') return g.coordinates[0];
+    const l = g.type === 'LineString' ? g.coordinates : g.coordinates[0], h = l.length / 2;
+    return l.length % 2 ? l[(l.length - 1) / 2] : [(l[h - 1][0] + l[h][0]) / 2, (l[h - 1][1] + l[h][1]) / 2];
+}
+function locationText(o) {
+    if (o.type === 'block') return o.from_street ? `${o.street}, ${o.from_street}${o.to_street ? ` to ${o.to_street}` : ''}` : o.street;
+    if (o.type === 'intersection') return o.from_street ? `${o.street} & ${o.from_street}` : o.street;
+    if (o.type === 'parcel') return `Parcel ${o.blklot || ''} ${o.street || ''}`.trim();
+    return `No match: ${String(o.matched_text || '').slice(0, 80)}`;
+}
+function reviewOf(r) {
+    if (r.fixed) return r.out.confidence === 'none' ? REVIEW.cant : REVIEW.fixed;
+    return r.out.confidence === 'high' ? REVIEW.matched : REVIEW.look;
+}
+function geoRecord(r, linkName, by) {
+    const o = r.out, mid = midOfWkt(o.wkt), n = v => v === '' || v == null ? null : Number(v);
+    return {
+        Location: locationText(o), [linkName]: [S.airtable.ids[r.src]], review: reviewOf(r),
+        source_text: describe(S.rows[r.src]), matched_text: o.matched_text || '', part: n(o.part), parts: n(o.parts),
+        type: o.type || '', cnn: String(o.cnn ?? ''), nearby_cnns: String(o.nearby_cnns ?? ''),
+        street: o.street || '', from_street: o.from_street || '', to_street: o.to_street || '',
+        address_low: n(o.address_low), address_high: n(o.address_high), address_ranges: o.address_ranges || '',
+        supervisor_district: String(o.supervisor_district ?? ''), nhood: o.nhood || '', wkt: o.wkt || '',
+        latitude: mid ? +mid[1].toFixed(6) : null, longitude: mid ? +mid[0].toFixed(6) : null,
+        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', matched_by: by,
+    };
+}
+// The geo table's link to the source table, if it has one.
+const linkTo = (t, srcId) => t.fields.find(f => f.type === 'multipleRecordLinks' && f.options?.linkedTableId === srcId);
+let atExisting = null;                                 // {dest, bySrc: Map(source record id -> [{id, review}])} for the table picked
+
+$('save-airtable').addEventListener('click', async () => {
+    $('at-panel').hidden = false; $('at-msg').textContent = '';
+    try { S.airtable.tables = await AT.tables(S.airtable.base); } catch (e) { $('at-msg').textContent = e.message; }
+    const src = S.airtable.table.id, tabs = S.airtable.tables.filter(t => t.id !== src);
+    const linked = tabs.filter(t => linkTo(t, src)), other = tabs.filter(t => !linkTo(t, src));
+    const guess = linked.find(t => /geo/i.test(t.name)) || null;
+    $('at-dest').innerHTML = opt('', 'A new table', !guess) +
+        (linked.length ? `<optgroup label="Linked to ${esc(S.airtable.table.name)}">${linked.map(t => opt(t.id, t.name.trim(), t === guess)).join('')}</optgroup>` : '') +
+        (other.length ? `<optgroup label="Other tables">${other.map(t => opt(t.id, t.name.trim())).join('')}</optgroup>` : '');
+    $('at-newname').value = atGeoName();
+    await atDestChanged();
+    reveal($('at-panel'));
+});
+$('at-cancel').addEventListener('click', () => { $('at-panel').hidden = true; });
+$('at-dest').addEventListener('change', atDestChanged);
+async function atDestChanged() {
+    const dest = $('at-dest').value, src = S.airtable.table;
+    $('at-newname-field').hidden = !!dest; $('at-existing').hidden = true; atExisting = null;
+    const places = S.results.length, recs = new Set(S.results.map(r => r.src)).size;
+    $('at-what').textContent = `${fmt(places)} ${places === 1 ? 'place' : 'places'} from ${fmt(recs)} ${recs === 1 ? 'record' : 'records'}, one row each, linked to its record in ${src.name}. ` +
+        `High matches are marked ${REVIEW.matched}; the rest ${REVIEW.look}. Nothing else from ${src.name} is copied.` +
+        (dest ? '' : ` Airtable adds a link field to ${src.name} too.`);
+    if (!dest) return;
+    const t = S.airtable.tables.find(x => x.id === dest), lf = linkTo(t, src.id);
+    if (!lf) { $('at-what').textContent += ` ${t.name.trim()} has no link to ${src.name} yet; Matcher adds one.`; return; }
+    try {
+        $('at-msg').textContent = `Reading ${t.name.trim()}…`;
+        const there = await AT.listAll(S.airtable.base, dest, { fields: [lf.name, ...(t.fields.some(f => f.name === 'review') ? ['review'] : [])] });
+        const bySrc = new Map();
+        for (const x of there) for (const id of x.fields[lf.name] || []) {
+            if (!bySrc.has(id)) bySrc.set(id, []);
+            bySrc.get(id).push({ id: x.id, review: typeof x.fields.review === 'string' ? x.fields.review : x.fields.review?.name || '' });
+        }
+        atExisting = { dest, bySrc };
+        const here = new Set(S.airtable.ids.filter(id => bySrc.has(id))).size;
+        $('at-msg').textContent = '';
+        if (here) {
+            $('at-existing-n').textContent = `${fmt(here)} of these ${here === 1 ? 'record is' : 'records are'} already in ${t.name.trim()}:`;
+            $('at-existing').hidden = false;
+        }
+    } catch (e) { $('at-msg').textContent = e.message; }
+}
+
+$('at-go').addEventListener('click', async () => {
+    const btn = $('at-go'); btn.disabled = true;
+    try { await atSave(); }
+    catch (e) { $('at-msg').textContent = `Couldn't save: ${e.message}`; done(`Couldn't save to Airtable: ${e.message}`, 9000); }
+    finally { btn.disabled = false; }
+});
+async function atSave() {
+    const A = S.airtable, src = A.table;
+    let dest = $('at-dest').value, t, created = false;
+    toast('Saving to Airtable…');
+    if (!dest) {
+        const name = $('at-newname').value.trim() || atGeoName();
+        if (A.tables.some(x => x.name.trim().toLowerCase() === name.toLowerCase())) throw new Error(`there's already a table called ${name}. Pick it under Write to, or choose another name.`);
+        t = await AT.createTable(A.base, name, geoFieldSpecs(src.name),
+            `One row per place named in ${src.name}, matched to San Francisco street blocks (CNNs) by sf-blocks' Matcher. No contact details are stored here.`);
+        dest = t.id; created = true;
+    } else {
+        t = A.tables.find(x => x.id === dest);
+        // fields the geo table is missing (and the link to the source table) get added
+        const have = new Set(t.fields.map(f => f.name.toLowerCase())), lf = linkTo(t, src.id);
+        for (const f of geoFieldSpecs(lf?.name || src.name)) {
+            if (f.name === 'Location' && !have.has('location')) continue;   // the primary field takes the Location text
+            if (f.type === 'multipleRecordLinks' && lf) continue;
+            if (!have.has(f.name.toLowerCase())) { toast(`Adding the ${f.name} field to ${t.name.trim()}…`); await AT.createField(A.base, dest, f); }
+        }
+        t = (await AT.tables(A.base)).find(x => x.id === dest);
+    }
+    const lf = linkTo(t, src.id), primary = t.fields.find(f => f.id === t.primaryFieldId);
+    const by = `Matcher ${MATCHER_VERSION} · sf-blocks ${S.version || '?'} · ${new Date().toISOString().slice(0, 10)}`;
+    const bySrc = (!created && atExisting?.dest === dest) ? atExisting.bySrc : new Map();
+    const again = document.querySelector('input[name=at-again]:checked').value;
+    const keep = new Set(), drop = [];
+    for (const [id, list] of bySrc) {
+        if (again === 'skip' || list.some(x => KEEP.has(x.review))) keep.add(id);
+        else drop.push(...list.map(x => x.id));
+    }
+    const rows = S.results.slice().sort((a, b) => a.src - b.src || a.out.part - b.out.part)
+        .filter(r => A.ids[r.src] && !keep.has(A.ids[r.src]))
+        .map(r => {
+            const rec = geoRecord(r, lf.name, by);
+            if (primary && primary.name !== 'Location') { rec[primary.name] = rec.Location; delete rec.Location; }
+            return rec;
+        });
+    if (drop.length) await AT.deleteRecords(A.base, dest, drop, (i, n) => toast(`Replacing rows in ${t.name.trim()}…`, i / n));
+    if (rows.length) await AT.createRecords(A.base, dest, rows, (i, n) => toast(`Saving to Airtable… ${fmt(i)} of ${fmt(n)} rows`, i / n));
+    const left = new Set(A.ids.filter(id => keep.has(id))).size;
+    const msg = `Wrote ${fmt(rows.length)} ${rows.length === 1 ? 'row' : 'rows'} to ${t.name.trim()}${created ? ' (new table)' : ''}` +
+        (drop.length ? `, replacing ${fmt(drop.length)}` : '') + (left ? `. Left ${fmt(left)} ${left === 1 ? 'record as it was' : 'records as they were'}` : '') + '.';
+    const link = `${esc(msg)} <a href="${esc(AT.linkFor({ base: A.base, table: dest }))}" target="_blank" rel="noopener">Open it in Airtable</a>`;
+    A.tables = await AT.tables(A.base);
+    if (created) { $('at-dest').insertAdjacentHTML('beforeend', opt(dest, t.name.trim())); $('at-dest').value = dest; }
+    await atDestChanged();
+    $('at-msg').innerHTML = link;
+    done(msg, 6000);
+}
+
 // ------------------------------------------------------------------ open in Joiner / Block Party
 // Both apps live on the same site as Matcher, so Matcher can hand Joiner the results directly: it opens
 // Joiner, waits for it to start, and gives it the GeoJSON as a file, as if it had been dropped there.
@@ -1814,6 +2070,6 @@ $('save-xlsx').addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------------ test hook
-window.Matcher = { state: S, engine, get map() { return map; }, version: MATCHER_VERSION, outputRows, describe };
+window.Matcher = { state: S, engine, get map() { return map; }, version: MATCHER_VERSION, outputRows, describe, geoRecord };
 
 startMap();

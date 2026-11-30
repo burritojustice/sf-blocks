@@ -202,3 +202,15 @@ td.mono { white-space: nowrap; }
 .maplibregl-ctrl-group.parcels-switch button { width: auto; height: auto; display: block; font: 600 12px/1 var(--body); padding: 8px 10px; border: 0; background: var(--paper); color: var(--muted); cursor: pointer; }
 .maplibregl-ctrl-group.parcels-switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .check { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
+
+/* Airtable: open from a base, save a geo table back */
+.open-from { display: flex; gap: 6px; flex-wrap: wrap; }
+.open-from .btn { flex: 1 1 150px; }
+.btn.airtable { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.airtable::before { content: ""; width: 15px; height: 13px; background: linear-gradient(135deg, #fcb400 0 33%, #18bfff 33% 66%, #f82b60 66%); clip-path: polygon(50% 0, 100% 22%, 50% 44%, 0 22%, 0 40%, 46% 62%, 46% 100%, 0 78%); }
+.field.stack { flex-direction: column; align-items: stretch; gap: 4px; }
+.field.stack input { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--paper); }
+.at-token-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 0; }
+#at-skipped { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+#at-skipped label { display: flex; gap: 6px; align-items: center; }
+#at-load code { font-size: 11.5px; }
