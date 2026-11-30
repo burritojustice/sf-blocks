@@ -88,14 +88,14 @@ A water area is the shore closed into a ring, with the land left out:
   - A few short stubs that touch nothing stay as lines.
 - The only real gap is at Mission Creek on the 1853 sheet, about 100 m, where the sheet is cut off.
 
-### Mission Bay's marsh
+### Marsh areas (Mission Bay so far)
 
-NOAA's 1850–52 tracing follows the upland edge of Mission Bay and Mission Creek, so its water area takes in the marsh. The 1853 tracing follows the edge of the open water instead. Between Steamboat Point and Pt. San Quentin (where the 1853 chart puts them), the space between the two shores is marsh.
+NOAA's 1850–52 tracing follows the upland edge of Mission Bay and Mission Creek, so its water area takes in the marsh. The 1853 tracing follows the edge of the open water instead. Between Steamboat Point and Pt. San Quentin (where the 1853 chart puts them), the space between the two shores is marsh. Crissy Field and the marsh south and east of Bernal Heights (Islais Creek, Du Vrees Creek) work the same way, with an earlier survey's marsh under a later survey's water; they'll join once they have outlines and a later survey.
 
-- `shoreline_marsh.geojson` (`mission_bay_marsh()`) holds two areas inside `MISSION_BAY`, a convex outline of the bay whose east side runs straight from Steamboat Point to Pt. San Quentin: the 1850–52 water there (`kind` marsh) and the 1853 water there (`kind` water), each clipped with `_clip()` (Sutherland–Hodgman).
-- Apps draw the 1850s water, then the marsh over it, then the 1853 water over the marsh, so Mission Creek's channels show through the marsh. The layer's `draw` is `marsh`.
-- It also holds the 1850–52 and 1853 water with the bay cut out (`kind` outside, `_outside()`: the area outside the outline as slices, one per side, each clipped with the same clipper). An app that draws its water see-through, as Block Party does over satellite, draws these beside the marsh instead of the whole water area under it; stacked, three see-through layers came out nearly solid.
-- Shoreline lines of any survey that are mostly inside the outline get `mission_bay: true` (`tag_mission_bay()`), so apps can show the 1850–52 and 1853 shores there together while showing one survey at a time elsewhere.
+- **`MARSH_AREAS`** lists each area: a convex outline, the survey whose water is marsh there, and the later survey whose water is drawn over it. Mission Bay's outline (`MISSION_BAY`) runs straight from Steamboat Point to Pt. San Quentin on its east side.
+- **`shoreline_marsh.geojson`** (`marsh_areas()`) holds, for each area, the earlier survey's water inside the outline (`kind` marsh) and the later survey's (`kind` water), clipped with `_clip()` (Sutherland–Hodgman), plus each survey's water with every area it's in cut out (`kind` outside, `_outside()`: the area outside an outline as slices, one per side). Apps draw the water outside, the marsh, then the later water over the marsh, side by side instead of stacked, so they stay see-through over satellite. The layer's `draw` is `marsh`.
+- **Shoreline lines inside an area get a role** (`tag_marsh_lines()`): `marsh: edge` for the earlier survey's shore (the marsh's upland edge), `marsh: water` for the later survey's (the open water's edge), with `marsh_area` and `marsh_with` (the two surveys, `|`-joined). Apps color them by role, the same in every area: green for a marsh edge, blue for a water's edge (the index's `roles`). They show both surveys there together, while showing one survey at a time elsewhere. Mission Bay's lines also keep `mission_bay: true` for older Block Party versions.
+- **Survey colors stay off blue and green,** which belong to the roles: 1850–52 violet, 1853 orange, 1857 dark red.
 - None of NOAA's tracings has marsh edges inside Mission Bay. The 1850–52 tracing's marsh edges are near Fort Mason; the 1857 tracing's are around Potrero Point and Islais Creek.
 
 ## The 1853 chart: georeference and names
