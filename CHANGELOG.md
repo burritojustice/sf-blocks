@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.11.30
+- The 1850–52 bay sheet is bent onto 208 tie points John picked from the bent line to the 1853 chart, along Mission Lagoon, Mission Creek and the Mission Bay marsh (77 more on 2026-11-27 and 14 on 2026-11-29). The line there moves a few meters onto the chart's edges.
+- The 1853 shoreline is bent onto the 1853 chart too, from 13 ties: NOAA's tracing of it sat about 48 m east of the chart.
+- The 1853 water area copes with a tiny loop where the bent shore folds over itself (at the foot of Market Street), instead of being left out.
+- The tie list has a `how` column: straight across the line or matched to a feature.
+
 ## 2026.11.26
 - The 1850–52 bay sheet (T-00352) is now bent onto the 1853 chart after its 60 m move, using the tie points John picked between the line and the chart (`data/georef/shoreline_ties.csv`). North Beach and the Mission Creek marsh move 25–60 m south, onto the chart. The bent line passes within about 2 m of the ties (median). The water areas are rebuilt to match.
 - `docs/shoreline.md` links NOAA's InPort records for the three surveys, sums up how NOAA made the lines, and explains what is aligned to what.
