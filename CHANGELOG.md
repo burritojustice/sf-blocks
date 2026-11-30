@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.11.30.8
+- Matcher: a long stretch ("Harrison St between 24th and 16th", 1.8 km) is medium with a "long stretch" note, not low; only stretches over 5 km are low.
+- Matcher: "3-block set up" and "4-block party" aren't read as 3rd or 4th St, month and weekday names aren't fuzzy-matched to streets ("March" isn't Arch St), and "2100-block of Mission" reads as the 2100 block.
+- Matcher's table: Fix is the first column and stays put when the table scrolls sideways; long values wrap, and a long CNN list shows its first 8 and a count.
+- Matcher's map: hovering a table row lights up its blocks; the hover popup starts with the row's organization, name and project title when the file has those columns.
+- Matcher's fix: Point drops a point anywhere, and Place searches parks, schools, city land and landmarks. Rows with no match get a "Maybe <place>" button when their text names one.
+- Matcher's Airtable panel: Fields to read lists every field to tick or untick (text fields to start with), remembered per table.
+
 ## 2026.11.30.7
 - Marsh areas are a list (`MARSH_AREAS`), ready for Crissy Field and the Islais / Du Vrees Creek marsh; Mission Bay is the first.
 - Shoreline lines inside a marsh area are tagged with their role (`marsh`: `edge` or `water`, with `marsh_area` and `marsh_with`), so apps color every marsh the same way: green marsh edge, blue water's edge (`roles` in the layer index).
