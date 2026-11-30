@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.11.30.2
+- New layer `shoreline_marsh`: Mission Bay's marsh in the 1850s, the space between the 1850–52 shore and the 1853 shore from Steamboat Point to Pt. San Quentin, with the 1853 open water to draw over it.
+- Shoreline lines inside Mission Bay are tagged `mission_bay`, so apps can show both surveys' shores there together.
+
 ## 2026.11.30
 - The 1850–52 bay sheet is bent onto 208 tie points John picked from the bent line to the 1853 chart, along Mission Lagoon, Mission Creek and the Mission Bay marsh (77 more on 2026-11-27 and 14 on 2026-11-29). The line there moves a few meters onto the chart's edges.
 - The 1853 shoreline is bent onto the 1853 chart too, from 13 ties: NOAA's tracing of it sat about 48 m east of the chart.
