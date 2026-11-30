@@ -285,8 +285,13 @@ class Streets:
         if D == math.inf:
             return self.between_by_position(street, a, b)
         tol = D * 1.3 + 25
-        out = [s for s in segs if min(dA.get(sn(s["fn"]), math.inf) + s["len"] + dB.get(sn(s["tn"]), math.inf),
-                                      dA.get(sn(s["tn"]), math.inf) + s["len"] + dB.get(sn(s["fn"]), math.inf)) <= tol]
+        # a block past either end isn't between them: both of its ends have to be no farther from each cross
+        # street than the cross streets are from each other (the 1.3x leeway is for split roadways, and on a
+        # long stretch it was big enough to take in the block beyond each end)
+        inside = lambda n: dA.get(sn(n), math.inf) <= D + 30 and dB.get(sn(n), math.inf) <= D + 30
+        out = [s for s in segs if inside(s["fn"]) and inside(s["tn"])
+               and min(dA.get(sn(s["fn"]), math.inf) + s["len"] + dB.get(sn(s["tn"]), math.inf),
+                       dA.get(sn(s["tn"]), math.inf) + s["len"] + dB.get(sn(s["fn"]), math.inf)) <= tol]
         return out, D
 
     def between_by_position(self, street, a, b):
@@ -469,10 +474,72 @@ def try_between(st, main_txt, a_txt, b_txt, text, block=None, tail=""):
     return result("between", segs, conf, street, text, a, b, notes)
 
 
+def at_list(st, low, raw):
+    """Corners listed with '@' that share one street, often run together when a sheet drops the line breaks:
+    "Grant Ave@California St Grant Ave@Sacramento St ... Grant Ave@Pacific Ave" -> Grant from the first cross
+    street to the last."""
+    toks = [re.sub(r"[\s,;]+", " ", t).strip() for t in low.split("@")]
+    if len(toks) < 4:
+        return None
+    for k in (3, 2, 1):
+        main = " ".join(toks[0].split()[-k:])
+        mid = toks[1:-1]
+        if len(main) < 3 or not all(t.endswith(" " + main) for t in mid):
+            continue
+        streets, note, _ = street_phrase(st, main)
+        crosses = [t[: -len(main)].strip() for t in mid] + [toks[-1]]
+        for street in sorted(streets or ()):
+            hits = [st.match_cross(street, c) for c in crosses]
+            ok = [h for h in hits if h[0]]
+            if len(ok) < max(2, len(crosses) - 1):
+                continue
+            segs, D = st.between(street, ok[0][0], ok[-1][0])
+            if not segs:
+                continue
+            missed = [c for c, h in zip(crosses, hits) if not h[0]]
+            notes = [note, f"read {len(crosses)} corners on {street} as one stretch, {ok[0][0]} to {ok[-1][0]}",
+                     *[h[1] for h in ok if h[1]], *([f"no corner found for: {', '.join(missed)}"] if missed else [])]
+            return [result("corners", segs, "medium" if not missed else "low", street, raw, ok[0][0], ok[-1][0], notes)]
+    return None
+
+
+def loose_ends(st, low, used):
+    """Comma-separated pieces the between pass didn't take that still name a street and one cross street:
+    "Bayview on Lane to Oakdale" -> the corner where the street reaches it, marked low (only one end is named)."""
+    out = []
+    for m in re.finditer(r"[^,;\n]+", low):
+        if any(m.start() < e and s < m.end() for s, e in used):
+            continue
+        piece = m.group(0)
+        # "Bayview on Lane to Oakdale": the street is after "on" (Bayview is the neighborhood, and a street too)
+        body = re.split(r"\bon\s+", piece.strip())[-1]
+        q = re.search(r"(?:^|\bthen\s+)(?P<main>[a-z0-9' .\-]+?)\s+(?:to|until|up to)\s+(?P<b>[a-z0-9' .\-]+?)(?=\s+(?:and|then|with)\b|$)", body)
+        if not q:
+            continue
+        streets, note, _ = street_phrase(st, q.group("main"))
+        if not streets:      # "on Lane": a street whose name is also a suffix
+            streets, note, _ = street_phrase(st, q.group("main") + " st")
+        for a in sorted(streets or ()):
+            b, nb = st.match_cross(a, q.group("b"))
+            nodes = st.intersection(a, b) if b else None
+            if nodes:
+                segs = [s for s in st.by_street[a] + st.by_street[b] if s["fn"] in nodes or s["tn"] in nodes]
+                r = result("intersection", segs, "low", a, piece, b, "",
+                           [note, nb, f"only one end named: {a} up to {b}; check where it starts"])
+                r["nodes"] = sorted(nodes)
+                out.append(r)
+                break
+    return out
+
+
 def parse(st, raw):
     text = clean(raw)
     low = text.lower()
     found = []
+    if low.count("@") >= 3:
+        r = at_list(st, low, raw)
+        if r:
+            return r
 
     # 1. "<street> between A and B" (also "from A to B", "A to B" after a comma), any number of times
     pat = re.compile(
@@ -496,9 +563,12 @@ def parse(st, raw):
             block = int(mb2.group(1)) // 100 * 100
             main = re.sub(r"\d+\s*block", " ", main)
         tail = low[m.start("a"):m.end("b") + 60]
-        r = try_between(st, main, m.group("a"), m.group("b"), m.group(0), block, tail=re.split(r"[.;\n(]", tail)[0])
+        # a street part that ran across commas ("..., excelsior on mission from silver to geneva") starts this
+        # match at its last piece, so the text before it is left for the other passes
+        cut = m.start("main") + (m.group("main").rfind(",") + 1 if not block and "," in m.group("main") else 0)
+        r = try_between(st, main, m.group("a"), m.group("b"), low[cut:m.end()], block, tail=re.split(r"[.;\n(]", tail)[0])
         if r:
-            found.append(r); used.append(m.span())
+            found.append(r); used.append((cut, m.end()))
     # "Grant Ave, Broadway to California" / "Java Street (Masonic and Buena Vista Ave West)"
     if not found:
         for m in re.finditer(r"(?P<main>[a-z0-9' .\-]{2,40}?)\s*[,(]\s*(?P<a>[a-z0-9' .\-]{2,40}?)\s+" + CONNECT +
@@ -516,7 +586,8 @@ def parse(st, raw):
         return [result("none", [], "none", "", raw[:80], notes=["lists several streets or places; needs a person to read it"])]
     good = [r for r in found if r["segs"]]
     if good:
-        return good
+        extra = loose_ends(st, low, used)
+        return sorted(good + extra, key=lambda r: low.find(r["text"].lower()))
     failed_between = found          # reported only if nothing else works
 
     # 2. block numbers: "100 block of Winfield", "600 - 700 block of Shotwell", "400 and 500 blocks of X"

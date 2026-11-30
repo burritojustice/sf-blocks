@@ -179,6 +179,14 @@ async function startMap() {
         map.addLayer({ id: 'results-pt', type: 'circle', source: 'results', filter: ['==', ['geometry-type'], 'Point'],
             paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, ['*', ['get', 'r'], ['case', ['get', 'sel'], 7, 5]], 17, ['*', ['get', 'r'], ['case', ['get', 'sel'], 13, 9]]],
                      'circle-stroke-color': '#fff', 'circle-stroke-width': ['*', ['get', 'r'], 1.5] } });
+        // rows at the same place: a dark badge with how many, at the middle of the place
+        map.addSource('stacks', { type: 'geojson', data: empty() });
+        map.addLayer({ id: 'stacks-badge', type: 'circle', source: 'stacks',
+            paint: { 'circle-color': '#1f2430', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 7, 16, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+        const font = map.getStyle().layers.find(l => l.type === 'symbol' && l.layout?.['text-font'])?.layout['text-font'];
+        if (font) map.addLayer({ id: 'stacks-count', type: 'symbol', source: 'stacks',
+            layout: { 'text-field': ['get', 'n'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 16, 12], 'text-allow-overlap': true, 'text-ignore-placement': true },
+            paint: { 'text-color': '#fff' } });
         map.addLayer({ id: 'nodes-pick', type: 'circle', source: 'nodes', minzoom: 14.5, layout: { visibility: 'none' },
             paint: { 'circle-color': ['case', ['boolean', ['feature-state', 'hover'], false], '#7a4bd1', '#ffffff'],
                      'circle-stroke-color': '#7a4bd1', 'circle-stroke-width': 1.5, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8] } });
@@ -197,8 +205,24 @@ async function startMap() {
     });
 }
 
+// Over imagery the basemap's dark labels with white halos are hard to read: flip them to white text with a
+// dark halo while Satellite is on, and put the style's own colors back for Map.
+let labelPaint = null;
+function flipLabels(sat) {
+    const syms = map.getStyle().layers.filter(l => l.type === 'symbol');
+    if (!labelPaint) labelPaint = Object.fromEntries(syms.map(l => [l.id, {
+        c: map.getPaintProperty(l.id, 'text-color'), h: map.getPaintProperty(l.id, 'text-halo-color'), w: map.getPaintProperty(l.id, 'text-halo-width') }]));
+    for (const l of syms) {
+        const o = labelPaint[l.id];
+        if (!o) continue;
+        map.setPaintProperty(l.id, 'text-color', sat ? '#ffffff' : o.c);
+        map.setPaintProperty(l.id, 'text-halo-color', sat ? 'rgba(20, 20, 20, 0.85)' : o.h);
+        map.setPaintProperty(l.id, 'text-halo-width', sat ? 1.6 : o.w);
+    }
+}
 function setBasemap(sat) {
     if (map.getLayer('satellite')) map.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
+    try { flipLabels(sat); } catch (e) { console.warn('[labels]', e); }
     document.querySelectorAll('.basemap-switch button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.b === 'sat') === sat)));
     try { localStorage.setItem('matcher.basemap', sat ? 'satellite' : 'map'); } catch { }
 }
@@ -251,7 +275,7 @@ async function loadStreets() {
 }
 
 function hookMap() {
-    const hoverable = ['results-line', 'results-pt', 'results-fill', 'polys-fill'];
+    const hoverable = ['stacks-badge', 'results-line', 'results-pt', 'results-fill', 'polys-fill'];
     map.on('mousemove', e => {
         if (S.pick) return pickHover(e);
         const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
@@ -265,14 +289,19 @@ function hookMap() {
                 <div class="pop-sub">${fmtArea(areaM2(p.feature.geometry))} · click to ${S.prepSel.has(p.index) ? 'unselect' : 'select'}</div>`).addTo(map);
         }
         if (!r) return popup.remove();
-        popup.setLngLat(e.lngLat).setHTML(popupHtml(r)).addTo(map);
+        const g = stackOf(r);
+        popup.setLngLat(e.lngLat).setHTML(g.length > 1 ? stackHtml(g) : popupHtml(r)).addTo(map);
     });
     map.on('mouseout', () => popup.remove());
     map.on('click', e => {
         if (S.pick) return pickClick(e);
         const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
         if (f && S.kind === 'polygons' && !S.results.length) return togglePrep(Number(f.properties.key.slice(1)));
-        if (f) select(f.properties.key, { fly: false, scroll: true });
+        if (!f) return;
+        // a stack: each click selects the next of its rows
+        const g = stackOf(S.results.find(x => x.key === f.properties.key) || {});
+        const i = g.findIndex(x => x.key === S.selected);
+        select(g.length > 1 && i >= 0 ? g[(i + 1) % g.length].key : f.properties.key, { fly: false, scroll: true });
     });
 }
 
@@ -297,6 +326,14 @@ function whoOf(row) {
         .map(([label, v]) => [label, v.length > 70 ? v.slice(0, 69) + '…' : v]);
 }
 
+function stackHtml(g) {
+    const items = g.slice(0, 8).map(r => {
+        const who = whoOf(S.rows[r.src]).map(([, v]) => v).join(' · ');
+        return `<li${r.key === S.selected ? ' class="sel"' : ''}><b>Row ${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}</b> ${esc(who || describe(S.rows[r.src]))}</li>`;
+    }).join('');
+    return `<div class="pop-title">${g.length} rows here</div><ul class="pop-stack">${items}${g.length > 8 ? `<li>… ${g.length - 8} more</li>` : ''}</ul>
+        <div class="pop-sub">Click to go through them.</div>`;
+}
 function popupHtml(r) {
     if (S.kind === 'polygons') {
         const p = r.feature.properties;
@@ -1023,7 +1060,7 @@ function drawTable() {
                 lots.length ? `${lots.length === 1 ? `parcel ${lots[0]}` : `${lots.length} parcels`}` : ''].filter(Boolean).join(' + ');
             return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
                 <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button></td>
-                <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${o.source_row}${o.parts > 1 ? `.${o.part}` : ''}</td>
+                <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${o.source_row}${o.parts > 1 ? `.${o.part}` : ''}${stackChip(r)}</td>
                 <td class="desc">${esc(describe(S.rows[r.src]))}</td><td>${esc(as)}</td><td>${esc(o.type)}</td>
                 <td class="mono"${o.cnn.split(';').length > 8 ? ` title="${esc(o.cnn.split(';').join(', '))}"` : ''}>${esc(cnnShort(o.cnn))}</td><td class="notes">${esc(o.notes)}${maybePlace(r)}</td>${extraCells(S.rows[r.src])}</tr>`;
         }).join('');
@@ -1032,6 +1069,14 @@ function drawTable() {
     const more = list.length > SHOW ? `<tr class="more"><td colspan="${span}">Showing ${fmt(SHOW)} of ${fmt(list.length)}. Search or pick a filter to see the others.</td></tr>` : '';
     const none = !list.length ? `<tr class="more"><td colspan="${span}">${S.results.length ? 'No rows match this filter.' : 'Matching…'}</td></tr>` : '';
     $('table').innerHTML = `<thead>${head}</thead><tbody>${body}${more}${none}</tbody>`;
+}
+
+// "×3" by a row's number when other rows are at the same place; the tooltip lists them.
+function stackChip(r) {
+    const g = stackOf(r);
+    if (g.length < 2) return '';
+    const others = g.filter(x => x !== r).map(x => `${x.out.source_row}${x.out.parts > 1 ? `.${x.out.part}` : ''}`);
+    return ` <span class="stack" title="Same place as row${others.length > 1 ? 's' : ''} ${others.join(', ')}">×${g.length}</span>`;
 }
 
 // Hovering a row lights up its feature on the map.
@@ -1073,8 +1118,9 @@ $('table').addEventListener('click', e => {
     const maybe = e.target.closest('[data-maybe]');
     if (maybe) {
         e.stopPropagation();
+        // open Fix on the place, zoomed to it, so a person can check it before using it
         const r = S.results.find(x => x.key === maybe.dataset.maybe), p = placesIn(describe(S.rows[r.src]), 1)[0];
-        if (p) { usePlace(r, p); showResults(false); done(`Row ${r.out.source_row}: ${p.label}.`); }
+        if (p) { startPick(r.key, { quiet: true }); setPickMode('place'); choosePlace(p); }
         return;
     }
     const fix = e.target.closest('[data-fix]');
@@ -1105,6 +1151,12 @@ function drawMap(fit) {
         }
     }
     map.getSource('results').setData({ type: 'FeatureCollection', features: feats });
+    const badges = [];
+    for (const g of stackGroups().values()) {
+        const mid = g.length > 1 ? midOfWkt(g[0].out.wkt) : null;
+        if (mid) badges.push({ type: 'Feature', geometry: { type: 'Point', coordinates: mid }, properties: { key: g[0].key, n: g.length } });
+    }
+    map.getSource('stacks')?.setData({ type: 'FeatureCollection', features: badges });
     if (S.kind === 'polygons') map.getSource('polys').setData(polyCollection());
     if (fit) {
         const b = new maplibregl.LngLatBounds();
@@ -1112,6 +1164,19 @@ function drawMap(fit) {
         if (!b.isEmpty()) map.fitBounds(b, { padding: 50, maxZoom: 16, duration: 600 });
     }
 }
+
+// Rows matched to exactly the same place (same blocks, corner or point), which draw on top of each other.
+// Worked out once per draw (the table asks for every row) and dropped right after, so fixes show at once.
+function stackGroups() {
+    if (S.kind === 'polygons') return new Map();
+    if (stackGroups.by) return stackGroups.by;
+    const by = new Map();
+    for (const r of S.results) if (r.out.wkt) { const g = by.get(r.out.wkt) || []; g.push(r); by.set(r.out.wkt, g); }
+    stackGroups.by = by;
+    queueMicrotask(() => { stackGroups.by = null; });
+    return by;
+}
+const stackOf = r => (S.kind !== 'polygons' && r.out?.wkt && stackGroups().get(r.out.wkt)) || [r];
 
 // The polygons on the map: the matched ones, or before Match, the ones loaded from the file.
 function polyCollection() {
@@ -1160,7 +1225,7 @@ function select(key, { fly = false, scroll = false } = {}) {
 }
 
 // ------------------------------------------------------------------ fixing: pick on the map
-function startPick(key) {
+function startPick(key, { quiet = false } = {}) {
     const r = S.results.find(x => x.key === key);
     if (!r || !S.streets) return done('The street list is still loading; try again in a moment.', 4000);
     S.selected = key;
@@ -1179,7 +1244,7 @@ function startPick(key) {
         S.pick = { key, cnns: new Set(o.type === 'block' ? cnns : []), nodes: new Set(o.type === 'intersection' ? cnns : []),
             lots: new Set(String(o.parcels || '').split(';').filter(Boolean)), mode: 'streets', point: null, place: null };
         $('pick-title').textContent = `Row ${o.source_row}: ${describe(S.rows[r.src]) || '(empty)'}`;
-        $('pick-help').textContent = 'Click the right block (shift-click for more than one) or zoom in and click an intersection.';
+        $('pick-help').textContent = 'Click blocks to add them, or click one again to take it out. Zoom in to click intersections.';
         $('pick-change').textContent = '';
         $('pick-use').textContent = 'Use selection';
         $('pick-none').textContent = 'No match';
@@ -1194,8 +1259,8 @@ function startPick(key) {
     map.setPaintProperty('results-pt', 'circle-opacity', 0.35);
     drawPicked(); drawTable(); drawMap(false);
     const b = extend(new maplibregl.LngLatBounds(), geomOf(r));
-    if (!b.isEmpty()) map.fitBounds(b, { padding: 120, maxZoom: 17, duration: 500 });
-    else toast('Find the location on the map, then click it.', null, 4000);
+    if (!b.isEmpty()) map.fitBounds(b, { padding: pickPad(), maxZoom: 17, duration: 500 });
+    else if (!quiet) toast('Find the location on the map, then click it.', null, 4000);
 }
 
 function endPick() {
@@ -1247,19 +1312,19 @@ function pickClick(e) {
     const f = pickAt(e.point);
     if (!f) return;
     S.pick.point = S.pick.place = null;
-    const P = S.pick, cnn = Number(f.properties.cnn), multi = e.originalEvent.shiftKey || S.kind === 'polygons';
+    const P = S.pick, cnn = Number(f.properties.cnn);
     if (S.kind === 'polygons') {          // polygons: blocks and intersections toggle independently
         const set = f.source === 'nodes' ? P.nodes : P.cnns;
         set.has(cnn) ? set.delete(cnn) : set.add(cnn);
         return drawPicked();
     }
+    // rows: a click adds a block or takes it out again, the same as parcels and polygons; a row is blocks or
+    // intersections, so picking one kind drops the other
     if (f.source === 'nodes') {
         P.cnns.clear();
-        if (!multi) P.nodes.clear();
         P.nodes.has(cnn) ? P.nodes.delete(cnn) : P.nodes.add(cnn);
     } else {
         P.nodes.clear();
-        if (!multi) { const had = P.cnns.has(cnn) && P.cnns.size === 1; P.cnns.clear(); if (had) return drawPicked(); }
         P.cnns.has(cnn) ? P.cnns.delete(cnn) : P.cnns.add(cnn);
     }
     drawPicked();
@@ -1543,7 +1608,7 @@ function setPickMode(m) {
         const r = S.results.find(x => x.key === S.pick.key), q = describe(S.rows[r.src]);
         showPlaceSearch(''); $('place-q').value = '';
         loadPlaces().then(() => { if (S.pick?.mode === 'place') { const hits = placesIn(q, 8); showPlaceSearch(''); $('place-list')._list = hits;
-            $('place-list').innerHTML = hits.length ? hits.map((p, i) => `<li><button type="button" data-place="${i}">${esc(p.label)} <span>${esc(p.kind)}</span></button></li>`).join('')
+            $('place-list').innerHTML = hits.length ? hits.map((p, i) => `<li><button type="button" data-place="${i}" aria-pressed="${S.pick.place?.label === p.label && S.pick.place?.kind === p.kind}">${esc(p.label)} <span>${esc(p.kind)}</span></button></li>`).join('')
                 : '<li class="none">Nothing in this row names a place. Type to search.</li>'; } });
         setTimeout(() => $('place-q').focus(), 0);
     }
@@ -1556,7 +1621,7 @@ function setPickMode(m) {
         : m === 'point' ? 'Click the map where it is.'
         : m === 'place' ? 'Pick a park, school, city land or landmark.'
         : S.kind === 'polygons' ? 'Click blocks, or zoom in and click intersections, to add them to this polygon or take them out.'
-        : 'Click the right block (shift-click for more than one) or zoom in and click an intersection.';
+        : 'Click blocks to add them, or click one again to take it out. Zoom in to click intersections.';
 }
 $('pick-mode').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (b) setPickMode(b.dataset.pm); });
 function parcelAt(point) {
@@ -1970,14 +2035,23 @@ function showPlaceSearch(q) {
     $('place-list')._list = list;
 }
 $('place-q').addEventListener('input', () => showPlaceSearch($('place-q').value));
-$('place-list').addEventListener('click', e => {
-    const b = e.target.closest('[data-place]');
-    if (!b || !S.pick) return;
-    const p = $('place-list')._list[Number(b.dataset.place)];
+// Room for the Fix bar over the top of the map when zooming to what's being fixed.
+function pickPad() {
+    const bar = $('pickbar'), m = map.getContainer().getBoundingClientRect();
+    const top = bar && !bar.hidden ? Math.max(0, bar.getBoundingClientRect().bottom - m.top) : 0;
+    return { top: top + 40, bottom: 60, left: 60, right: 60 };
+}
+// Picking a place only selects it and zooms to it; Use selection applies it.
+function choosePlace(p) {
     Object.assign(S.pick, { place: p, point: null }); S.pick.cnns.clear(); S.pick.nodes.clear(); S.pick.lots.clear();
     drawPicked();
+    $('place-list').querySelectorAll('[data-place]').forEach(b => b.setAttribute('aria-pressed', String($('place-list')._list[Number(b.dataset.place)] === p)));
     const bb = extend(new maplibregl.LngLatBounds(), p.geometry);
-    if (!bb.isEmpty()) map.fitBounds(bb, { padding: 120, maxZoom: 17, duration: 500 });
+    if (!bb.isEmpty()) map.fitBounds(bb, { padding: pickPad(), maxZoom: 17, duration: 500 });
+}
+$('place-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-place]');
+    if (b && S.pick) choosePlace($('place-list')._list[Number(b.dataset.place)]);
 });
 
 // ------------------------------------------------------------------ Airtable
@@ -1999,6 +2073,8 @@ $('at-load-cancel').addEventListener('click', () => { $('at-load').hidden = true
 function atShowToken() {
     const has = !!AT.token.get();
     $('at-token-ask').hidden = has; $('at-pick').hidden = !has;
+    // the token's id (the part before the dot) says which token this is; the secret after it never shows
+    $('at-token-id').textContent = has ? AT.token.get().split('.')[0] : '';
     if (has && !$('at-base').options.length) atBases();
 }
 $('at-token-go').addEventListener('click', () => {

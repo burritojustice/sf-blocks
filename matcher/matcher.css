@@ -237,6 +237,13 @@ th:first-child { z-index: 3; }
 #place-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
 #place-list button { width: 100%; text-align: left; font: inherit; font-size: 13px; padding: 4px 6px; border: 0; background: none; border-radius: 4px; cursor: pointer; }
 #place-list button:hover { background: var(--accent-wash); }
+#place-list button[aria-pressed=true] { background: #7a4bd1; color: #fff; }
+#place-list button[aria-pressed=true] span { color: #e9e2f8; }
 #place-list span, .maybe span { color: var(--muted); font-size: 12px; }
 #place-list .none { color: var(--muted); font-size: 12.5px; padding: 4px 6px; }
 .btn.maybe { display: block; margin-top: 4px; text-align: left; white-space: normal; }
+/* rows at the same place */
+.stack { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 8px; background: #1f2430; color: #fff; font-size: 10.5px; font-weight: 600; line-height: 15px; cursor: help; }
+.pop-stack { margin: 4px 0; padding: 0; list-style: none; font-size: 12.5px; max-width: 300px; }
+.pop-stack li { padding: 1px 0; }
+.pop-stack li.sel { color: #7a4bd1; }
