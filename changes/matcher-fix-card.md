@@ -1,3 +1,0 @@
-- Matcher page: Fix is now step 3 in the left column and stays at the top while you fix (Results becomes step 4; steps 1 and 2 are above if you scroll up).
-- Matcher page: the button says how many rows or polygons it will match ("Match 83 rows"), and a long example no longer pushes it off the page (the example box scrolls).
-- Matcher page: narrower table columns, and a new default order: Project title, Description, Notes, Organization, Name, then Matched as, CNN and Type.
