@@ -39,6 +39,8 @@ SOURCES = {
     # built from the shoreline layer (build_shoreline), not downloaded
     'shoreline_water': {'title': 'NOAA historical shoreline surveys (T-sheets): water areas', 'id': None, 'format': 'GeoJSON',
                         'url': 'https://shoreline.noaa.gov/t-sheets.html', 'also': []},
+    'shoreline_marsh': {'title': 'NOAA historical shoreline surveys (T-sheets): Mission Bay marsh', 'id': None, 'format': 'GeoJSON',
+                        'url': 'https://shoreline.noaa.gov/t-sheets.html', 'also': []},
     # names read off the U.S. Coast Survey's 1853 chart of the city (David Rumsey Map Collection scan), placed with
     # a georeference fitted to today's street intersections: data/georef/uscs-1853/ (see docs/shoreline.md)
     'chart_1853': {'title': 'U.S. Coast Survey, City of San Francisco and its Vicinity (1853)', 'id': None, 'format': 'CSV',
@@ -88,6 +90,10 @@ LAYER_INFO = {
     # roads, so land that was water then shows as water
     'shoreline_water': {'label': 'Water in the 1850s', 'category': 'survey', 'name': 'survey', 'draw': 'water',
                         'colors': {'1850–52': '#1C7ED6', '1853': '#E8590C', '1857': '#2F9E44'}},
+    # draw 'marsh': apps paint the marsh (kind marsh) as marsh and the 1853 water (kind water) over it in the
+    # basemap's water color, both over the 1850s water
+    'shoreline_marsh': {'label': 'Mission Bay marsh, 1850s', 'category': 'kind', 'name': 'kind', 'draw': 'marsh',
+                        'colors': {'marsh': '#7A7A3A', 'water': '#1C7ED6'}},
 }
 
 
@@ -627,8 +633,11 @@ def build_shoreline(folder):
                                   'note': note or None}))
         print(f'  shoreline {SHORE_SURVEY[reg]}: {joins} joining lines kept, {edges} sheet edges left out', flush=True)
     if files:
+        water = shoreline_water(feats)
+        tag_mission_bay(feats)
         write('shoreline', feats, files[-1], None)
-        write('shoreline_water', shoreline_water(feats), files[-1], None)
+        write('shoreline_water', water, files[-1], None)
+        write('shoreline_marsh', mission_bay_marsh(water), files[-1], None)
 
 
 # Water areas from the shoreline surveys. A survey of the whole shore (1850–52): its shoreline pieces (mean high
@@ -887,6 +896,80 @@ def shoreline_water(feats):
     return out
 
 
+
+# Mission Bay's marsh. NOAA's 1850–52 tracing follows the upland edge of Mission Bay and Mission Creek, so its water
+# there takes in the marsh, and the 1853 tracing follows the edge of the open water. Between Steamboat Point and
+# Pt. San Quentin (where the 1853 chart puts them), the space between the two shores is marsh. MISSION_BAY is a
+# convex outline of the bay, its east side straight from one point to the other: the marsh is the 1850–52 water
+# inside it, and the 1853 water inside it is drawn over the marsh, so Mission Creek's channels show. Lines of any
+# survey that are mostly inside it get mission_bay: true, so apps can show both shores there together.
+STEAMBOAT_PT, SAN_QUENTIN_PT = (-122.392896, 37.776841), (-122.387406, 37.766461)
+MISSION_BAY = [STEAMBOAT_PT, (-122.399, 37.785), (-122.43, 37.785), (-122.43, 37.755), (-122.390, 37.755), SAN_QUENTIN_PT]
+
+
+def _clip_ring(ring, clip):
+    """Sutherland–Hodgman: the part of ring inside the convex, counterclockwise polygon clip (lon/lat pairs)"""
+    side = lambda a, b, p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    out = [tuple(p) for p in ring]
+    if out and out[0] == out[-1]:
+        out = out[:-1]
+    for i in range(len(clip)):
+        a, b = clip[i], clip[(i + 1) % len(clip)]
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j - 1], src[j]
+            sp, sq = side(a, b, p), side(a, b, q)
+            if sq >= 0:
+                if sp < 0:
+                    t = sp / (sp - sq); out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+                out.append(q)
+            elif sp >= 0:
+                t = sp / (sp - sq); out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        if not out:
+            return None
+    return out if len(out) >= 3 else None
+
+
+def _clip(g, clip):
+    polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
+    out = []
+    for poly in polys:
+        outer = _clip_ring(poly[0], clip)
+        if not outer:
+            continue
+        holes = [h for h in (_clip_ring(r, clip) for r in poly[1:]) if h]
+        rnd = lambda r: [[round(x, 6), round(y, 6)] for x, y in r] + [[round(r[0][0], 6), round(r[0][1], 6)]]
+        out.append([rnd(outer)] + [rnd(h) for h in holes])
+    if not out:
+        return None
+    return {'type': 'Polygon', 'coordinates': out[0]} if len(out) == 1 else {'type': 'MultiPolygon', 'coordinates': out}
+
+
+def mission_bay_marsh(water):
+    by = {f['properties']['survey']: f for f in water}
+    out = []
+    for survey, kind, note in (('1850–52', 'marsh', 'Marsh: inside the 1850–52 shore (the upland edge) and outside the 1853 shore (the open water), from Steamboat Point to Pt. San Quentin'),
+                               ('1853', 'water', 'Open water in 1853, drawn over the marsh')):
+        if survey not in by:
+            continue
+        g = _clip(by[survey]['geometry'], MISSION_BAY)
+        if g:
+            out.append(feat(g, {'kind': kind, 'survey': survey, 'area': 'Mission Bay', 'note': note}))
+    print(f'  shoreline marsh: {", ".join(f["properties"]["kind"] for f in out) or "nothing"} in Mission Bay', flush=True)
+    return out
+
+
+def tag_mission_bay(feats):
+    n = 0
+    for f in feats:
+        g = f['geometry']
+        pts = [p for l in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates']) for p in l]
+        inside = sum(_in_ring(p, MISSION_BAY) for p in pts)
+        if pts and inside * 2 > len(pts):
+            f['properties']['mission_bay'] = True; n += 1
+    print(f'  shoreline: {n} lines in Mission Bay tagged mission_bay', flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--download', action='store_true', help='download fresh copies of every dataset (except schools) first')
@@ -921,3 +1004,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
