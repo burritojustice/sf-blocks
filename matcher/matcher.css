@@ -58,7 +58,7 @@ textarea { width: 100%; resize: vertical; font-size: 13px; }
 .suggest { margin: 0; font-size: 13px; color: var(--ink); background: var(--accent-wash); border-radius: 6px; padding: 6px 8px; }
 .suggest:empty { display: none; }
 .hint, .example { margin: 0; font-size: 12.5px; color: var(--muted); }
-.example { font-family: var(--mono); font-size: 12px; background: var(--wash); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.example { font-family: var(--mono); font-size: 12px; background: var(--wash); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; max-height: 9.5em; overflow-y: auto; flex: none; }
 .example:empty { display: none; }
 
 .tally { display: flex; flex-direction: column; gap: 4px; }
@@ -73,7 +73,8 @@ textarea { width: 100%; resize: vertical; font-size: 13px; }
 
 .stage { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; }
 #map { flex: 1; min-height: 200px; }
-.pickbar { position: absolute; top: 12px; left: 12px; width: min(400px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; z-index: 3; background: var(--paper); border: 2px solid var(--manual); border-radius: 10px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 18px rgba(29, 36, 51, .15); }
+/* Fix: section 3 in the left column, stuck to the top while fixing */
+.pickbar { flex: none; position: sticky; top: -14px; z-index: 4; border: 2px solid var(--manual); max-height: calc(100vh - 90px); overflow: auto; box-shadow: 0 6px 16px rgba(29, 36, 51, .12); }
 .pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pick-text span { color: var(--muted); font-size: 12.5px; }
 .pick-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
@@ -93,8 +94,8 @@ th { position: sticky; top: 0; background: var(--wash); text-align: left; font-w
 td { padding: 6px 8px; border-bottom: 1px solid #eef0f4; vertical-align: top; }
 td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
 td.mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-td.desc { max-width: 340px; }
-td.notes { color: var(--muted); font-size: 12.5px; max-width: 280px; }
+td.desc { max-width: 15em; }
+td.notes { color: var(--muted); font-size: 12.5px; max-width: 13em; }
 tr { cursor: pointer; }
 tr:hover td { background: #f8f9fc; }
 tr.sel td { background: var(--accent-wash); }
@@ -192,11 +193,11 @@ td.theirs { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-s
 .spell ul { margin: 4px 0 0; padding-left: 16px; }
 .spell li span { color: var(--muted); }
 /* long values wrap instead of pushing the other columns off to the right */
-td.mono { white-space: normal; min-width: 13em; max-width: 18em; overflow-wrap: normal; }
-td.desc { min-width: 14em; }
-td.notes { min-width: 11em; }
-td.theirs { max-width: 22em; overflow-wrap: anywhere; }
-td { max-width: 26em; }
+td.mono { white-space: normal; min-width: 9em; max-width: 12em; overflow-wrap: normal; }
+td.desc { min-width: 11em; }
+td.notes { min-width: 9em; }
+td.theirs { max-width: 12em; overflow-wrap: anywhere; }
+td { max-width: 15em; }
 /* Fix stays at the left edge, even when the table scrolls sideways */
 th:first-child, td.fixcell { position: sticky; left: 0; z-index: 2; }
 td.fixcell { background: var(--paper); box-shadow: 1px 0 0 #eef0f4; }
@@ -259,3 +260,5 @@ th[data-col] { cursor: grab; }
 th.dragging { opacity: .45; }
 th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+/* room below while fixing, so the Fix card can scroll to the top with sections 1 and 2 above it */
+.side.fixing::after { content: ''; flex: none; height: calc(100vh - 120px); }

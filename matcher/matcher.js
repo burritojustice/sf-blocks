@@ -606,6 +606,7 @@ function useRows(headers, rows, name, ext) {
     S.picked = false;
     $('suggest').textContent = 'Looking through the columns…';
     showMode();
+    $('go').textContent = `Match ${fmt(S.rows.length)} ${S.rows.length === 1 ? 'row' : 'rows'}`;
     $('card-match').hidden = false;
     loaded(`${name}${S.drive ? ' (Google Drive)' : S.airtable ? ' (Airtable)' : ''}`);
     reveal($('card-match'));
@@ -708,7 +709,8 @@ function showPrep() {
         ${rows.length > SHOW ? `<tr class="more"><td colspan="5">Showing ${fmt(SHOW)} of ${fmt(rows.length)}. Search to find others.</td></tr>` : ''}
         ${!rows.length ? `<tr class="more"><td colspan="5">${live.length ? 'No polygons match the search.' : 'All the polygons are deleted.'}</td></tr>` : ''}</tbody>`;
     $('go').disabled = !live.length;
-    $('go').textContent = live.length && live.every(p => p.only) ? 'Continue' : 'Match';
+    const toMatch = live.filter(p => !p.only).length;
+    $('go').textContent = !live.length || toMatch ? `Match ${fmt(toMatch)} ${toMatch === 1 ? 'polygon' : 'polygons'}` : 'Continue';
     map?.getSource('polys')?.setData(polyCollection());
 }
 
@@ -1068,16 +1070,16 @@ function tableCols() {
     }
     const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
-    // default: the description, then the project, Matcher's columns, the name, the CNNs and type, then the rest
+    // default: project, description, notes, organization, name, then what Matcher found, then the rest
     const who = Object.fromEntries((S.kind === 'polygons' ? [] : whoCols()).map(([label, h]) => [label, 'x:' + h]));
     const def = S.kind === 'polygons' ? all.map(c => c.id)
-        : ['m:desc', who.Project, 'm:as', 'm:notes', who.Name, 'm:cnn', 'm:type', who.Organization, ...all.map(c => c.id)];
+        : [who.Project, 'm:desc', 'm:notes', who.Organization, who.Name, 'm:as', 'm:cnn', 'm:type', ...all.map(c => c.id)];
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(colKey()) || '[]'); } catch { }
     const order = [...new Set([...saved, ...def])].filter(id => id && byId.has(id));
     return order.map(id => byId.get(id));
 }
-const colKey = () => `matcher.columns.${S.kind === 'polygons' ? 'polygons' : 'rows'}`;
+const colKey = () => `matcher.columns2.${S.kind === 'polygons' ? 'polygons' : 'rows'}`;
 function matchedAs(o) {
     const lots = String(o.parcels || '').split(';').filter(Boolean);
     return [o.type === 'point' ? `point${o.street ? ` on ${o.street}` : ''}` : o.type === 'intersection' ? `${o.street} & ${o.from_street}` : o.street ? `${o.street}${o.from_street ? `, ${o.from_street} to ${o.to_street}` : ''}` : '',
@@ -1315,6 +1317,9 @@ function startPick(key, { quiet = false } = {}) {
     }
     document.querySelectorAll('#pick-mode [data-rows]').forEach(b => { b.hidden = S.kind === 'polygons'; });
     $('pickbar').hidden = false;
+    document.querySelector('.side').classList.add('fixing');
+    // bring the Fix card to the top of the left column; it stays there (sticky) while you fix
+    requestAnimationFrame(() => $('pickbar').scrollIntoView({ block: 'start', behavior: 'smooth' }));
     setPickMode('streets');
     map.setLayoutProperty('streets-pick', 'visibility', 'visible');
     map.setLayoutProperty('nodes-pick', 'visibility', 'visible');
@@ -1329,6 +1334,7 @@ function startPick(key, { quiet = false } = {}) {
 function endPick() {
     S.pick = null;
     $('pickbar').hidden = true;
+    document.querySelector('.side').classList.remove('fixing');
     if (map?.getLayer('streets-pick')) {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
         map.setLayoutProperty('nodes-pick', 'visibility', 'none');
