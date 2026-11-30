@@ -191,7 +191,18 @@ td.theirs { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-s
 .spell details { margin: 4px 0 0 22px; color: var(--muted); font-size: 12.5px; }
 .spell ul { margin: 4px 0 0; padding-left: 16px; }
 .spell li span { color: var(--muted); }
-td.mono { white-space: nowrap; }
+/* long values wrap instead of pushing the other columns off to the right */
+td.mono { white-space: normal; min-width: 13em; max-width: 18em; overflow-wrap: normal; }
+td.desc { min-width: 14em; }
+td.notes { min-width: 11em; }
+td.theirs { max-width: 22em; overflow-wrap: anywhere; }
+td { max-width: 26em; }
+/* Fix stays at the left edge, even when the table scrolls sideways */
+th:first-child, td.fixcell { position: sticky; left: 0; z-index: 2; }
+td.fixcell { background: var(--paper); box-shadow: 1px 0 0 #eef0f4; }
+tr:hover td.fixcell { background: #f8f9fc; }
+tr.sel td.fixcell { background: var(--accent-wash); }
+th:first-child { z-index: 3; }
 .learn { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; background: #f3effc; }
 .learn p { margin: 0; font-size: 13px; }
 .learn .hint { font-size: 12px; }
@@ -211,6 +222,21 @@ td.mono { white-space: nowrap; }
 .field.stack { flex-direction: column; align-items: stretch; gap: 4px; }
 .field.stack input { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--paper); }
 .at-token-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 0; }
-#at-skipped { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
-#at-skipped label { display: flex; gap: 6px; align-items: center; }
+/* Airtable: which fields to read */
+.at-fields summary { cursor: pointer; font-size: 13px; color: var(--ink); }
+.at-fields-tools { display: flex; gap: 2px; margin: 4px 0; }
+#at-field-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; font-size: 13px; padding: 2px 0; }
+#at-field-list label { display: flex; gap: 6px; align-items: baseline; }
+#at-field-list span { color: var(--muted); font-size: 11.5px; margin-left: auto; padding-right: 4px; }
 #at-load code { font-size: 11.5px; }
+.pop-who { font-size: 12px; color: var(--muted); margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.pop-who span { font-weight: 600; color: var(--ink); }
+/* Place search while fixing a row, and "Maybe" suggestions for rows with no match */
+.pick-place { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.pick-place input { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+#place-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+#place-list button { width: 100%; text-align: left; font: inherit; font-size: 13px; padding: 4px 6px; border: 0; background: none; border-radius: 4px; cursor: pointer; }
+#place-list button:hover { background: var(--accent-wash); }
+#place-list span, .maybe span { color: var(--muted); font-size: 12px; }
+#place-list .none { color: var(--muted); font-size: 12.5px; padding: 4px 6px; }
+.btn.maybe { display: block; margin-top: 4px; text-align: left; white-space: normal; }

@@ -57,7 +57,11 @@
           <label class="field stack">or paste a link to the table or view
             <input type="url" id="at-link" placeholder="https://airtable.com/app…/tbl…/viw…">
           </label>
-          <div id="at-skipped" hidden></div>
+          <details class="at-fields" id="at-fields" hidden>
+            <summary id="at-fields-sum">Fields to read</summary>
+            <div class="at-fields-tools"><button type="button" class="btn small ghost" data-at-all="1">All</button><button type="button" class="btn small ghost" data-at-all="0">None</button><button type="button" class="btn small ghost" data-at-all="text">Text fields</button></div>
+            <div id="at-field-list"></div>
+          </details>
           <p class="hint" id="at-load-msg" aria-live="polite"></p>
           <div class="saves"><button type="button" class="btn primary" id="at-load-go">Load</button><button type="button" class="btn ghost" id="at-load-cancel">Cancel</button></div>
         </div>
@@ -165,7 +169,11 @@
   <section class="stage">
     <div id="map"></div>
     <div class="pickbar" id="pickbar" hidden>
-      <div class="pick-text"><div class="pick-mode" id="pick-mode" role="group" aria-label="Pick"><button type="button" data-pm="streets" aria-pressed="true">Streets</button><button type="button" data-pm="parcels" aria-pressed="false">Parcels</button></div><strong id="pick-title"></strong><span id="pick-help"></span><span class="pick-change" id="pick-change" aria-live="polite"></span></div>
+      <div class="pick-text"><div class="pick-mode" id="pick-mode" role="group" aria-label="Pick"><button type="button" data-pm="streets" aria-pressed="true">Streets</button><button type="button" data-pm="parcels" aria-pressed="false">Parcels</button><button type="button" data-pm="point" data-rows aria-pressed="false">Point</button><button type="button" data-pm="place" data-rows aria-pressed="false">Place</button></div><strong id="pick-title"></strong><span id="pick-help"></span><span class="pick-change" id="pick-change" aria-live="polite"></span>
+        <div class="pick-place" id="pick-place" hidden>
+          <input type="search" id="place-q" placeholder="Search parks, schools, city land, landmarks" aria-label="Search places" autocomplete="off">
+          <ul id="place-list"></ul>
+        </div></div>
       <div class="pick-buttons">
         <button type="button" class="btn primary" id="pick-use">Use selection</button>
         <button type="button" class="btn" id="pick-none">No match</button>

@@ -1,0 +1,3 @@
+text,part,expected_type,expected_cnn,matcher_cnn,matcher_confidence,source,fixed_on,note
+"18th & Castro Sts; 3-block set up typical, 4-block set up for March, June, and September",1,intersection,25813000,23570000,low,review,2026-11-30,"""3-block"" isn't 3rd St, and ""March"" isn't Arch St"
+2100-block of Mission,1,block,9117000;9118000;9119000,,none,review,2026-11-30,the hyphen hid the hundred block
