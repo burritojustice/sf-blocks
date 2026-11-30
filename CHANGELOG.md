@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.11.30.10
+- Matcher page: drag a column header to move the column (kept in this browser; Reset columns puts them back). Project title now comes after Description, and CNN and Type after Name.
+- Matcher page: the results say how many rows were split into several locations (Sunday Streets → 5).
+- Matcher page: the Fix panel sits on the left of the map with its buttons underneath, and is narrower.
+- Matcher page: the "Loaded …" message stays up until you Match; messages are narrower and centered over the map.
+- Matcher page: the Airtable panel lines up, shows the token id on its own line, and folds the paste-a-link box away. Fixes the dark box left by the ×N chip's class name.
+
 ## 2026.11.30.9
 - Matcher: "from A to B" and "between A and B" no longer take in the block past each end ("Mission St, Cesar Chavez to 17th", Valencia 15th to 24th, Eddy from Mason; also short stubs past one end, like Post St past Hyde).
 - Matcher: a description listing several events separated by commas finds each one ("Tenderloin on Eddy …, Mission on Valencia …, Excelsior on Mission …"); a piece with one cross street ("on Lane to Oakdale") comes back as that corner, marked low, to check.
