@@ -328,8 +328,8 @@
    "file": "shoreline_marsh.geojson",
    "format": "geojson",
    "geometry": "Polygon",
-   "features": 2,
-   "bytes": 80767,
+   "features": 4,
+   "bytes": 217708,
    "fields": {
     "kind": "text",
     "survey": "text",
@@ -339,6 +339,7 @@
    "category": "kind",
    "name": "kind",
    "categories": {
+    "outside": 2,
     "marsh": 1,
     "water": 1
    },

@@ -935,14 +935,14 @@ STEAMBOAT_PT, SAN_QUENTIN_PT = (-122.392896, 37.776841), (-122.387406, 37.766461
 MISSION_BAY = [STEAMBOAT_PT, (-122.399, 37.785), (-122.43, 37.785), (-122.43, 37.755), (-122.390, 37.755), SAN_QUENTIN_PT]
 
 
-def _clip_ring(ring, clip):
-    """Sutherland–Hodgman: the part of ring inside the convex, counterclockwise polygon clip (lon/lat pairs)"""
+def _clip_ring(ring, clip, edges=None):
+    """Sutherland–Hodgman: the part of ring inside the convex, counterclockwise polygon clip (lon/lat pairs);
+    or, given edges (a list of (a, b) pairs), inside every one of those half-planes (left of a→b)"""
     side = lambda a, b, p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
     out = [tuple(p) for p in ring]
     if out and out[0] == out[-1]:
         out = out[:-1]
-    for i in range(len(clip)):
-        a, b = clip[i], clip[(i + 1) % len(clip)]
+    for a, b in edges or [(clip[i], clip[(i + 1) % len(clip)]) for i in range(len(clip))]:
         src, out = out, []
         for j in range(len(src)):
             p, q = src[j - 1], src[j]
@@ -958,19 +958,31 @@ def _clip_ring(ring, clip):
     return out if len(out) >= 3 else None
 
 
-def _clip(g, clip):
+def _clip(g, clip, edges=None):
     polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
     out = []
     for poly in polys:
-        outer = _clip_ring(poly[0], clip)
+        outer = _clip_ring(poly[0], clip, edges)
         if not outer:
             continue
-        holes = [h for h in (_clip_ring(r, clip) for r in poly[1:]) if h]
+        holes = [h for h in (_clip_ring(r, clip, edges) for r in poly[1:]) if h]
         rnd = lambda r: [[round(x, 6), round(y, 6)] for x, y in r] + [[round(r[0][0], 6), round(r[0][1], 6)]]
         out.append(_wind([rnd(outer)] + [rnd(h) for h in holes]))
     if not out:
         return None
     return {'type': 'Polygon', 'coordinates': out[0]} if len(out) == 1 else {'type': 'MultiPolygon', 'coordinates': out}
+
+
+def _outside(g, clip):
+    """the part of g outside the convex, counterclockwise polygon clip, as slices that don't overlap: slice i is
+    what lies right of edge i and left of edges 0..i-1"""
+    E = [(clip[i], clip[(i + 1) % len(clip)]) for i in range(len(clip))]
+    polys = []
+    for i, (a, b) in enumerate(E):
+        piece = _clip(g, None, [(b, a)] + E[:i])
+        if piece:
+            polys += [piece['coordinates']] if piece['type'] == 'Polygon' else piece['coordinates']
+    return {'type': 'MultiPolygon', 'coordinates': polys} if polys else None
 
 
 def mission_bay_marsh(water):
@@ -983,6 +995,14 @@ def mission_bay_marsh(water):
         g = _clip(by[survey]['geometry'], MISSION_BAY)
         if g:
             out.append(feat(g, {'kind': kind, 'survey': survey, 'area': 'Mission Bay', 'note': note}))
+    # each survey's water with Mission Bay cut out, so an app can draw the bay's layers side by side instead of
+    # stacked: over satellite, see-through layers stacked in the bay came out nearly solid
+    for survey in ('1850–52', '1853'):
+        if survey in by:
+            g = _outside(by[survey]['geometry'], MISSION_BAY)
+            if g:
+                out.append(feat(g, {'kind': 'outside', 'survey': survey, 'area': 'outside Mission Bay',
+                                    'note': 'Water outside Mission Bay, to draw beside the marsh instead of under it'}))
     print(f'  shoreline marsh: {", ".join(f["properties"]["kind"] for f in out) or "nothing"} in Mission Bay', flush=True)
     return out
 
