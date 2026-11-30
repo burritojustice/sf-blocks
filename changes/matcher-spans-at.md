@@ -1,8 +1,0 @@
-- Matcher: "from A to B" and "between A and B" no longer take in the block past each end ("Mission St, Cesar Chavez to 17th", Valencia 15th to 24th, Eddy from Mason; also short stubs past one end, like Post St past Hyde).
-- Matcher: a description listing several events separated by commas finds each one ("Tenderloin on Eddy …, Mission on Valencia …, Excelsior on Mission …"); a piece with one cross street ("on Lane to Oakdale") comes back as that corner, marked low, to check.
-- Matcher: corners listed with "@" on one street ("Grant Ave@California St Grant Ave@Clay St …", even with the line breaks gone) match as that street from the first corner to the last.
-- Matcher page: Fix adds a block with a click and takes it out with another click (no shift-click).
-- Matcher page: "Maybe …" opens Fix zoomed to the place, with it picked but not used until Use selection.
-- Matcher page: rows at exactly the same place get a count on the map and ×N in the table; hover lists them, clicking steps through them.
-- Matcher page: on Satellite the map labels turn white with a dark outline.
-- Matcher page: the Airtable panel shows which token is in use (its id, before the dot).
