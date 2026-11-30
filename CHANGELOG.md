@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.11.30.6
+- Matcher: **Open from Airtable** loads a table or view with a personal access token (contact fields aren't read unless you tick them).
+- Matcher: **Save to Airtable** writes a geo table, one row per place linked to its record, with a review field (Matched, Needs review, OK, Fixed, Can't place). Saving again leaves records already there alone, or replaces their rows except the ones a person checked.
+
 ## 2026.11.30.5
 - The 1857 Coast Survey chart is georeferenced to 338 street corners and Mission Dolores (3.7 m RMS), with an Allmaps annotation for map tiles. The matching scripts are in `tools/georef/`.
 
