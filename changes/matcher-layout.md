@@ -1,0 +1,5 @@
+- Matcher page: drag a column header to move the column (kept in this browser; Reset columns puts them back). Project title now comes after Description, and CNN and Type after Name.
+- Matcher page: the results say how many rows were split into several locations (Sunday Streets → 5).
+- Matcher page: the Fix panel sits on the left of the map with its buttons underneath, and is narrower.
+- Matcher page: the "Loaded …" message stays up until you Match; messages are narrower and centered over the map.
+- Matcher page: the Airtable panel lines up, shows the token id on its own line, and folds the paste-a-link box away. Fixes the dark box left by the ×N chip's class name.

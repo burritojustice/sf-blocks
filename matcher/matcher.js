@@ -104,6 +104,12 @@ const engine = startEngine().then(info => {
 let toastTimer;
 function toast(text, frac = null, hideAfter = 0) {
     clearTimeout(toastTimer);
+    // centered over the map, just above the table when it's open
+    const m = $('map')?.getBoundingClientRect();
+    if (m && m.width) {
+        $('toast').style.setProperty('--toast-x', `${m.left + m.width / 2}px`);
+        $('toast').style.bottom = `${Math.max(22, innerHeight - m.bottom + 16)}px`;
+    }
     $('toast').hidden = false;
     $('toast-text').textContent = text;
     $('toast').classList.toggle('nobar', frac == null);
@@ -603,7 +609,7 @@ function useRows(headers, rows, name, ext) {
     $('card-match').hidden = false;
     loaded(`${name}${S.drive ? ' (Google Drive)' : S.airtable ? ' (Airtable)' : ''}`);
     reveal($('card-match'));
-    done(`Loaded ${fmt(rows.length)} rows from ${name}. Check the columns, then Match.`);
+    toast(`Loaded ${fmt(rows.length)} rows from ${name}. Check the columns, then Match.`);   // stays up until Match
     suggest(S.rows);
 }
 
@@ -661,7 +667,7 @@ function usePolygons(feats, name, ext) {
     polys.features.forEach(f => extend(b, f.geometry));
     if (!b.isEmpty()) map.fitBounds(b, { padding: 40, maxZoom: 16 });
     showPrep();
-    done(`Loaded ${fmt(n)} polygons from ${name}. Delete any you don't need, then Match.`);
+    toast(`Loaded ${fmt(n)} polygons from ${name}. Delete any you don't need, then Match.`);
 }
 
 // ------------------------------------------------------------------ polygons before matching
@@ -896,7 +902,10 @@ async function matchRows() {
         reveal($('card-results'));
         const c = counts();
         const secs = (performance.now() - t0) / 1000;
-        done(`Matched ${fmt(n)} rows in ${secs < 1 ? 'under a second' : `${secs.toFixed(1)} s`}: ${fmt(c.high)} high, ${fmt(c.medium)} medium, ${fmt(c.low)} low, ${fmt(c.none)} no match.`, 6000);
+        // rows whose text held several places (Sunday Streets: five events) come back as several parts
+        const split = new Set(S.results.filter(r => r.out.parts > 1).map(r => r.src)).size;
+        const parts = S.results.filter(r => r.out.parts > 1).length;
+        done(`Matched ${fmt(n)} rows in ${secs < 1 ? 'under a second' : `${secs.toFixed(1)} s`}${split ? `; ${fmt(split)} ${split === 1 ? 'row was' : 'rows were'} split into ${fmt(parts)} parts, so ${fmt(S.results.length)} locations` : ''}: ${fmt(c.high)} high, ${fmt(c.medium)} medium, ${fmt(c.low)} low, ${fmt(c.none)} no match.`, 8000);
     } catch (e) {
         done(`Matching stopped: ${e.message}`, 9000);
     } finally { $('go').disabled = false; }
@@ -968,10 +977,13 @@ function showResults(final) {
         <span class="tally-n">${fmt(c[k])}</span></div>`).join('');
     $('tally').querySelectorAll('.tally-row').forEach(el => el.onclick = () => setFilter(el.dataset.f));
     const look = c.medium + c.low + c.none;
+    const multi = S.kind === 'polygons' ? [] : S.results.filter(r => r.out.parts > 1);
+    const split = new Set(multi.map(r => r.src)).size;
+    const splitText = split ? `${fmt(split)} ${split === 1 ? 'row names' : 'rows name'} more than one place, so ${split === 1 ? 'it was' : 'they were'} split into ${fmt(multi.length)} locations (row ${multi[0].out.source_row} became ${multi[0].out.source_row}.1, ${multi[0].out.source_row}.2 …). ` : '';
     $('results-hint').textContent = S.kind === 'polygons'
         ? 'Click a polygon in the table, then Fix to add or remove blocks, or to keep it as a plain polygon.'
-        : look ? `${fmt(look)} ${look === 1 ? 'location needs' : 'locations need'} a look. They're at the top of the table; Fix lets you pick the right block on the map.`
-            : 'Everything matched with high confidence.';
+        : splitText + (look ? `${fmt(look)} ${look === 1 ? 'location needs' : 'locations need'} a look. They're at the top of the table; Fix lets you pick the right block on the map.`
+            : 'Everything matched with high confidence.');
     drawChips(c);
     drawTable();
     drawMap(final);
@@ -1022,10 +1034,6 @@ function extraCols() {
     const used = mode() === 'column' ? [$('col-text').value] : [$('col-street').value, $('col-cross').value, $('col-cross2').value];
     return S.headers.filter(h => !used.includes(h));
 }
-const extraHead = () => extraCols().map(h => `<th class="theirs">${esc(h)}</th>`).join('');
-const extraCells = row => extraCols().map(h => { const v = row?.[h] ?? ''; const t = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return `<td class="theirs" title="${esc(t)}">${esc(t.length > 80 ? t.slice(0, 79) + '…' : t)}</td>`; }).join('');
-
 // A long list of CNNs shows its first 8 and a count (all of them are in the exports and the tooltip).
 const cnnShort = c => { const l = String(c || '').split(';').filter(Boolean); return l.length > 8 ? `${l.slice(0, 8).join(', ')} … +${l.length - 8} more` : l.join(', '); };
 
@@ -1036,47 +1044,102 @@ function maybePlace(r) {
     return p ? `<button type="button" class="btn small maybe" data-maybe="${r.key}">Maybe ${esc(p.label)} <span>${esc(p.kind)}</span></button>` : '';
 }
 
-function drawTable() {
-    const list = visible(), shown = list.slice(0, SHOW);
-    let head, body;
+// The table's columns after the first three (Fix, confidence, row): Matcher's own ("m:…") and the file's ("x:<header>").
+// Drag a column's header to move it; the order is kept per kind of file in localStorage and Reset columns forgets it.
+function tableCols() {
+    const ext = extraCols().map(h => ({ id: 'x:' + h, head: h, theirs: true,
+        cell: r => { const v = S.kind === 'polygons' ? S.features[r.index]?.properties?.[h] : S.rows[r.src]?.[h];
+            const t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+            return `<td class="theirs" title="${esc(t)}">${esc(t.length > 80 ? t.slice(0, 79) + '…' : t)}</td>`; } }));
+    let own;
     if (S.kind === 'polygons') {
-        head = `<tr><th></th><th></th><th>#</th><th>Polygon</th><th>Shape</th><th>Blocks</th><th>Partly inside</th><th>Intersections</th><th>Nearest</th>${extraHead()}</tr>`;
-        body = shown.map(r => {
-            const p = r.feature.properties;
-            return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
-                <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button></td>
-                <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${r.index + 1}</td>
-                <td class="desc">${esc(r.name || `Polygon ${r.index + 1}`)}</td><td>${r.only ? 'not matched' : `${esc(p.cnn_shape)}, ${p.cnn_width_m} m`}</td>
-                <td class="num">${p.block_cnns.length}</td><td class="num">${p.partial_cnns.length}</td><td class="num">${p.intersection_cnns.length}</td>
-                <td class="mono">${esc(p.nearest_cnn ?? '')}</td>${extraCells(S.features[r.index]?.properties)}</tr>
-                ${S.selected === r.key && !r.only && !S.pick ? partsRows(r) : ''}`;
-        }).join('');
+        own = [['desc', 'Polygon', r => `<td class="desc">${esc(r.name || `Polygon ${r.index + 1}`)}</td>`],
+            ['shape', 'Shape', r => `<td>${r.only ? 'not matched' : `${esc(r.feature.properties.cnn_shape)}, ${r.feature.properties.cnn_width_m} m`}</td>`],
+            ['blocks', 'Blocks', r => `<td class="num">${r.feature.properties.block_cnns.length}</td>`],
+            ['partial', 'Partly inside', r => `<td class="num">${r.feature.properties.partial_cnns.length}</td>`],
+            ['ints', 'Intersections', r => `<td class="num">${r.feature.properties.intersection_cnns.length}</td>`],
+            ['nearest', 'Nearest', r => `<td class="mono">${esc(r.feature.properties.nearest_cnn ?? '')}</td>`]];
     } else {
-        head = `<tr><th></th><th></th><th>Row</th><th>Description</th><th>Matched as</th><th>Type</th><th>CNN</th><th>Notes</th>${extraHead()}</tr>`;
-        body = shown.map(r => {
-            const o = r.out;
-            const lots = String(o.parcels || '').split(';').filter(Boolean);
-            const as = [o.type === 'point' ? `point${o.street ? ` on ${o.street}` : ''}` : o.type === 'intersection' ? `${o.street} & ${o.from_street}` : o.street ? `${o.street}${o.from_street ? `, ${o.from_street} to ${o.to_street}` : ''}` : '',
-                lots.length ? `${lots.length === 1 ? `parcel ${lots[0]}` : `${lots.length} parcels`}` : ''].filter(Boolean).join(' + ');
-            return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
-                <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button></td>
-                <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${o.source_row}${o.parts > 1 ? `.${o.part}` : ''}${stackChip(r)}</td>
-                <td class="desc">${esc(describe(S.rows[r.src]))}</td><td>${esc(as)}</td><td>${esc(o.type)}</td>
-                <td class="mono"${o.cnn.split(';').length > 8 ? ` title="${esc(o.cnn.split(';').join(', '))}"` : ''}>${esc(cnnShort(o.cnn))}</td><td class="notes">${esc(o.notes)}${maybePlace(r)}</td>${extraCells(S.rows[r.src])}</tr>`;
-        }).join('');
+        own = [['desc', 'Description', r => `<td class="desc">${esc(describe(S.rows[r.src]))}</td>`],
+            ['as', 'Matched as', r => `<td>${esc(matchedAs(r.out))}</td>`],
+            ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
+            ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
+            ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`]];
     }
-    const span = 9 + extraCols().length;
+    const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
+    const byId = new Map(all.map(c => [c.id, c]));
+    // default: the description, then the project, Matcher's columns, the name, the CNNs and type, then the rest
+    const who = Object.fromEntries((S.kind === 'polygons' ? [] : whoCols()).map(([label, h]) => [label, 'x:' + h]));
+    const def = S.kind === 'polygons' ? all.map(c => c.id)
+        : ['m:desc', who.Project, 'm:as', 'm:notes', who.Name, 'm:cnn', 'm:type', who.Organization, ...all.map(c => c.id)];
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(colKey()) || '[]'); } catch { }
+    const order = [...new Set([...saved, ...def])].filter(id => id && byId.has(id));
+    return order.map(id => byId.get(id));
+}
+const colKey = () => `matcher.columns.${S.kind === 'polygons' ? 'polygons' : 'rows'}`;
+function matchedAs(o) {
+    const lots = String(o.parcels || '').split(';').filter(Boolean);
+    return [o.type === 'point' ? `point${o.street ? ` on ${o.street}` : ''}` : o.type === 'intersection' ? `${o.street} & ${o.from_street}` : o.street ? `${o.street}${o.from_street ? `, ${o.from_street} to ${o.to_street}` : ''}` : '',
+        lots.length ? `${lots.length === 1 ? `parcel ${lots[0]}` : `${lots.length} parcels`}` : ''].filter(Boolean).join(' + ');
+}
+
+function drawTable() {
+    const list = visible(), shown = list.slice(0, SHOW), cols = tableCols(), poly = S.kind === 'polygons';
+    const head = `<tr><th></th><th></th><th>${poly ? '#' : 'Row'}</th>${cols.map(c => `<th draggable="true" data-col="${esc(c.id)}"${c.theirs ? ' class="theirs"' : ''} title="Drag to move this column">${esc(c.head)}</th>`).join('')}</tr>`;
+    const body = shown.map(r => {
+        const num = poly ? r.index + 1 : `${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}${stackChip(r)}`;
+        return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
+            <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button></td>
+            <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${num}</td>${cols.map(c => c.cell(r)).join('')}</tr>
+            ${poly && S.selected === r.key && !r.only && !S.pick ? partsRows(r) : ''}`;
+    }).join('');
+    const span = 3 + cols.length;
     const more = list.length > SHOW ? `<tr class="more"><td colspan="${span}">Showing ${fmt(SHOW)} of ${fmt(list.length)}. Search or pick a filter to see the others.</td></tr>` : '';
     const none = !list.length ? `<tr class="more"><td colspan="${span}">${S.results.length ? 'No rows match this filter.' : 'Matching…'}</td></tr>` : '';
     $('table').innerHTML = `<thead>${head}</thead><tbody>${body}${more}${none}</tbody>`;
+    let moved = false; try { moved = !!localStorage.getItem(colKey()); } catch { }
+    $('cols-reset').hidden = !moved;
 }
+
+// Dragging a column header onto another puts it there (before it, or after it past the middle).
+let dragCol = null;
+$('table').addEventListener('dragstart', e => {
+    const th = e.target.closest?.('th[data-col]');
+    if (!th) return;
+    dragCol = th.dataset.col; th.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragCol);
+});
+$('table').addEventListener('dragover', e => {
+    const th = e.target.closest?.('th[data-col]');
+    if (!dragCol || !th) return;
+    e.preventDefault();
+    const after = e.clientX > th.getBoundingClientRect().left + th.offsetWidth / 2;
+    $('table').querySelectorAll('th.drop-before, th.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+    if (th.dataset.col !== dragCol) th.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('table').addEventListener('drop', e => {
+    const th = e.target.closest?.('th[data-col]');
+    if (!dragCol || !th) return;
+    e.preventDefault();
+    moveCol(dragCol, th.dataset.col, e.clientX > th.getBoundingClientRect().left + th.offsetWidth / 2);
+});
+$('table').addEventListener('dragend', () => { dragCol = null; drawTable(); });
+function moveCol(id, onto, after) {
+    if (id === onto) return;
+    const ids = tableCols().map(c => c.id).filter(x => x !== id);
+    ids.splice(ids.indexOf(onto) + (after ? 1 : 0), 0, id);
+    try { localStorage.setItem(colKey(), JSON.stringify(ids)); } catch { }
+    drawTable();
+}
+$('cols-reset').addEventListener('click', () => { try { localStorage.removeItem(colKey()); } catch { } drawTable(); });
 
 // "×3" by a row's number when other rows are at the same place; the tooltip lists them.
 function stackChip(r) {
     const g = stackOf(r);
     if (g.length < 2) return '';
     const others = g.filter(x => x !== r).map(x => `${x.out.source_row}${x.out.parts > 1 ? `.${x.out.part}` : ''}`);
-    return ` <span class="stack" title="Same place as row${others.length > 1 ? 's' : ''} ${others.join(', ')}">×${g.length}</span>`;
+    return ` <span class="stackn" title="Same place as row${others.length > 1 ? 's' : ''} ${others.join(', ')}">×${g.length}</span>`;
 }
 
 // Hovering a row lights up its feature on the map.
@@ -2035,11 +2098,11 @@ function showPlaceSearch(q) {
     $('place-list')._list = list;
 }
 $('place-q').addEventListener('input', () => showPlaceSearch($('place-q').value));
-// Room for the Fix bar over the top of the map when zooming to what's being fixed.
+// Room for the Fix panel on the left of the map when zooming to what's being fixed.
 function pickPad() {
     const bar = $('pickbar'), m = map.getContainer().getBoundingClientRect();
-    const top = bar && !bar.hidden ? Math.max(0, bar.getBoundingClientRect().bottom - m.top) : 0;
-    return { top: top + 40, bottom: 60, left: 60, right: 60 };
+    const left = bar && !bar.hidden ? Math.max(0, bar.getBoundingClientRect().right - m.left) : 0;
+    return { top: 50, bottom: 50, left: left + 40, right: 60 };
 }
 // Picking a place only selects it and zooms to it; Use selection applies it.
 function choosePlace(p) {
