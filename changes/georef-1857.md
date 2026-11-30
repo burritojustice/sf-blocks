@@ -1,0 +1,1 @@
+- The 1857 Coast Survey chart is georeferenced to 338 street corners and Mission Dolores (3.7 m RMS), with an Allmaps annotation for map tiles. The matching scripts are in `tools/georef/`.
