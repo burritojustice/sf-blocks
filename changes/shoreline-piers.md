@@ -1,3 +1,0 @@
-- Piers and wharves show as land in the 1850–52 water too, not just 1853 and 1857 (10 of them; the Market Street wharf among them).
-- Piers drawn in pieces (side, end, side) are joined before they're spliced into the shore, and may stop up to 25 m short of it: 5 more piers in 1853 and 1857 show as land.
-- Water and marsh rings are wound the GeoJSON way, so piers drawn as rings out in the water no longer show as water (7 in 1857, one in 1853).

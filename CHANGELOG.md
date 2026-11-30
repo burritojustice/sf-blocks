@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.11.30.3
+- Piers and wharves show as land in the 1850–52 water too, not just 1853 and 1857 (10 of them; the Market Street wharf among them).
+- Piers drawn in pieces (side, end, side) are joined before they're spliced into the shore, and may stop up to 25 m short of it: 5 more piers in 1853 and 1857 show as land.
+- Water and marsh rings are wound the GeoJSON way, so piers drawn as rings out in the water no longer show as water (7 in 1857, one in 1853).
+
 ## 2026.11.30.2
 - New layer `shoreline_marsh`: Mission Bay's marsh in the 1850s, the space between the 1850–52 shore and the 1853 shore from Steamboat Point to Pt. San Quentin, with the 1853 open water to draw over it.
 - Shoreline lines inside Mission Bay are tagged `mission_bay`, so apps can show both surveys' shores there together.
