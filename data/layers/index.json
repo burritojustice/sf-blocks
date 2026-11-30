@@ -298,7 +298,7 @@
    "format": "geojson",
    "geometry": "Polygon",
    "features": 3,
-   "bytes": 387330,
+   "bytes": 388855,
    "fields": {
     "survey": "text",
     "shore_km": "number",
