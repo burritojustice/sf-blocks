@@ -1,3 +1,0 @@
-- Marsh areas are a list (`MARSH_AREAS`), ready for Crissy Field and the Islais / Du Vrees Creek marsh; Mission Bay is the first.
-- Shoreline lines inside a marsh area are tagged with their role (`marsh`: `edge` or `water`, with `marsh_area` and `marsh_with`), so apps color every marsh the same way: green marsh edge, blue water's edge (`roles` in the layer index).
-- Survey colors move off blue and green: 1850–52 violet, 1853 orange, 1857 dark red.

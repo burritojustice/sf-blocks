@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.11.30.7
+- Marsh areas are a list (`MARSH_AREAS`), ready for Crissy Field and the Islais / Du Vrees Creek marsh; Mission Bay is the first.
+- Shoreline lines inside a marsh area are tagged with their role (`marsh`: `edge` or `water`, with `marsh_area` and `marsh_with`), so apps color every marsh the same way: green marsh edge, blue water's edge (`roles` in the layer index).
+- Survey colors move off blue and green: 1850–52 violet, 1853 orange, 1857 dark red.
+
 ## 2026.11.30.6
 - Matcher: **Open from Airtable** loads a table or view with a personal access token (contact fields aren't read unless you tick them).
 - Matcher: **Save to Airtable** writes a geo table, one row per place linked to its record, with a review field (Matched, Needs review, OK, Fixed, Can't place). Saving again leaves records already there alone, or replaces their rows except the ones a person checked.
