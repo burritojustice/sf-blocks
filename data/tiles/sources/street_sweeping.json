@@ -1,0 +1,35 @@
+{
+  "id": "street_sweeping",
+  "label": "Street sweeping",
+  "dataset": "yhqp-riqs",
+  "page": "https://data.sf.gov/d/yhqp-riqs",
+  "year": "current",
+  "fields": {
+    "cnn": "id:cnn",
+    "corridor": "text:corridor",
+    "limits": "text:limits",
+    "cnnrightleft": "text:cnnrightleft",
+    "blockside": "text:blockside",
+    "fullname": "text:fullname",
+    "weekday": "text:weekday",
+    "fromhour": "num:fromhour",
+    "tohour": "num:tohour",
+    "week1": "num:week1",
+    "week2": "num:week2",
+    "week3": "num:week3",
+    "week4": "num:week4",
+    "week5": "num:week5",
+    "holidays": "num:holidays",
+    "blocksweepid": "num:blocksweepid"
+  },
+  "categories": [
+    "cnnrightleft",
+    "blockside",
+    "weekday"
+  ],
+  "tiles": {
+    "minzoom": 15,
+    "maxzoom": 15
+  },
+  "format": "geojson"
+}
