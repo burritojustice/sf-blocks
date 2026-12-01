@@ -56,7 +56,7 @@ function newWorker() {
     waiting.clear();
     worker = new Worker('worker.js', { type: 'module' });
     worker.onmessage = ({ data: m }) => {
-        if (m.op === 'status') { $('engine').textContent = m.text; return; }
+        if (m.op === 'status') { $('engine').textContent = m.text; S.onStatus?.(m.text, m.frac); return; }
         const w = waiting.get(m.id); waiting.delete(m.id);
         if (!w) return;
         m.error ? w.reject(new Error(m.error)) : w.resolve(m.result);
@@ -176,6 +176,9 @@ async function startMap() {
             paint: { 'line-color': '#facc15', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 10, 17, 22] } }, before);
         map.addLayer({ id: 'results-hover-poly', type: 'line', source: 'polys', filter: noKey,
             paint: { 'line-color': '#facc15', 'line-width': 6 } }, before);
+        // a light edge under the colored lines, only on Satellite, where the colors sink into the imagery
+        map.addLayer({ id: 'results-case', type: 'line', source: 'results', filter: lineOrArea, layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 8, 5.5], 17, ['case', ['get', 'sel'], 16, 12]] } }, before);
         map.addLayer({ id: 'results-line', type: 'line', source: 'results', filter: lineOrArea,
             layout: { 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 12, 8]],
@@ -198,6 +201,8 @@ async function startMap() {
                      'circle-stroke-color': '#7a4bd1', 'circle-stroke-width': 1.5, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8] } });
         map.addLayer({ id: 'picked-fill', type: 'fill', source: 'picked', filter: ['==', ['geometry-type'], 'Polygon'],
             paint: { 'fill-color': '#7a4bd1', 'fill-opacity': 0.25 } }, before);
+        map.addLayer({ id: 'picked-case', type: 'line', source: 'picked', filter: ['any', ['==', ['geometry-type'], 'LineString'], ['==', ['geometry-type'], 'Polygon']],
+            layout: { visibility: 'none', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 8, 17, 16] } }, before);
         map.addLayer({ id: 'picked-line', type: 'line', source: 'picked', filter: ['any', ['==', ['geometry-type'], 'LineString'], ['==', ['geometry-type'], 'Polygon']],
             layout: { 'line-cap': 'round' }, paint: { 'line-color': '#7a4bd1', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 5, 17, 12], 'line-opacity': 0.8 } }, before);
         map.addLayer({ id: 'picked-pt', type: 'circle', source: 'picked', filter: ['==', ['geometry-type'], 'Point'],
@@ -229,6 +234,8 @@ function flipLabels(sat) {
 function setBasemap(sat) {
     if (map.getLayer('satellite')) map.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
     try { flipLabels(sat); } catch (e) { console.warn('[labels]', e); }
+    for (const id of ['results-case', 'picked-case']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', sat ? 'visible' : 'none');
+    if (map.getLayer('polys-line')) map.setPaintProperty('polys-line', 'line-color', sat ? ['case', ['get', 'only'], '#e5e7eb', '#9db8ff'] : ['case', ['get', 'only'], '#5b6475', '#2f5fd0']);
     document.querySelectorAll('.basemap-switch button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.b === 'sat') === sat)));
     try { localStorage.setItem('matcher.basemap', sat ? 'satellite' : 'map'); } catch { }
 }
@@ -557,7 +564,7 @@ function reset() {
     S.results = []; S.selected = null; S.filter = 'all'; S.query = ''; $('search').value = '';
     $('sheet-field').hidden = true;
     S.polys = []; S.prepSel = new Set(); $('poly-back').hidden = true;
-    endPick(); $('card-results').hidden = true; $('drawer').hidden = true;
+    endPick(); $('card-results').hidden = true; $('pickbar').hidden = true; $('drawer').hidden = true;
     if (map?.getSource('results')) { map.getSource('results').setData(empty()); map.getSource('polys').setData(empty()); }
 }
 
@@ -610,15 +617,21 @@ function useRows(headers, rows, name, ext) {
     $('card-match').hidden = false;
     loaded(`${name}${S.drive ? ' (Google Drive)' : S.airtable ? ' (Airtable)' : ''}`);
     reveal($('card-match'));
-    toast(`Loaded ${fmt(rows.length)} rows from ${name}. Check the columns, then Match.`);   // stays up until Match
+    // the loading message counts through what happens next and stays up until Match
+    S.loadNote = `Loaded ${fmt(rows.length)} rows from ${name}.`;
+    toast(`${S.loadNote} Looking through ${fmt(headers.length)} columns for locations…`);
     suggest(S.rows);
 }
 
 // Ask the matcher which columns hold street names or locations (match_blocks.suggest_columns), then
 // label each column with what's in it and switch to the suggestion unless the columns were already picked.
 async function suggest(rows) {
+    const lead = S.loadNote, still = () => rows === S.rows && S.loadNote === lead;
     try {
+        if (!S.version) S.onStatus = (t, f) => { if (still()) toast(`${lead} Getting ready to read the columns. ${t}`, f); };
         await engine;
+        S.onStatus = null;
+        if (still()) toast(`${lead} Looking through ${fmt(S.headers.length)} columns for locations (${fmt(Math.min(80, rows.length))} sample rows)…`);
         const g = await ask('suggest', { rows: rows.slice(0, 80), columns: S.headers });
         if (rows !== S.rows) return;                       // another file was loaded meanwhile
         const pct = x => `${Math.round(x * 100)}%`;
@@ -640,7 +653,10 @@ async function suggest(rows) {
         if (g.mode === 'columns') parts.push(`street names in ${q(g.street)} and ${q(g.cross)}${g.cross2 ? ` and ${q(g.cross2)}` : ''}`);
         if (g.column) parts.push(`locations in ${q(g.column)}`);
         $('suggest').textContent = parts.length ? `Looks like ${parts.join('; ')}.` : "None of the columns look like street names or locations. Pick the one to match.";
+        if (still()) toast(`${lead} ${parts.length ? `Found ${parts.join('; ')}.` : 'No column looks like locations; pick one.'} Check the columns, then Match.`);
     } catch (e) {
+        S.onStatus = null;
+        if (still()) toast(`${lead} Check the columns, then Match.`);
         $('suggest').textContent = '';
         console.warn('[suggest]', e);
     }
@@ -686,7 +702,7 @@ const fmtArea = m2 => m2 >= 10000 ? `${(m2 / 10000).toFixed(m2 >= 1e5 ? 0 : 1)} 
 
 function showPrep() {
     $('drawer').hidden = false;
-    $('card-results').hidden = true;
+    $('card-results').hidden = true; $('pickbar').hidden = true;
     const live = S.polys.filter(p => !p.removed), gone = S.polys.length - live.length;
     const sel = [...S.prepSel].filter(i => live.some(p => p.index === i));
     S.prepSel = new Set(sel);
@@ -882,7 +898,15 @@ function describe(row) {
 }
 
 // ------------------------------------------------------------------ matching
-$('go').addEventListener('click', () => S.kind === 'polygons' ? matchPolygons() : matchRows());
+$('go').addEventListener('click', async () => {
+    // matching again starts over: say so when there are fixes (or one in progress) to lose
+    const fixed = S.results.filter(r => r.fixed).length + (pickDirty() ? 1 : 0);
+    if (fixed && await askChoice(`Match again and lose ${fixed} ${fixed === 1 ? 'fix' : 'fixes'}?`,
+        'Matching again starts over from the text, and the rows you fixed go back to what Matcher finds.',
+        [['keep', 'Keep my fixes', 'ghost'], ['again', 'Start over', 'primary']]) !== 'again') return;
+    endPick();
+    S.kind === 'polygons' ? matchPolygons() : matchRows();
+});
 
 async function matchRows() {
     const m = mode() === 'column' ? { column: $('col-text').value }
@@ -890,8 +914,10 @@ async function matchRows() {
     if (m.street === '' || m.cross === '') return done('Pick both the street and cross street columns.', 5000);
     $('go').disabled = true;
     try {
-        if (!S.version) toast('Starting Python… (only the first time)');
+        S.loadNote = null;
+        if (!S.version) { toast('Starting Python (only the first time)…'); S.onStatus = (t, f) => toast(`Starting Python. ${t}`, f); }
         await engine;
+        S.onStatus = null;
         S.results = []; S.selected = null;
         const n = S.rows.length, t0 = performance.now();
         for (let i = 0; i < n; i += BATCH) {
@@ -916,8 +942,10 @@ async function matchRows() {
 async function matchPolygons() {
     $('go').disabled = true;
     try {
-        if (!S.version) toast('Starting Python… (only the first time)');
+        S.loadNote = null;
+        if (!S.version) { toast('Starting Python (only the first time)…'); S.onStatus = (t, f) => toast(`Starting Python. ${t}`, f); }
         await engine;
+        S.onStatus = null;
         S.results = []; S.selected = null; S.filter = 'all';
         const live = S.polys.filter(p => !p.removed), todo = live.filter(p => !p.only), n = todo.length, step = 10;
         const intersections = document.querySelector('input[name=ix]:checked').value === 'yes';
@@ -969,7 +997,7 @@ let NAMES = TEXT_NAMES;
 
 function showResults(final) {
     NAMES = S.kind === 'polygons' ? POLY_NAMES : TEXT_NAMES;
-    $('card-results').hidden = false;
+    $('card-results').hidden = false; $('pickbar').hidden = false;
     $('drawer').hidden = false;
     const c = counts(), total = S.results.length || 1;
     $('poly-back').hidden = S.kind !== 'polygons';
@@ -1185,13 +1213,14 @@ $('table').addEventListener('click', e => {
         e.stopPropagation();
         // open Fix on the place, zoomed to it, so a person can check it before using it
         const r = S.results.find(x => x.key === maybe.dataset.maybe), p = placesIn(describe(S.rows[r.src]), 1)[0];
-        if (p) { startPick(r.key, { quiet: true }); setPickMode('place'); choosePlace(p); }
+        if (p) leavePick().then(go => { if (go) { startPick(r.key, { quiet: true }); setPickMode('place'); choosePlace(p); } });
         return;
     }
     const fix = e.target.closest('[data-fix]');
-    if (fix) { e.stopPropagation(); return startPick(fix.dataset.fix); }
+    if (fix) { e.stopPropagation(); if (S.pick?.key === fix.dataset.fix) return; return leavePick().then(go => go && startPick(fix.dataset.fix)); }
     const tr = e.target.closest('tr[data-k]');
-    if (tr) select(tr.dataset.k, { fly: true });
+    if (tr && S.pick && tr.dataset.k !== S.pick.key) leavePick().then(go => go && select(tr.dataset.k, { fly: true }));
+    else if (tr && !S.pick) select(tr.dataset.k, { fly: true });
 });
 
 function geomOf(r) {
@@ -1316,7 +1345,8 @@ function startPick(key, { quiet = false } = {}) {
         $('pick-none').hidden = false;
     }
     document.querySelectorAll('#pick-mode [data-rows]').forEach(b => { b.hidden = S.kind === 'polygons'; });
-    $('pickbar').hidden = false;
+    S.pick.start = pickSig(S.pick);
+    $('pickbar').hidden = false; $('pickbar').classList.add('active');
     document.querySelector('.side').classList.add('fixing');
     // bring the Fix card to the top of the left column; it stays there (sticky) while you fix
     requestAnimationFrame(() => $('pickbar').scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -1333,7 +1363,7 @@ function startPick(key, { quiet = false } = {}) {
 
 function endPick() {
     S.pick = null;
-    $('pickbar').hidden = true;
+    $('pickbar').classList.remove('active');
     document.querySelector('.side').classList.remove('fixing');
     if (map?.getLayer('streets-pick')) {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
@@ -1425,7 +1455,8 @@ function pickedText(P) {
 $('pick-cancel').addEventListener('click', () => { endPick(); drawMap(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) { endPick(); drawMap(false); } });
 
-$('pick-use').addEventListener('click', async () => {
+$('pick-use').addEventListener('click', () => usePick());
+async function usePick() {
     const P = S.pick, r = S.results.find(x => x.key === P.key);
     if (S.kind === 'polygons') applyPolygonFix(r, P);
     else if (P.point || P.place) usePlace(r, P.place || { point: P.point });
@@ -1436,12 +1467,42 @@ $('pick-use').addEventListener('click', async () => {
             r.out = { ...r.out, ...fields, matched_text: r.out.matched_text || fields.matched_text, ...lotFields(P.lots) };
             if (!fields.type && P.lots.size) Object.assign(r.out, { type: 'parcel', confidence: 'high', method: 'manual', notes: 'picked on the map' });
             r.fixed = true;
-        } catch (e) { return done(`Couldn't use that: ${e.message}`, 6000); }
+        } catch (e) { done(`Couldn't use that: ${e.message}`, 6000); return false; }
     }
     endPick();
     showResults(false);
     done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed.`);
-});
+    return true;
+}
+
+// ---- leaving a fix that wasn't used
+// What's picked, to tell whether anything changed since Fix opened (a Maybe place counts as a change).
+const pickSig = P => JSON.stringify([[...P.cnns].sort(), [...P.nodes].sort(), [...P.lots].sort(), P.place?.label || '', P.point || '']);
+const pickDirty = () => !!S.pick && pickSig(S.pick) !== S.pick.start;
+// Before another row is picked or Fix opens on another row: a fix with changes asks to be saved or dropped.
+// Resolves true to go on, false to stay on this fix.
+async function leavePick() {
+    if (!S.pick) return true;
+    if (!pickDirty()) { endPick(); return true; }
+    const r = S.results.find(x => x.key === S.pick.key);
+    const what = S.kind === 'polygons' ? (r.name || `polygon ${r.index + 1}`) : `row ${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}`;
+    const a = await askChoice(`Save the fix for ${what}?`, 'You changed what it matches but didn’t click Use selection.',
+        [['keep', 'Keep fixing', 'ghost'], ['drop', 'Don’t save', ''], ['save', 'Save fix', 'primary']]);
+    if (a === 'save') return usePick();
+    if (a === 'drop') { endPick(); drawMap(false); return true; }
+    return false;
+}
+// A small question with buttons: [[value, label, style]]; resolves the value clicked (Esc: the first).
+function askChoice(title, text, buttons) {
+    const d = $('ask-dlg');
+    $('ask-title').textContent = title; $('ask-text').textContent = text;
+    $('ask-buttons').innerHTML = buttons.map(([v, l, c]) => `<button class="btn ${c}" value="${v}">${esc(l)}</button>`).join('');
+    return new Promise(res => {
+        d.addEventListener('close', () => res(d.returnValue || buttons[0][0]), { once: true });
+        d.returnValue = ''; d.showModal();
+        d.querySelector('.btn.primary')?.focus();
+    });
+}
 $('pick-none').addEventListener('click', () => {
     const r = S.results.find(x => x.key === S.pick.key);
     if (S.kind === 'polygons') {
@@ -2017,18 +2078,45 @@ const PLACE_WORDS = new Set(['park', 'parks', 'playground', 'square', 'plaza', '
     'community', 'building', 'sf', 'san', 'francisco', 'a', 'in', 'on', 'for', 'to', 'k', 'ii', 'iii', 'blvd', 'way', 'dr', 'hall']);
 const words = t => String(t || '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/s$/, '') : w);
 const KINDS = { park: 'city park', school: 'school (city land)', library: 'library', landmark: 'landmark', schools: 'school', lands: 'city land' };
-let places = null, placesLoading = null;
+let places = null, placesLoading = null, placeIndex = null;
+// Business listings (sf-blocks data/search/businesses.json, about 100,000) are only for the search box, loaded the first time
+// someone types there, and leave out the owners that aren't a place to go (contractors at client sites, ATMs, landlords …).
+let biz = null, bizLoading = null;
+function loadBiz() {
+    return bizLoading ??= (async () => {
+        await loadPlaces();
+        const d = await (await fetch(BASE + 'data/search/businesses.json')).json(), ix = placeIndex;
+        const F = Object.fromEntries(d.fields.map((k, i) => [k, i]));
+        biz = d.rows.filter(r => !r[F.kind] && r[F.name]).map(r => ({ name: r[F.name], low: ' ' + r[F.name].toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' '),
+            address: r[F.address] || '', x: ix.x0 + r[F.x] / ix.scale, y: ix.y0 + r[F.y] / ix.scale }));
+        if (S.pick?.mode === 'place' && $('place-q').value) showPlaceSearch($('place-q').value);
+    })().catch(e => { console.warn('[businesses]', e); biz = []; });
+}
+function searchBiz(q, limit = 6) {
+    if (!biz) return [];
+    const qw = words(q).filter(w => w.length > 1);
+    if (!qw.length || qw.join('').length < 3) return [];
+    const out = [];
+    for (const b of biz) if (qw.every(w => b.low.includes(' ' + w))) { out.push(b); if (out.length > 400) break; }
+    return out.sort((a, b) => a.name.length - b.name.length).slice(0, limit).map(b => ({ name: b.name, label: b.name, kind: 'business',
+        geometry: { type: 'Point', coordinates: [b.x, b.y] }, extra: b.address, words: new Set(), seq: [], key: [] }));
+}
 function loadPlaces() {
     return placesLoading ??= (async () => {
         const get = async path => { try { return await (await fetch(BASE + path)).json(); } catch { return null; } };
-        const [lands, schools, marks, ix] = await Promise.all([get('data/layers/lands.geojson'), get('data/layers/schools.geojson'),
-            get('data/search/landmarks.json'), get('data/search/index.json')]);
+        const [lands, schools, marks, ix, aliases] = await Promise.all([get('data/layers/lands.geojson'), get('data/layers/schools.geojson'),
+            get('data/search/landmarks.json'), get('data/search/index.json'), get('data/aliases.json')]);
+        placeIndex = ix;
         const out = [];
         const add = (name, kind, geometry, extra = '') => {
             const w = words(name), key = w.filter(x => !PLACE_WORDS.has(x));
             if (name && geometry && key.length) out.push({ name, label: nice(name), kind, geometry, extra, words: new Set(w), seq: w, key });
         };
-        for (const f of lands?.features || []) add(f.properties.name, KINDS[f.properties.cat] || `${KINDS.lands}, ${f.properties.dept || ''}`.replace(/, $/, ''), f.geometry, f.properties.addr || '');
+        const landKind = f => KINDS[f.properties.cat] || `${KINDS.lands}, ${f.properties.dept || ''}`.replace(/, $/, '');
+        for (const f of lands?.features || []) add(f.properties.name, landKind(f), f.geometry, f.properties.addr || '');
+        // other names for city land, from sf-blocks' data/aliases.json ("Sunset Dunes" is still "GREAT HIGHWAY" in the city's file)
+        for (const [alias, name] of Object.entries(aliases?.lands || {}))
+            for (const f of lands?.features || []) if (f.properties.name === name) add(alias, landKind(f), f.geometry, `listed as ${nice(name)}`);
         for (const f of schools?.features || []) add(f.properties.name, KINDS.schools, f.geometry);
         if (marks && ix) {
             const F = Object.fromEntries(marks.fields.map((k, i) => [k, i]));
@@ -2096,14 +2184,16 @@ function usePlace(r, place) {
             : `${place.kind}: ${place.label}${place.extra ? `, ${nice(place.extra)}` : ''}` });
     r.fixed = true;
 }
-function showPlaceSearch(q) {
+function showPlaceSearch(q, typed = false) {
     $('place-q').value = q;
-    const list = (q && searchPlaces(q).length ? searchPlaces(q) : placesIn(q, 8));
-    $('place-list').innerHTML = list.length ? list.map((p, i) => `<li><button type="button" data-place="${i}">${esc(p.label)} <span>${esc(p.kind)}</span></button></li>`).join('')
-        : `<li class="none">${places ? 'No parks, schools, city land or landmarks by that name.' : 'Loading places…'}</li>`;
+    const found = q ? searchPlaces(q) : [];
+    // what the search box finds, then businesses by that name when someone typed it
+    const list = [...(found.length ? found : placesIn(q, 8)), ...(typed && q ? searchBiz(q) : [])];
+    $('place-list').innerHTML = list.length ? list.map((p, i) => `<li><button type="button" data-place="${i}">${esc(p.label)} <span>${esc(p.kind === 'business' ? `business, ${p.extra}` : p.kind)}</span></button></li>`).join('')
+        : `<li class="none">${!places ? 'Loading places…' : typed && !biz ? 'Loading business listings…' : 'No parks, schools, city land, landmarks or businesses by that name.'}</li>`;
     $('place-list')._list = list;
 }
-$('place-q').addEventListener('input', () => showPlaceSearch($('place-q').value));
+$('place-q').addEventListener('input', () => { loadBiz(); showPlaceSearch($('place-q').value, true); });
 // Room for the Fix panel on the left of the map when zooming to what's being fixed.
 function pickPad() {
     const bar = $('pickbar'), m = map.getContainer().getBoundingClientRect();
@@ -2143,7 +2233,7 @@ function atShowToken() {
     const has = !!AT.token.get();
     $('at-token-ask').hidden = has; $('at-pick').hidden = !has;
     // the token's id (the part before the dot) says which token this is; the secret after it never shows
-    $('at-token-id').textContent = has ? AT.token.get().split('.')[0] : '';
+    $('at-token-id').textContent = has ? AT.token.get().split('.')[0] + '…' : '';
     if (has && !$('at-base').options.length) atBases();
 }
 $('at-token-go').addEventListener('click', () => {
@@ -2228,8 +2318,9 @@ $('at-load-go').addEventListener('click', async () => {
     try { localStorage.setItem(`matcher.airtable.fields.${link.table}`, JSON.stringify(fields)); } catch { }
     $('at-load-go').disabled = true;
     try {
-        toast('Reading from Airtable…');
-        const got = await AT.load(link, { fields, onProgress: n => toast(`Reading from Airtable… ${fmt(n)} records`) });
+        toast(`Reading ${fmt(fields.length)} fields from Airtable…`);
+        let page = 0;
+        const got = await AT.load(link, { fields, onProgress: (n, more) => toast(`Reading from Airtable: ${fmt(n)} records so far (page ${fmt(++page)})${more ? ', more to come…' : '.'}`) });
         if (!got.rows.length) return done('That table or view has no records.', 6000);
         S.drive = null;
         S.airtableNext = { base: got.base, table: got.table, view: got.view, ids: got.ids, tables: got.tables };

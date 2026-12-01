@@ -222,7 +222,8 @@ th:first-child { z-index: 3; }
 .btn.airtable::before { content: ""; width: 15px; height: 13px; background: linear-gradient(135deg, #fcb400 0 33%, #18bfff 33% 66%, #f82b60 66%); clip-path: polygon(50% 0, 100% 22%, 50% 44%, 0 22%, 0 40%, 46% 62%, 46% 100%, 0 78%); }
 .field.stack { flex-direction: column; align-items: stretch; gap: 4px; }
 .field.stack input { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--paper); }
-.at-token-row { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; margin: 0 0 8px; }
+.at-token-row { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; }
+.at-token-line { display: flex; align-items: center; gap: 8px; margin: 0; }
 .at-token-row .hint { margin: 0; line-height: 1.5; }
 .at-token-row code { font-size: 12.5px; color: var(--ink); }
 #at-pick .field { display: grid; grid-template-columns: 3.4em 1fr; }
@@ -262,3 +263,14 @@ th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
 /* room below while fixing, so the Fix card can scroll to the top with sections 1 and 2 above it */
 .side.fixing::after { content: ''; flex: none; height: calc(100vh - 120px); }
+/* Fix (step 3) waits for a row while nothing is being fixed, and only sticks to the top while fixing */
+.pickbar:not(.active) { position: static; border: 1px solid var(--line); box-shadow: none; }
+.pickbar:not(.active) .pick-text { display: none; }
+.pickbar.active #pick-idle { display: none; }
+#pick-idle { margin: 0; }
+/* questions (save a fix? start over?) */
+dialog.ask { border: 0; border-radius: 12px; padding: 18px 20px; max-width: 380px; box-shadow: 0 12px 40px rgba(0, 0, 0, .3); font: 14px/1.45 var(--body); color: var(--ink); }
+dialog.ask::backdrop { background: rgba(20, 24, 33, .35); }
+dialog.ask h3 { margin: 0 0 6px; font: 700 16px/1.25 var(--display); }
+dialog.ask p { margin: 0 0 14px; color: var(--muted); }
+.ask-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
