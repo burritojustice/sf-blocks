@@ -1,5 +1,5 @@
 {
-  "_about": "Other names people use for areas, by boundary set id. Each maps a name as people write it to the area's name in data/boundaries/<set>.geojson. Shared by every app and script that matches names to areas.",
+  "_about": "Other names people use for areas, by boundary set id (data/boundaries/<set>.geojson) or layer id (data/layers/<id>.geojson). Each maps a name as people write it to the area's name in that file. Shared by every app and script that matches names to areas.",
   "planning_neighborhoods": {
     "South Bayshore": "Bayview",
     "Upper Market": "Castro/Upper Market",
@@ -14,5 +14,8 @@
     "Sunset Chinese": "Sunset Chinese Cultural District",
     "Compton's Transgender": "Transgender Cultural District",
     "African American Arts": "African American Arts & Cultural District"
+  },
+  "lands": {
+    "Sunset Dunes": "GREAT HIGHWAY"
   }
 }

@@ -21,7 +21,7 @@
     <img src="img/burritojustice.jpg" alt="" width="32" height="32">
     <h1 class="logo" id="logo">Matcher</h1>
   </a>
-  <p class="tagline">Match street names and polygons to San Francisco blocks</p>
+  <p class="tagline">Match text descriptions of streets, intersections, and places (as well as polygons!) to San Francisco blocks</p>
   <span class="pill" id="engine" title="Matching runs sf-blocks' own Python scripts in your browser">Starting Python…</span>
 </header>
 
@@ -50,7 +50,7 @@
           <div class="saves"><button type="button" class="btn primary" id="at-token-go">Use this token</button></div>
         </div>
         <div id="at-pick" hidden>
-          <div class="at-token-row"><p class="hint">Using your Airtable token in this tab:<br><code id="at-token-id"></code></p><button type="button" class="btn small ghost" id="at-forget">Forget it</button></div>
+          <div class="at-token-row"><p class="hint">Using your Airtable token in this tab:</p><p class="at-token-line"><code id="at-token-id"></code> <button type="button" class="btn small ghost" id="at-forget">Forget this</button></p></div>
           <label class="field">Base <select id="at-base"></select></label>
           <label class="field">Table <select id="at-table"></select></label>
           <label class="field">View <select id="at-view"></select></label>
@@ -118,9 +118,10 @@
 
       <section class="card pickbar" id="pickbar" hidden>
         <h2><span class="step">3</span> Fix</h2>
+        <p class="hint" id="pick-idle">Click <b>Fix</b> on a row in the table, or a <b>Maybe …</b> button, to change where it goes.</p>
         <div class="pick-text"><div class="pick-mode" id="pick-mode" role="group" aria-label="Pick"><button type="button" data-pm="streets" aria-pressed="true">Streets</button><button type="button" data-pm="parcels" aria-pressed="false">Parcels</button><button type="button" data-pm="point" data-rows aria-pressed="false">Point</button><button type="button" data-pm="place" data-rows aria-pressed="false">Place</button></div><strong id="pick-title"></strong><span id="pick-help"></span><span class="pick-change" id="pick-change" aria-live="polite"></span>
           <div class="pick-place" id="pick-place" hidden>
-            <input type="search" id="place-q" placeholder="Search parks, schools, city land, landmarks" aria-label="Search places" autocomplete="off">
+            <input type="search" id="place-q" placeholder="Search parks, schools, city land, landmarks, businesses" aria-label="Search places" autocomplete="off">
             <ul id="place-list"></ul>
           </div>
         <div class="pick-buttons">
@@ -129,6 +130,14 @@
           <button type="button" class="btn ghost" id="pick-cancel">Cancel</button>
         </div></div>
       </section>
+
+    <dialog class="ask" id="ask-dlg">
+      <form method="dialog">
+        <h3 id="ask-title"></h3>
+        <p id="ask-text"></p>
+        <div class="ask-buttons" id="ask-buttons"></div>
+      </form>
+    </dialog>
 
     <section class="card" id="card-results" hidden>
       <h2><span class="step">4</span> Results</h2>
