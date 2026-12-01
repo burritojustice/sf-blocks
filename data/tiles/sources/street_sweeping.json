@@ -10,26 +10,29 @@
     "limits": "text:limits",
     "cnnrightleft": "text:cnnrightleft",
     "blockside": "text:blockside",
-    "fullname": "text:fullname",
     "weekday": "text:weekday",
-    "fromhour": "num:fromhour",
-    "tohour": "num:tohour",
-    "week1": "num:week1",
-    "week2": "num:week2",
-    "week3": "num:week3",
-    "week4": "num:week4",
-    "week5": "num:week5",
-    "holidays": "num:holidays",
-    "blocksweepid": "num:blocksweepid"
+    "fromhour": "int:fromhour",
+    "tohour": "int:tohour",
+    "week1": "int:week1",
+    "week2": "int:week2",
+    "week3": "int:week3",
+    "week4": "int:week4",
+    "week5": "int:week5",
+    "holidays": "int:holidays",
+    "blocksweepid": "id:blocksweepid"
   },
   "categories": [
-    "cnnrightleft",
+    "weekday",
     "blockside",
-    "weekday"
+    "cnnrightleft"
   ],
   "tiles": {
-    "minzoom": 15,
+    "minzoom": 13,
     "maxzoom": 15
   },
-  "format": "geojson"
+  "format": "geojson",
+  "ids": [
+    "blocksweepid",
+    "cnn"
+  ]
 }
