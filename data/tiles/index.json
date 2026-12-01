@@ -357,20 +357,19 @@
       "file": "street_sweeping.pmtiles",
       "format": "pmtiles",
       "layer": "street_sweeping",
-      "bytes": 908145,
+      "bytes": 2394864,
       "features": 37856,
       "records": 37856,
       "geometry": "LineString",
-      "minzoom": 15,
+      "minzoom": 13,
       "maxzoom": 15,
-      "detailzoom": 15,
+      "detailzoom": 13,
       "fields": {
         "cnn": "id",
         "corridor": "text",
         "limits": "text",
         "cnnrightleft": "text",
         "blockside": "text",
-        "fullname": "text",
         "weekday": "text",
         "fromhour": "number",
         "tohour": "number",
@@ -380,13 +379,13 @@
         "week4": "number",
         "week5": "number",
         "holidays": "number",
-        "blocksweepid": "number"
+        "blocksweepid": "id"
       },
       "stats": "street_sweeping.stats.json",
       "dataset": "yhqp-riqs",
       "page": "https://data.sf.gov/d/yhqp-riqs",
       "retrieved": "2026-12-01",
-      "source": "193e27576a5b"
+      "source": "516dfa7415e2"
     }
   ]
 }

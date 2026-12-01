@@ -1,1 +1,1 @@
-- **Street sweeping** (`street_sweeping`): 37,856 features from 37,856 rows, 0.9 MB `street_sweeping.pmtiles`; 22 rows outside the region or without a location. Data year: current.
+- **Street sweeping** (`street_sweeping`): 37,856 features from 37,856 rows, 2.4 MB `street_sweeping.pmtiles`; 22 rows outside the region or without a location. Data year: current.
