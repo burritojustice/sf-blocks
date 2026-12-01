@@ -6,11 +6,11 @@ const MATCHER_VERSION = '12';
 const BASE = new URL('../', location.href).href;          // the sf-blocks site root
 const STYLE = key => `https://api.protomaps.com/styles/v5/white/en.json?key=${key}`;
 const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.github.io (localhost accepts any key)
-const BATCH = 100;                                         // rows per trip to the worker
+const BATCH = 8;                                           // at most this many rows per trip to the worker
 const SHOW = 500;                                          // table rows drawn at once
 const OUT_FIELDS = ['source_row', 'part', 'parts', 'matched_text', 'type', 'cnn', 'nearby_cnns', 'street', 'from_street',
     'to_street', 'address_low', 'address_high', 'address_ranges', 'supervisor_district', 'nhood', 'wkt',
-    'confidence', 'method', 'notes'];
+    'confidence', 'method', 'notes', 'ride'];
 const POLY_FIELDS = ['polygon_index', 'polygon_name', 'polygon_id', 'shape', 'width_m', 'type', 'cnn', 'street',
     'from_street', 'to_street', 'layer', 'inside_pct', 'near_m', 'status', 'note', 'wkt'];
 const CONF = ['high', 'medium', 'low', 'none', 'manual', 'polygon'];
@@ -179,10 +179,17 @@ async function startMap() {
         // a light edge under the colored lines, only on Satellite, where the colors sink into the imagery
         map.addLayer({ id: 'results-case', type: 'line', source: 'results', filter: lineOrArea, layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 8, 5.5], 17, ['case', ['get', 'sel'], 16, 12]] } }, before);
-        map.addLayer({ id: 'results-line', type: 'line', source: 'results', filter: lineOrArea,
+        map.addLayer({ id: 'results-line', type: 'line', source: 'results', filter: ['all', lineOrArea, ['!', ['boolean', ['get', 'ride'], false]]],
             layout: { 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 12, 8]],
                      'line-opacity': ['case', ['get', 'sel'], 1, 0.85] } }, before);
+        // rides: dashed, with a bike every so often along them
+        map.addLayer({ id: 'results-ride', type: 'line', source: 'results', filter: ['all', lineOrArea, ['boolean', ['get', 'ride'], false]],
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-dasharray': [1.6, 1.1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 10, 7]] } }, before);
+        if (!map.hasImage('bike')) map.addImage('bike', bikeIcon(), { pixelRatio: 2 });
+        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['boolean', ['get', 'ride'], false]],
+            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': 'bike', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
         map.addLayer({ id: 'results-hover-pt', type: 'circle', source: 'results', filter: ['all', ['==', ['geometry-type'], 'Point'], noKey],
             paint: { 'circle-color': '#facc15', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 10, 17, 17] } });
         map.addLayer({ id: 'results-pt', type: 'circle', source: 'results', filter: ['==', ['geometry-type'], 'Point'],
@@ -288,7 +295,7 @@ async function loadStreets() {
 }
 
 function hookMap() {
-    const hoverable = ['stacks-badge', 'results-line', 'results-pt', 'results-fill', 'polys-fill'];
+    const hoverable = ['stacks-badge', 'results-line', 'results-ride', 'results-pt', 'results-fill', 'polys-fill'];
     map.on('mousemove', e => {
         if (S.pick) return pickHover(e);
         const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
@@ -920,12 +927,23 @@ async function matchRows() {
         S.onStatus = null;
         S.results = []; S.selected = null;
         const n = S.rows.length, t0 = performance.now();
-        for (let i = 0; i < n; i += BATCH) {
-            toast(`Matching ${fmt(Math.min(i + BATCH, n))} of ${fmt(n)} rows…`, i / n);
-            const outs = await ask('rows', { rows: S.rows.slice(i, i + BATCH), mode: m, start: i + 1 });
+        // a few rows per trip, so the message can say which row it's reading and what it has found so far;
+        // long descriptions go one at a time
+        let drawn = performance.now();
+        for (let i = 0; i < n;) {
+            let k = 1, chars = describe(S.rows[i]).length;
+            while (i + k < n && k < BATCH && chars < 1500) chars += describe(S.rows[i + k++]).length;
+            const text = describe(S.rows[i]).replace(/\s+/g, ' ').trim(), short = text.length > 70 ? text.slice(0, 68) + '…' : text;
+            const found = S.results.filter(r => r.out.cnn).length, split = S.results.filter(r => r.out.part > 1).length;
+            toast(`Matching row ${fmt(i + 1)}${k > 1 ? `–${fmt(i + k)}` : ''} of ${fmt(n)}: “${short || '(empty)'}”` +
+                (S.results.length ? `\n${fmt(found)} ${found === 1 ? 'place' : 'places'} found so far${split ? `, ${fmt(split)} from rows naming several` : ''}.` : ''), i / n);
+            const outs = await ask('rows', { rows: S.rows.slice(i, i + k), mode: m, start: i + 1 });
             outs.forEach((list, j) => list.forEach(out => S.results.push({ key: `r${i + j}-${out.part}`, src: i + j, out, fixed: false })));
-            if (i === 0 || (i / BATCH) % 5 === 4) showResults(false);
+            i += k;
+            if (performance.now() - drawn > 1500) { showResults(false); drawn = performance.now(); }
         }
+        toast(`Drawing ${fmt(S.results.length)} ${S.results.length === 1 ? 'location' : 'locations'} on the map…`, 1);
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
         showResults(true);
         reveal($('card-results'));
         const c = counts();
@@ -1069,9 +1087,32 @@ const cnnShort = c => { const l = String(c || '').split(';').filter(Boolean); re
 
 // A suggestion for a row with no match: a park, school, city land or landmark its text names.
 function maybePlace(r) {
-    if (r.fixed || r.out.confidence !== 'none' || !places) return '';
-    const p = placesIn(describe(S.rows[r.src]), 1)[0];
-    return p ? `<button type="button" class="btn small maybe" data-maybe="${r.key}">Maybe ${esc(p.label)} <span>${esc(p.kind)}</span></button>` : '';
+    const p = maybeOf(r);
+    return p ? `<button type="button" class="btn small maybe" data-maybe="${r.key}">Maybe ${esc(p.label)} <span>${esc(p.kind === 'business' ? `business, ${p.extra}` : p.kind)}</span></button>` : '';
+}
+// What a row with no match might be: a city place its text names, else a business by name (the listings load the
+// first time a row needs them, then the table redraws).
+function maybeOf(r) {
+    if (r.fixed || r.out.confidence !== 'none' || !places) return null;
+    if (r.maybe !== undefined && (r.maybe || r.maybeBiz === !!biz)) return r.maybe;
+    const text = describe(S.rows[r.src]);
+    r.maybe = placesIn(text, 1)[0] || (biz ? bizIn(text) : null); r.maybeBiz = !!biz;
+    if (!r.maybe && !biz) loadBiz().then(() => drawTable());
+    return r.maybe;
+}
+// A business whose whole name is in the text: two words or more, not just generic ones ("Mission Street", "The Café"),
+// the longest such name. Only for rows with no match, as a suggestion.
+const BIZ_GENERIC = new Set('the a of and inc llc co corp company sf san francisco street st avenue ave blvd market cafe café deli store shop restaurant bar center group services'.split(' '));
+function bizIn(text) {
+    const t = ' ' + String(text || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
+    let best = null;
+    for (const b of biz) {
+        if (b.low.length < 9 || (best && b.low.length <= best.low.length) || !t.includes(b.low + ' ')) continue;
+        const ws = b.low.trim().split(' ');
+        if (ws.length < 2 || ws.filter(w => !BIZ_GENERIC.has(w)).length < 2) continue;
+        best = b;
+    }
+    return best && { name: best.name, label: best.name, kind: 'business', geometry: { type: 'Point', coordinates: [best.x, best.y] }, extra: best.address, words: new Set(), seq: [], key: [] };
 }
 
 // The table's columns after the first three (Fix, confidence, row): Matcher's own ("m:…") and the file's ("x:<header>").
@@ -1094,14 +1135,15 @@ function tableCols() {
             ['as', 'Matched as', r => `<td>${esc(matchedAs(r.out))}</td>`],
             ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
             ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
-            ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`]];
+            ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`],
+            ['ride', 'Ride', r => `<td>${r.out.ride === 'yes' ? '<span class="ride-tag" title="A ride across many blocks">🚲 ride</span>' : ''}</td>`]];
     }
     const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
     // default: project, description, notes, organization, name, then what Matcher found, then the rest
     const who = Object.fromEntries((S.kind === 'polygons' ? [] : whoCols()).map(([label, h]) => [label, 'x:' + h]));
     const def = S.kind === 'polygons' ? all.map(c => c.id)
-        : [who.Project, 'm:desc', 'm:notes', who.Organization, who.Name, 'm:as', 'm:cnn', 'm:type', ...all.map(c => c.id)];
+        : [who.Project, 'm:desc', 'm:notes', who.Organization, who.Name, 'm:as', 'm:cnn', 'm:type', 'm:ride', ...all.map(c => c.id)];
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(colKey()) || '[]'); } catch { }
     const order = [...new Set([...saved, ...def])].filter(id => id && byId.has(id));
@@ -1212,7 +1254,7 @@ $('table').addEventListener('click', e => {
     if (maybe) {
         e.stopPropagation();
         // open Fix on the place, zoomed to it, so a person can check it before using it
-        const r = S.results.find(x => x.key === maybe.dataset.maybe), p = placesIn(describe(S.rows[r.src]), 1)[0];
+        const r = S.results.find(x => x.key === maybe.dataset.maybe), p = maybeOf(r);
         if (p) leavePick().then(go => { if (go) { startPick(r.key, { quiet: true }); setPickMode('place'); choosePlace(p); } });
         return;
     }
@@ -1241,7 +1283,7 @@ function drawMap(fit) {
                 for (const p of parts(g)) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: c, sel, r: 0.45 } });
             }
         } else {
-            for (const p of parts(parseWkt(r.out.wkt))) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: COLORS[conf], sel, r: 1 } });
+            for (const p of parts(parseWkt(r.out.wkt))) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: COLORS[conf], sel, r: 1, ride: r.out.ride === 'yes' } });
         }
     }
     map.getSource('results').setData({ type: 'FeatureCollection', features: feats });
@@ -1336,7 +1378,7 @@ function startPick(key, { quiet = false } = {}) {
     } else {
         const o = r.out, cnns = o.cnn ? o.cnn.split(';').map(Number) : [];
         S.pick = { key, cnns: new Set(o.type === 'block' ? cnns : []), nodes: new Set(o.type === 'intersection' ? cnns : []),
-            lots: new Set(String(o.parcels || '').split(';').filter(Boolean)), mode: 'streets', point: null, place: null };
+            lots: new Set(String(o.parcels || '').split(';').filter(Boolean)), mode: 'streets', point: null, place: null, ride: o.ride === 'yes' };
         $('pick-title').textContent = `Row ${o.source_row}: ${describe(S.rows[r.src]) || '(empty)'}`;
         $('pick-help').textContent = 'Click blocks to add them, or click one again to take it out. Zoom in to click intersections.';
         $('pick-change').textContent = '';
@@ -1345,6 +1387,7 @@ function startPick(key, { quiet = false } = {}) {
         $('pick-none').hidden = false;
     }
     document.querySelectorAll('#pick-mode [data-rows]').forEach(b => { b.hidden = S.kind === 'polygons'; });
+    $('pick-ride-wrap').hidden = S.kind === 'polygons'; $('pick-ride').checked = !!S.pick.ride;
     S.pick.start = pickSig(S.pick);
     $('pickbar').hidden = false; $('pickbar').classList.add('active');
     document.querySelector('.side').classList.add('fixing');
@@ -1354,6 +1397,7 @@ function startPick(key, { quiet = false } = {}) {
     map.setLayoutProperty('streets-pick', 'visibility', 'visible');
     map.setLayoutProperty('nodes-pick', 'visibility', 'visible');
     map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 0.35, 0.25]);
+    if (map.getLayer('results-ride')) map.setPaintProperty('results-ride', 'line-opacity', 0.3);
     map.setPaintProperty('results-pt', 'circle-opacity', 0.35);
     drawPicked(); drawTable(); drawMap(false);
     const b = extend(new maplibregl.LngLatBounds(), geomOf(r));
@@ -1369,6 +1413,7 @@ function endPick() {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
         map.setLayoutProperty('nodes-pick', 'visibility', 'none');
         map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 1, 0.85]);
+        if (map.getLayer('results-ride')) map.setPaintProperty('results-ride', 'line-opacity', 1);
         map.setPaintProperty('results-pt', 'circle-opacity', 1);
         map.getSource('picked').setData(empty());
         setHover(null);
@@ -1456,6 +1501,7 @@ $('pick-cancel').addEventListener('click', () => { endPick(); drawMap(false); })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) { endPick(); drawMap(false); } });
 
 $('pick-use').addEventListener('click', () => usePick());
+$('pick-ride').addEventListener('change', e => { if (S.pick) { S.pick.ride = e.target.checked; drawPicked(); } });
 async function usePick() {
     const P = S.pick, r = S.results.find(x => x.key === P.key);
     if (S.kind === 'polygons') applyPolygonFix(r, P);
@@ -1469,15 +1515,16 @@ async function usePick() {
             r.fixed = true;
         } catch (e) { done(`Couldn't use that: ${e.message}`, 6000); return false; }
     }
+    if (S.kind !== 'polygons') r.out.ride = P.ride ? 'yes' : '';         // a manual pick comes back without it
     endPick();
     showResults(false);
-    done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed.`);
+    done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed${r.out.ride ? ' (a ride)' : ''}.`);
     return true;
 }
 
 // ---- leaving a fix that wasn't used
 // What's picked, to tell whether anything changed since Fix opened (a Maybe place counts as a change).
-const pickSig = P => JSON.stringify([[...P.cnns].sort(), [...P.nodes].sort(), [...P.lots].sort(), P.place?.label || '', P.point || '']);
+const pickSig = P => JSON.stringify([[...P.cnns].sort(), [...P.nodes].sort(), [...P.lots].sort(), P.place?.label || '', P.point || '', !!P.ride]);
 const pickDirty = () => !!S.pick && pickSig(S.pick) !== S.pick.start;
 // Before another row is picked or Fix opens on another row: a fix with changes asks to be saved or dropped.
 // Resolves true to go on, false to stay on this fix.
@@ -1738,7 +1785,9 @@ function setPickMode(m) {
         const r = S.results.find(x => x.key === S.pick.key), q = describe(S.rows[r.src]);
         showPlaceSearch(''); $('place-q').value = '';
         loadPlaces().then(() => { if (S.pick?.mode === 'place') { const hits = placesIn(q, 8); showPlaceSearch(''); $('place-list')._list = hits;
-            $('place-list').innerHTML = hits.length ? hits.map((p, i) => `<li><button type="button" data-place="${i}" aria-pressed="${S.pick.place?.label === p.label && S.pick.place?.kind === p.kind}">${esc(p.label)} <span>${esc(p.kind)}</span></button></li>`).join('')
+            // a place already picked (a Maybe business, say) leads the list
+            if (S.pick.place && !hits.some(h => h.label === S.pick.place.label && h.kind === S.pick.place.kind)) hits.unshift(S.pick.place);
+            $('place-list').innerHTML = hits.length ? hits.map((p, i) => `<li><button type="button" data-place="${i}" aria-pressed="${S.pick.place?.label === p.label && S.pick.place?.kind === p.kind}">${esc(p.label)} <span>${esc(p.kind === 'business' ? `business, ${p.extra}` : p.kind)}</span></button></li>`).join('')
                 : '<li class="none">Nothing in this row names a place. Type to search.</li>'; } });
         setTimeout(() => $('place-q').focus(), 0);
     }
@@ -2353,9 +2402,23 @@ function geoFieldSpecs(linkName) {
         { name: 'latitude', type: 'number', options: num6, description: 'Middle of the block, or the corner' }, { name: 'longitude', type: 'number', options: num6 },
         { name: 'confidence', type: 'singleSelect', options: { choices: ['high', 'medium', 'low', 'none', 'manual'].map(name => ({ name })) } },
         { name: 'method', type: 'singleLineText' }, { name: 'notes', type: 'multilineText' },
+        { name: 'ride', type: 'checkbox', options: { icon: 'check', color: 'greenBright' }, description: 'A bike ride (or walk) across many blocks rather than one place: maps draw it dashed, and Nearby treats it as a route' },
         { name: 'matched_by', type: 'singleLineText', description: 'Matcher and sf-blocks versions, and the date' },
     ];
 }
+// A small bike on a white disc (drawn, so it needs no sprite), for rides on the map.
+function bikeIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 44;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#1f2430'; g.lineWidth = 2;
+    g.beginPath(); g.arc(22, 22, 20, 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.arc(13, 27, 6, 0, 2 * Math.PI); g.moveTo(37, 27); g.arc(31, 27, 6, 0, 2 * Math.PI); g.stroke();
+    g.beginPath(); g.moveTo(13, 27); g.lineTo(19, 16); g.lineTo(28, 16); g.lineTo(31, 27); g.moveTo(13, 27); g.lineTo(22, 27); g.lineTo(28, 16);
+    g.moveTo(17, 13); g.lineTo(21, 13); g.moveTo(28, 16); g.lineTo(27, 12); g.lineTo(30, 12); g.stroke();
+    return g.getImageData(0, 0, 44, 44);
+}
+
 // The middle of a block (the middle vertex, or halfway between the two middle ones), or the corner.
 function midOfWkt(wkt) {
     const g = parseWkt(wkt);
@@ -2391,7 +2454,7 @@ function geoRecord(r, linkName, by) {
         address_low: n(o.address_low), address_high: n(o.address_high), address_ranges: o.address_ranges || '',
         supervisor_district: String(o.supervisor_district ?? ''), nhood: o.nhood || '', wkt: o.wkt || '',
         latitude: mid ? +mid[1].toFixed(6) : null, longitude: mid ? +mid[0].toFixed(6) : null,
-        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', matched_by: by,
+        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', ride: o.ride === 'yes', matched_by: by,
     };
 }
 // The geo table's link to the source table, if it has one.
