@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.01.5
+- New boundary sets from the Who's on First files already in `data/uploads/wof/`: **WOF Macrohoods** (`wof_macrohoods`, 4: Downtown and its neighbors) and **WOF Microhoods** (`wof_microhoods`, 94, current and unverified, with each one's parent neighbourhood on hover). Both sit in Joiner's Neighborhood tab.
+- `get_layers.py`: `"keepFirst": true` on a set skips a name that comes again in a later file. Microhoods use it for Little Saigon, which is in both the current and the unverified files as two different places; the current one is kept.
+
 ## 2026.12.01.4
 - Matcher page: with a token already in the tab, a spinner says what's loading ("Loading your Airtable bases…", "Loading the tables and views in CJF Grants…") while the menus fill in; the base, table and view used last time are picked again.
 - Matcher page: matching goes one row at a time, naming each row and counting the places found; a row that takes more than a second shows its seconds and length, and slow rows are listed in the browser console.
