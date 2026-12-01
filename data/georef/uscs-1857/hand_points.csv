@@ -1,0 +1,54 @@
+kind,source,name,ref,lon,lat,px_x,px_y,from_px_x,from_px_y,how
+corner,today: street corner,Church St & Duncan St,21899000,-122.42689,37.7461,566.2,1978.6,615,1946.8,point
+corner,today: street corner,27th St & Church St,21915000,-122.42697,37.7469,671.4,1970,693.8,1953.0,point
+corner,today: street corner,Cesar Chavez St & Church St,21916000,-122.42705,37.7477,777.2,1962.6,794.6,1942.2,point
+corner,today: street corner,26th St & Church St,21917000,-122.42712,37.7485,881.6,1954.2,922.6,1924.4,point
+corner,today: street corner,3rd St & Townsend St,23807000,-122.39275,37.77885,4904.6,5495.2,4903,5490.8,point
+corner,today: street corner,3rd St & Brannan St,23811000,-122.3943,37.78009,5067.6,5337.2,5063.4,5334.4,point
+corner,today: street corner,3rd St & Bryant St,23831000,-122.39584,37.78132,5230.6,5174,5230.6,5172.2,point
+corner,today: street corner,9th St & Brannan St,23881000,-122.407,37.77005,3774.8,4026,3757,4012.8,point
+corner,today: street corner,5th St & Howard St,23944000,-122.40493,37.7815,5255,4237.2,5230.6,4228.6,point
+corner,today: street corner,16th St & Folsom St,24138000,-122.41531,37.76531,3147,3163.0,3134.8,3167.2,point
+corner,today: street corner,16th St & Shotwell St,24141000,-122.41639,37.76525,3140.0,3054,3127,3056.8,point
+corner,today: street corner,16th St & South Van Ness Ave,24142000,-122.41749,37.76518,3128.0,2940,3104.6,2955.4,point
+corner,today: street corner,16th St & Mission St,24170000,-122.41967,37.76505,3110.6,2717.4,3100.4,2718.4,point
+corner,today: street corner,15th St & Mission St,24171000,-122.41983,37.76667,3325.6,2691.2,3283,2696.8,point
+corner,today: street corner,10th St & Folsom St,24233000,-122.41282,37.77281,4126.4,3427.4,4088.6,3440.8,point
+corner,today: street corner,11th St & Folsom St,24238000,-122.41403,37.77186,4003,3300.6,3963.8,3290.4,point
+corner,today: street corner,9th St & Folsom St,24246000,-122.41161,37.77377,4252.2,3546,4226.6,3556,point
+corner,today: street corner,15th St & Folsom St,24335000,-122.41546,37.76694,3359,3150.2,3348.6,3143.6,point
+corner,today: street corner,14th St & Folsom St,24336000,-122.41561,37.76854,3572.6,3135.8,3551.4,3120.8,point
+corner,today: street corner,2nd St & Stevenson St,24618000,-122.40081,37.78882,6208.2,4672,6211.8,4670,point
+corner,today: street corner,1st St & Stevenson St,24666000,-122.39859,37.79057,6437.6,4903.2,6441.4,4900.8,point
+corner,today: street corner,Ellis St & Powell St,24894000,-122.40785,37.78549,5768.2,3941.0,5751.8,3957.2,point
+corner,today: street corner,Eddy St & Mason St,24897000,-122.40931,37.78435,5620.2,3789.0,5602.2,3781.2,point
+corner,today: street corner,O'Farrell St & Stockton St,24902000,-122.4064,37.78662,5917.2,4091.0,5913,4105.2,point
+corner,today: street corner,16th St & Dolores St,25706000,-122.42638,37.76465,3054.6,2022.4,3027.4,2021.2,point
+street_tie,today: street line,San Jose Ave,11434000:0:0.2579,-122.421485,37.747019,706.8,2513.8,705,2520.2,across
+street_tie,today: street line,San Jose Ave,11430000:0:0.3992,-122.421536,37.751411,1278.8,2510,1279,2519.6,across
+street_tie,today: street line,Capp St,3683000:2:0.5102,-122.417641,37.748423,937.8,2894.4,892.8,2917.4,across
+street_tie,today: street line,San Jose Ave,11426000:0:0.4554,-122.421458,37.754906,1732.2,2540,1732.8,2530.2,across
+street_tie,today: street line,24th St,1345000:0:0.4038,-122.41811,37.752258,1409.2,2872.2,1389.4,2873.8,across
+street_tie,today: street line,24th St,1343000:0:0.4781,-122.417083,37.752326,1419,2977.0,1400.2,2979.2,across
+street_tie,today: street line,24th St,1341000:0:0.6473,-122.415882,37.752395,1431.2,3101.4,1411,3103.6,across
+street_tie,today: street line,Napoleon St,9504000:2:0.5006,-122.400437,37.746489,498.2,4761.2,636.6,4700.6,across
+street_tie,today: street line,Clipper St,4211000:0:0.82,-122.42679,37.749323,995,1971.4,989.4,1971.6,across
+hilltop,today: USGS elevation (Terrarium z15),Potrero Hill,,-122.399604,37.757059,2052.6,4806.2,2044.8,4790.6,point
+hilltop,today: USGS elevation (Terrarium z15),Noe Valley (Dolores St),,-122.425096,37.750918,1252.6,2148.2,1202.8,2147.8,point
+hilltop,today: USGS elevation (Terrarium z15),Corona Heights,,-122.439344,37.764965,3112.8,698,3057.4,685.0,point
+hilltop,today: USGS elevation (Terrarium z15),Dolores Heights,,-122.431362,37.755974,1922.4,1566.2,1861.6,1510,point
+hilltop,today: USGS elevation (Terrarium z15),Kite Hill,,-122.435825,37.754616,1759.6,1052.8,1676.6,1047.2,point
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,930012:27:0.5041,-122.38763,37.76625,3256.6,6008.8,3252.4,6026.2,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,928745:111:0.8162,-122.383454,37.755494,1854.6,6453.6,1829,6458.2,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929082:19:0.8615,-122.389872,37.751964,1401.8,5768.2,1363.6,5794.8,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,930009:282:0.185,-122.401174,37.769931,3750.4,4607.8,3753.8,4627.6,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929081:1:0.7246,-122.389152,37.754946,1777.8,5838.2,1758.6,5869.8,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,930018:6:0.9215,-122.392793,37.748267,918.8,5477.4,872.4,5492.8,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929707:14:0.4806,-122.396328,37.747269,791.6,5103.6,739.8,5127.0,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929393:167:0.9661,-122.397937,37.747411,810.2,4944.8,758.4,4960,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,930000:17:0.4973,-122.39883,37.74693,741.4,4849.0,694.6,4867.6,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929998:43:0.1481,-122.401638,37.747899,871.6,4552.2,824.6,4577.2,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929998:27:0.6684,-122.402756,37.74671,717.8,4441.2,666.4,4461.0,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929709:67:0.2234,-122.403297,37.748159,900.0,4381.2,859.6,4405.4,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929709:153:0.6419,-122.403755,37.748703,966.0,4347.4,932.6,4358.4,across
+shore_tie,NOAA T-sheet 1857 (unbent),1857 shoreline,929709:136:0.3106,-122.405283,37.749395,1059.6,4173.0,1024.8,4199.4,across

@@ -1,0 +1,100 @@
+[
+{
+"name": "Telegraph Hill",
+"lon": -122.405784,
+"lat": 37.802341,
+"elev_m": 91,
+"note": ""
+},
+{
+"name": "Russian Hill (south summit)",
+"lon": -122.414496,
+"lat": 37.797831,
+"elev_m": 107,
+"note": "Vallejo St crest; streets cut since"
+},
+{
+"name": "Russian Hill (north summit)",
+"lon": -122.419989,
+"lat": 37.801222,
+"elev_m": 98,
+"note": ""
+},
+{
+"name": "Nob Hill",
+"lon": -122.415526,
+"lat": 37.793626,
+"elev_m": 108,
+"note": "flat top, graded"
+},
+{
+"name": "Lafayette Park",
+"lon": -122.427456,
+"lat": 37.791897,
+"elev_m": 115,
+"note": ""
+},
+{
+"name": "Alamo Square",
+"lon": -122.434666,
+"lat": 37.775616,
+"elev_m": 82,
+"note": "low hill, flat top"
+},
+{
+"name": "Black Point",
+"lon": -122.427886,
+"lat": 37.806919,
+"elev_m": 36,
+"note": "Fort Mason knoll"
+},
+{
+"name": "Corona Heights",
+"lon": -122.439344,
+"lat": 37.764965,
+"elev_m": 151,
+"note": "quarried on its north side"
+},
+{
+"name": "Dolores Heights",
+"lon": -122.431362,
+"lat": 37.755974,
+"elev_m": 121,
+"note": ""
+},
+{
+"name": "Kite Hill",
+"lon": -122.435825,
+"lat": 37.754616,
+"elev_m": 126,
+"note": ""
+},
+{
+"name": "Potrero Hill",
+"lon": -122.399604,
+"lat": 37.757059,
+"elev_m": 99,
+"note": "broad top"
+},
+{
+"name": "Bernal Heights",
+"lon": -122.415226,
+"lat": 37.743249,
+"elev_m": 142,
+"note": ""
+},
+{
+"name": "Noe Valley (Dolores St)",
+"lon": -122.425096,
+"lat": 37.750918,
+"elev_m": 67,
+"note": "Dolores between 24th and Jersey"
+},
+{
+"name": "Duncan Hill",
+"lon": -122.434194,
+"lat": 37.745149,
+"elev_m": 131,
+"note": "east of 27th & Castro"
+}
+]
