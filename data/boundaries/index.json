@@ -253,6 +253,84 @@
       "retrieved": "2026-10-15"
     },
     {
+      "id": "wof_macrohoods",
+      "label": "Who's on First Macrohoods (4)",
+      "short": "WOF Macrohoods",
+      "tab": "Neighborhood",
+      "file": "wof_macrohoods.geojson",
+      "key": "name",
+      "name": "name",
+      "match": {
+        "caseInsensitive": true,
+        "collapseSpace": true
+      },
+      "count": 4,
+      "bbox": [
+        -122.51436,
+        37.73377,
+        -122.38931,
+        37.79787
+      ],
+      "extent": [
+        -122.51436,
+        37.73377,
+        -122.38931,
+        37.79787
+      ],
+      "bytes": 8867,
+      "page": "https://spelunker.whosonfirst.org/id/85922583/descendants/?placetype=macrohood",
+      "source": "data/uploads/wof/macrohoods.geojson",
+      "retrieved": "2026-12-01"
+    },
+    {
+      "id": "wof_microhoods",
+      "label": "Who's on First Microhoods (94)",
+      "short": "WOF Microhoods",
+      "tab": "Neighborhood",
+      "file": "wof_microhoods.geojson",
+      "key": "name",
+      "name": "name",
+      "labelExtras": [
+        {
+          "id": "status",
+          "label": "WOF status",
+          "prop": "mz_is_current",
+          "values": {
+            "1": "current",
+            "-1": "unverified"
+          },
+          "hover": true
+        },
+        {
+          "id": "parent",
+          "label": "Neighbourhood",
+          "prop": "parent",
+          "hover": true
+        }
+      ],
+      "match": {
+        "caseInsensitive": true,
+        "collapseSpace": true
+      },
+      "count": 94,
+      "bbox": [
+        -122.50983,
+        37.7082,
+        -122.37437,
+        37.811
+      ],
+      "extent": [
+        -122.50983,
+        37.7082,
+        -122.37437,
+        37.811
+      ],
+      "bytes": 66576,
+      "page": "https://spelunker.whosonfirst.org/id/85922583/descendants/?placetype=microhood",
+      "source": "data/uploads/wof/microhoods.geojson + data/uploads/wof/microhoods-unverified.geojson",
+      "retrieved": "2026-12-01"
+    },
+    {
       "id": "census_blocks",
       "label": "Census Blocks 2020",
       "short": "Census Blocks",
