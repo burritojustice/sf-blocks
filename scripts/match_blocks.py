@@ -398,9 +398,12 @@ def street_phrase(st, text):
     stop = {"on", "the", "of", "block", "blocks", "in", "front", "at", "also", "and", "a", "we", "are",
             "repeating", "both", "north", "south", "east", "west", "side", "sf"}
     places = {"park", "plaza", "center", "playground", "garden", "square", "commons"}
-    # dates aren't streets: "March" isn't a misspelled Arch St (an exact street name still counts)
+    # dates aren't streets: "March" isn't a misspelled Arch St (an exact street name still counts), and nor are
+    # everyday words close to a street's name: a "ride" isn't Ridge Ct, a "walk" isn't Wall Pl
     when = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
-            "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
+            "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+            "ride", "rides", "riding", "rider", "riders", "bike", "bikes", "biking", "walk", "walks", "walking", "route",
+            "parade", "event", "events", "see", "description", "meet", "venue", "venues", "stage", "stages"}
     best = None
     for n in range(min(5, len(words)), 0, -1):
         for i in range(len(words) - n, -1, -1):

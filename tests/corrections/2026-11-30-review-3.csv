@@ -1,3 +1,4 @@
 text,part,expected_type,expected_cnn,matcher_cnn,matcher_confidence,source,fixed_on,note
 "along Leland Avenue in Visitacion Valley, San Francisco. The proposed site will span approximately three blocks, from Bayshore Boulevard to Peabody Street",1,block,8292000;8293000;8294000,20347000,high,review,2026-11-30,the street is named a sentence before from/to
 Market and Embarcadero,1,intersection,30725000,,none,review,2026-11-30,Market ends at Steuart; people mean Market & Steuart (issue #92)
+See ride description.,1,,,,low,review,2026-12-01,a ride isn't Ridge Ct

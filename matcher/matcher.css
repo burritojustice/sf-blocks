@@ -278,3 +278,7 @@ dialog.ask p { margin: 0 0 14px; color: var(--muted); }
 .ride-toggle { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; cursor: pointer; }
 .ride-tag { white-space: nowrap; font-size: 12px; }
 #toast-text { white-space: pre-line; overflow-wrap: anywhere; }
+/* reading the Airtable menus */
+.at-busy { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -6,7 +6,6 @@ const MATCHER_VERSION = '12';
 const BASE = new URL('../', location.href).href;          // the sf-blocks site root
 const STYLE = key => `https://api.protomaps.com/styles/v5/white/en.json?key=${key}`;
 const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.github.io (localhost accepts any key)
-const BATCH = 8;                                           // at most this many rows per trip to the worker
 const SHOW = 500;                                          // table rows drawn at once
 const OUT_FIELDS = ['source_row', 'part', 'parts', 'matched_text', 'type', 'cnn', 'nearby_cnns', 'street', 'from_street',
     'to_street', 'address_low', 'address_high', 'address_ranges', 'supervisor_district', 'nhood', 'wkt',
@@ -927,21 +926,26 @@ async function matchRows() {
         S.onStatus = null;
         S.results = []; S.selected = null;
         const n = S.rows.length, t0 = performance.now();
-        // a few rows per trip, so the message can say which row it's reading and what it has found so far;
-        // long descriptions go one at a time
+        // one row per trip to Python, so the message can say which row it's on and what it has found so far;
+        // a row that takes a while gets a running count of seconds, and rows over a second are noted in the console
         let drawn = performance.now();
-        for (let i = 0; i < n;) {
-            let k = 1, chars = describe(S.rows[i]).length;
-            while (i + k < n && k < BATCH && chars < 1500) chars += describe(S.rows[i + k++]).length;
+        const slow = [];
+        for (let i = 0; i < n; i++) {
             const text = describe(S.rows[i]).replace(/\s+/g, ' ').trim(), short = text.length > 70 ? text.slice(0, 68) + '…' : text;
             const found = S.results.filter(r => r.out.cnn).length, split = S.results.filter(r => r.out.part > 1).length;
-            toast(`Matching row ${fmt(i + 1)}${k > 1 ? `–${fmt(i + k)}` : ''} of ${fmt(n)}: “${short || '(empty)'}”` +
+            const say = extra => toast(`Matching row ${fmt(i + 1)} of ${fmt(n)}: “${short || '(empty)'}”${extra}` +
                 (S.results.length ? `\n${fmt(found)} ${found === 1 ? 'place' : 'places'} found so far${split ? `, ${fmt(split)} from rows naming several` : ''}.` : ''), i / n);
-            const outs = await ask('rows', { rows: S.rows.slice(i, i + k), mode: m, start: i + 1 });
-            outs.forEach((list, j) => list.forEach(out => S.results.push({ key: `r${i + j}-${out.part}`, src: i + j, out, fixed: false })));
-            i += k;
+            say('');
+            const t1 = performance.now();
+            const tick = setInterval(() => say(` (${Math.round((performance.now() - t1) / 1000)} s, ${fmt(text.length)} characters)`), 1000);
+            let outs;
+            try { outs = await ask('rows', { rows: [S.rows[i]], mode: m, start: i + 1 }); } finally { clearInterval(tick); }
+            const ms = performance.now() - t1;
+            if (ms > 1000) slow.push([i + 1, Math.round(ms), text.length]);
+            outs.forEach(list => list.forEach(out => S.results.push({ key: `r${i}-${out.part}`, src: i, out, fixed: false })));
             if (performance.now() - drawn > 1500) { showResults(false); drawn = performance.now(); }
         }
+        if (slow.length) console.info('[matcher] slow rows (row, ms, characters):', slow);
         toast(`Drawing ${fmt(S.results.length)} ${S.results.length === 1 ? 'location' : 'locations'} on the map…`, 1);
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
         showResults(true);
@@ -1444,10 +1448,20 @@ function pickHover(e) {
         ? `<div class="pop-title">${esc(p.streets)}</div><div class="pop-sub">intersection ${p.cnn}</div>`
         : `<div class="pop-title">${esc(p.street)}</div><div class="pop-sub">${esc(p.f)} to ${esc(p.t)} · block ${p.cnn}</div>`).addTo(map);
 }
-function pickClick(e) {
+// A click that would replace two or more picked blocks (an intersection or a point instead) asks first:
+// an accidental click in the middle of a long ride shouldn't wipe it out.
+async function keepBlocks(instead) {
+    const n = S.pick?.cnns.size || 0;
+    if (n < 2) return false;
+    return await askChoice(`Use ${instead} instead of the ${n} blocks you picked?`,
+        'A row is either blocks or one place, so this would take out the blocks you picked.',
+        [['keep', 'Keep my blocks', 'primary'], ['replace', `Use ${instead}`, '']]) !== 'replace';
+}
+async function pickClick(e) {
     if (S.pick?.mode === 'parcels') { S.pick.point = S.pick.place = null; return parcelClick(e); }
     if (S.pick?.mode === 'point') {
         const P = S.pick;
+        if (S.kind !== 'polygons' && await keepBlocks('this point')) return;
         P.cnns.clear(); P.nodes.clear(); P.lots.clear(); P.place = null;
         P.point = [e.lngLat.lng, e.lngLat.lat];
         return drawPicked();
@@ -1455,6 +1469,8 @@ function pickClick(e) {
     if (S.pick?.mode === 'place') return;
     const f = pickAt(e.point);
     if (!f) return;
+    if (S.kind !== 'polygons' && f.source === 'nodes' && await keepBlocks('this intersection')) return;
+    if (!S.pick) return;
     S.pick.point = S.pick.place = null;
     const P = S.pick, cnn = Number(f.properties.cnn);
     if (S.kind === 'polygons') {          // polygons: blocks and intersections toggle independently
@@ -2257,9 +2273,12 @@ function choosePlace(p) {
     const bb = extend(new maplibregl.LngLatBounds(), p.geometry);
     if (!bb.isEmpty()) map.fitBounds(bb, { padding: pickPad(), maxZoom: 17, duration: 500 });
 }
-$('place-list').addEventListener('click', e => {
+$('place-list').addEventListener('click', async e => {
     const b = e.target.closest('[data-place]');
-    if (b && S.pick) choosePlace($('place-list')._list[Number(b.dataset.place)]);
+    if (!b || !S.pick) return;
+    const p = $('place-list')._list[Number(b.dataset.place)];
+    if (S.kind !== 'polygons' && await keepBlocks(p.label)) return;
+    choosePlace(p);
 });
 
 // ------------------------------------------------------------------ Airtable
@@ -2283,7 +2302,17 @@ function atShowToken() {
     $('at-token-ask').hidden = has; $('at-pick').hidden = !has;
     // the token's id (the part before the dot) says which token this is; the secret after it never shows
     $('at-token-id').textContent = has ? AT.token.get().split('.')[0] + '…' : '';
-    if (has && !$('at-base').options.length) atBases();
+    if (has && !$('at-base').options.length) {
+        // pick the base, table and view used last time, if the token can still see them
+        let last = null;
+        try { last = JSON.parse(localStorage.getItem('matcher.airtable.last') || 'null'); } catch { }
+        atBases(last);
+    }
+}
+// While the base, table and view menus fill in: a spinner with what it's reading, and the menus and Load wait.
+function atBusy(text) {
+    $('at-busy').hidden = !text; $('at-busy-text').textContent = text || '';
+    for (const id of ['at-base', 'at-table', 'at-view', 'at-load-go']) $(id).disabled = !!text;
 }
 $('at-token-go').addEventListener('click', () => {
     const v = $('at-token').value.trim();
@@ -2302,22 +2331,26 @@ const atMsg = text => { $('at-load-msg').textContent = text; };
 const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
 
 async function atBases(pick = null) {
-    atMsg('Reading your bases…');
+    atBusy('Loading your Airtable bases…');
     try {
         const bases = await AT.listBases();
-        if (!bases.length) return atMsg('This token can’t see any bases. Add bases to it in Airtable’s token settings.');
+        if (!bases.length) { atBusy(''); return atMsg('This token can’t see any bases. Add bases to it in Airtable’s token settings.'); }
         $('at-base').innerHTML = bases.map(b => opt(b.id, b.name, b.id === pick?.base)).join('');
         atMsg('');
         await atBaseTables(pick);
     } catch (e) { atMsg(e.message); }
+    atBusy('');
 }
 async function atBaseTables(pick = null) {
     $('at-table').innerHTML = ''; $('at-view').innerHTML = ''; $('at-fields').hidden = true;
+    const name = $('at-base').selectedOptions[0]?.textContent || 'this base';
+    atBusy(`Loading the tables and views in ${name}…`);
     try {
         atTables = await AT.tables($('at-base').value);
         $('at-table').innerHTML = atTables.map(t => opt(t.id, t.name.trim(), t.id === pick?.table)).join('');
         atTableViews(pick);
     } catch (e) { atMsg(e.message); }
+    atBusy('');
 }
 function atTableViews(pick = null) {
     const t = atTables?.find(x => x.id === $('at-table').value);
@@ -2364,7 +2397,7 @@ $('at-load-go').addEventListener('click', async () => {
     if (!link.base || !link.table) return atMsg('Pick a base and a table.');
     const fields = atPicked();
     if (!fields.length) return atMsg('Pick at least one field to read.');
-    try { localStorage.setItem(`matcher.airtable.fields.${link.table}`, JSON.stringify(fields)); } catch { }
+    try { localStorage.setItem(`matcher.airtable.fields.${link.table}`, JSON.stringify(fields)); localStorage.setItem('matcher.airtable.last', JSON.stringify(link)); } catch { }
     $('at-load-go').disabled = true;
     try {
         toast(`Reading ${fmt(fields.length)} fields from Airtable…`);
