@@ -349,6 +349,44 @@
       "page": "https://data.sf.gov/d/92e4-7ptg",
       "retrieved": "2026-11-23",
       "source": "f343994458dd"
+    },
+    {
+      "id": "street_sweeping",
+      "label": "Street sweeping",
+      "year": "current",
+      "file": "street_sweeping.pmtiles",
+      "format": "pmtiles",
+      "layer": "street_sweeping",
+      "bytes": 908145,
+      "features": 37856,
+      "records": 37856,
+      "geometry": "LineString",
+      "minzoom": 15,
+      "maxzoom": 15,
+      "detailzoom": 15,
+      "fields": {
+        "cnn": "id",
+        "corridor": "text",
+        "limits": "text",
+        "cnnrightleft": "text",
+        "blockside": "text",
+        "fullname": "text",
+        "weekday": "text",
+        "fromhour": "number",
+        "tohour": "number",
+        "week1": "number",
+        "week2": "number",
+        "week3": "number",
+        "week4": "number",
+        "week5": "number",
+        "holidays": "number",
+        "blocksweepid": "number"
+      },
+      "stats": "street_sweeping.stats.json",
+      "dataset": "yhqp-riqs",
+      "page": "https://data.sf.gov/d/yhqp-riqs",
+      "retrieved": "2026-12-01",
+      "source": "193e27576a5b"
     }
   ]
 }
