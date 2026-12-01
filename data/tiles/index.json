@@ -357,7 +357,7 @@
       "file": "street_sweeping.pmtiles",
       "format": "pmtiles",
       "layer": "street_sweeping",
-      "bytes": 2394864,
+      "bytes": 2394865,
       "features": 37856,
       "records": 37856,
       "geometry": "LineString",
