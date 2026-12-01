@@ -213,9 +213,10 @@ class Streets:
             memo[(key, cutoff)] = difflib.get_close_matches(key, pool, n=1, cutoff=cutoff)
         return memo[(key, cutoff)]
 
-    def cross_names(self, street):
+    def cross_names(self, street, near=True):
         """every street that meets `street`, with the intersection nodes where it does. Uses the city's
-        intersection list, because a segment's f_st/t_st names only one of the streets at a node."""
+        intersection list, because a segment's f_st/t_st names only one of the streets at a node.
+        With `near`, also the corners people name that don't quite exist (NEAR_CORNERS)."""
         out = defaultdict(set)
         for s in self.by_street[street]:
             out[s["f"]].add(s["fn"]); out[s["t"]].add(s["tn"])
@@ -223,9 +224,28 @@ class Streets:
                 for other in self.node_streets.get(n, ()):
                     if other != street:
                         out[other].add(n)
+        if near:
+            for a, b, via, _ in NEAR_CORNERS:
+                if street == a and b not in out and out.get(via):
+                    out[b] = set(out[via])                       # Market "at The Embarcadero" is Market & Steuart
+                elif street == b and a not in out:
+                    corner = self.cross_names(a, near=False).get(via)
+                    if corner:                                   # and The Embarcadero's end nearest that corner
+                        cx, cy = self.node_xy[min(corner)]
+                        mine = {n for s in self.by_street[b] for n in (s["fn"], s["tn"])}
+                        best = min(mine, key=lambda n: (self.node_xy[n][0] - cx) ** 2 + (self.node_xy[n][1] - cy) ** 2, default=None)
+                        if best is not None and math.hypot((self.node_xy[best][0] - cx) * 88000, (self.node_xy[best][1] - cy) * 111320) < 250:
+                            out[a] = {best}
         return out
 
     def match_cross(self, street, text):
+        name, note = self._match_cross(street, text)
+        for a, b, via, why in NEAR_CORNERS:
+            if name and {street, name} == {a, b}:
+                note = why
+        return name, note
+
+    def _match_cross(self, street, text):
         """resolve a cross-street phrase against the streets that actually cross `street`"""
         names = self.cross_names(street)
         if re.search(r"dead ?end|\bend\b|cul.de.sac", text):
@@ -338,7 +358,17 @@ class Streets:
         return out
 
     def intersection(self, a, b):
+        for x, y, via, _ in NEAR_CORNERS:     # either way round, the corner they mean (Market & Steuart)
+            if {a, b} == {x, y} and not self.cross_names(x, near=False).get(y):
+                return set(self.cross_names(x, near=False).get(via, set()))
         return set(self.cross_names(a).get(b, set()))
+
+
+# Corners people name that don't exist on the street grid, and the corner they mean: (street, the street it
+# "meets", the street it really meets there, the note). Tracked in issue #92.
+NEAR_CORNERS = [
+    ("MARKET ST", "THE EMBARCADERO", "STEUART ST", "Market St doesn't reach The Embarcadero; used Market & Steuart (or the Embarcadero corner nearest it)"),
+]
 
 
 # ---------------------------------------------------------------- parsing
@@ -397,8 +427,15 @@ def street_phrase(st, text):
 
 
 def result(method, segs, confidence, street, text, a="", b="", notes=()):
-    return dict(method=method, segs=segs, confidence=confidence, street=street, text=text.strip(" ,.;"),
-                from_street=a, to_street=b, notes=[n for n in notes if n])
+    r = dict(method=method, segs=segs, confidence=confidence, street=street, text=text.strip(" ,.;"),
+             from_street=a, to_street=b, notes=[n for n in notes if n])
+    if method == "intersection":
+        for x, y, via, why in NEAR_CORNERS:       # "Market & Embarcadero" is the corner of Market and Steuart
+            if {street, a} == {x, y}:
+                r.update(street=x, from_street=via, confidence="medium" if confidence == "high" else confidence)
+                if why not in r["notes"]:
+                    r["notes"].append(why)
+    return r
 
 
 def try_between(st, main_txt, a_txt, b_txt, text, block=None, tail=""):
@@ -567,6 +604,18 @@ def parse(st, raw):
         # match at its last piece, so the text before it is left for the other passes
         cut = m.start("main") + (m.group("main").rfind(",") + 1 if not block and "," in m.group("main") else 0)
         r = try_between(st, main, m.group("a"), m.group("b"), low[cut:m.end()], block, tail=re.split(r"[.;\n(]", tail)[0])
+        if (not r or not r["segs"]) and not block:
+            # the street was named earlier: "along Leland Avenue in Visitacion Valley. The site will span about
+            # three blocks, from Bayshore Boulevard to Peabody Street"
+            off = max(0, m.start() - 400)
+            for ml in reversed(list(re.finditer(r"\b(?:along|on)\s+([a-z0-9' .\-]{3,40}?)(?=\s+(?:in|at|near|between|from|for|and|which|that|where)\b|[,.;(\n]|$)",
+                                                low[off:m.start("main") + len(main)]))):
+                c2 = off + ml.start()
+                r2 = try_between(st, ml.group(1), m.group("a"), m.group("b"), low[c2:m.end()], tail=re.split(r"[.;\n(]", tail)[0])
+                if r2 and r2["segs"]:
+                    r, cut = r2, c2
+                    r["notes"].append(f"street from \"{ml.group(0).strip()}\" earlier in the text")
+                    break
         if r:
             found.append(r); used.append((cut, m.end()))
     # "Grant Ave, Broadway to California" / "Java Street (Masonic and Buena Vista Ave West)"
@@ -758,7 +807,13 @@ def from_columns(street, cross, cross2=""):
 
 OUT_FIELDS = ["source_row", "part", "parts", "matched_text", "type", "cnn", "nearby_cnns", "street", "from_street",
               "to_street", "address_low", "address_high", "address_ranges", "supervisor_district", "nhood", "wkt",
-              "confidence", "method", "notes"]
+              "confidence", "method", "notes", "ride"]
+
+# A bike ride (or walk) across many blocks rather than one place: "yes" in the ride column, for every part of the
+# row. Only clear wording counts; Matcher's Ride button sets or clears it by hand.
+RIDE = re.compile(r"\b(?:bike|bicycle|cycling|cyclists?)\s+(?:ride|rides|tour|parade|procession|loop|caravan)\b"
+                  r"|\b(?:group|community|family|kids'?|slow|social)\s+(?:bike\s+)?rides?\b|\bride\s+(?:through|across|around)\b"
+                  r"|\bcritical mass\b|\bbike\s+train\b", re.I)
 
 
 def describer(column="Block you want to party on", street=None, cross=None, cross2=None):
@@ -772,6 +827,9 @@ def match_text(st, text):
     """One description -> its results (a row naming two blocks gives two). Never raises."""
     try:
         results = parse(st, text)
+        ride = "yes" if RIDE.search(text or "") else ""
+        for r in results:
+            r["ride"] = ride
         cap = "low" if len(text) > 400 else "medium" if len(text) > 250 else None
         for r in results:
             if cap and r["confidence"] in ("high", "medium") and r["confidence"] != cap and (cap == "low" or r["confidence"] == "high"):
@@ -804,7 +862,7 @@ def output_fields(st, r):
         "nhood": ";".join(sorted({s["nhood"] for s in segs if s["nhood"]})),
         "wkt": point_wkt([st.node_xy[n] for n in nodes if n in st.node_xy]) if nodes else wkt(segs),
         "confidence": r["confidence"], "method": r["method"],
-        "notes": "; ".join(r["notes"])}
+        "notes": "; ".join(r["notes"]), "ride": r.get("ride", "")}
 
 
 def match_rows(st, rows, describe, start=1):

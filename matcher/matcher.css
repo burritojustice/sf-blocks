@@ -274,3 +274,7 @@ dialog.ask::backdrop { background: rgba(20, 24, 33, .35); }
 dialog.ask h3 { margin: 0 0 6px; font: 700 16px/1.25 var(--display); }
 dialog.ask p { margin: 0 0 14px; color: var(--muted); }
 .ask-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* rides */
+.ride-toggle { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; cursor: pointer; }
+.ride-tag { white-space: nowrap; font-size: 12px; }
+#toast-text { white-space: pre-line; overflow-wrap: anywhere; }
