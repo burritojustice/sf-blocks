@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.01.6
+- **Street sweeping** (`street_sweeping`): 37,856 features from 37,856 rows, 2.4 MB `street_sweeping.pmtiles`; 22 rows outside the region or without a location. Data year: current.
+
 ## 2026.12.01.5
 - New boundary sets from the Who's on First files already in `data/uploads/wof/`: **WOF Macrohoods** (`wof_macrohoods`, 4: Downtown and its neighbors) and **WOF Microhoods** (`wof_microhoods`, 94, current and unverified, with each one's parent neighbourhood on hover). Both sit in Joiner's Neighborhood tab.
 - `get_layers.py`: `"keepFirst": true` on a set skips a name that comes again in a later file. Microhoods use it for Little Saigon, which is in both the current and the unverified files as two different places; the current one is kept.
