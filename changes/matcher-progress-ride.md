@@ -1,4 +1,0 @@
-- Matcher page: with a token already in the tab, a spinner says what's loading ("Loading your Airtable bases…", "Loading the tables and views in CJF Grants…") while the menus fill in; the base, table and view used last time are picked again.
-- Matcher page: matching goes one row at a time, naming each row and counting the places found; a row that takes more than a second shows its seconds and length, and slow rows are listed in the browser console.
-- Matcher: "ride", "walk", "route", "parade", "event", "see", "meet" and similar everyday words are never read as misspelled streets ("See ride description" was Ridge Ct).
-- Matcher page: while fixing, clicking an intersection, a point or a place when two or more blocks are picked asks before replacing them.

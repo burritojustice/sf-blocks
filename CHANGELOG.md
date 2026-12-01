@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.01.4
+- Matcher page: with a token already in the tab, a spinner says what's loading ("Loading your Airtable bases…", "Loading the tables and views in CJF Grants…") while the menus fill in; the base, table and view used last time are picked again.
+- Matcher page: matching goes one row at a time, naming each row and counting the places found; a row that takes more than a second shows its seconds and length, and slow rows are listed in the browser console.
+- Matcher: "ride", "walk", "route", "parade", "event", "see", "meet" and similar everyday words are never read as misspelled streets ("See ride description" was Ridge Ct).
+- Matcher page: while fixing, clicking an intersection, a point or a place when two or more blocks are picked asks before replacing them.
+
 ## 2026.12.01.3
 - 1857 chart: John's hand-placed points (corners, street ties, hilltops, ties to the 1857 shoreline) saved in `data/georef/uscs-1857/hand_points.csv`, with where each sits on the scan and its real-world position.
 - `data/georef/hilltops.csv`: 14 summits from USGS elevation, for checking the chart fits.
