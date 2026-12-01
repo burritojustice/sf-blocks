@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.01
+- Aliases: `data/aliases.json` takes layer ids too; `lands` gives "Sunset Dunes" for the city land still listed as GREAT HIGHWAY (id 579). Matcher's place search and Maybe use it.
+- Matcher page: Fix stays in the left column as step 3 while nothing is being fixed, so Match isn't the next button down.
+- Matcher page: picking another row, or another Fix or Maybe, with a fix you didn't use asks to save it, drop it or keep fixing; Match asks before starting over when there are fixes.
+- Matcher page: place search also finds businesses (the city's registry, without contractors, ATMs, landlords and other owners that aren't a place to go) when you type a name.
+- Matcher page: loading counts and names each step (Airtable records and pages, the street list in MB, looking through the columns, what it found).
+- Matcher page: matched lines get a white edge on Satellite; the token shows as "patXXXX…" with Forget this beside it; new tagline.
+
 ## 2026.11.30.11
 - Matcher page: Fix is now step 3 in the left column and stays at the top while you fix (Results becomes step 4; steps 1 and 2 are above if you scroll up).
 - Matcher page: the button says how many rows or polygons it will match ("Match 83 rows"), and a long example no longer pushes it off the page (the example box scrolls).
