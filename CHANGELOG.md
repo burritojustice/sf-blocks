@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.01.2
+- Matcher: "from A to B" uses a street named earlier with "along" or "on" when nothing comes right before it ("along Leland Avenue … from Bayshore Boulevard to Peabody Street" is Leland, three blocks).
+- Matcher: corners people name that don't exist are read as the corner they mean. "Market & Embarcadero" is Market & Steuart (`NEAR_CORNERS`; issue #92 tracks more).
+- Matcher: a new `ride` column: `yes` when the text clearly describes a bike ride across many blocks. In Matcher, Fix has a "This is a ride across the city" box; rides are drawn dashed with bikes, shown in the table, and saved to Airtable as a `ride` checkbox.
+- Matcher page: Maybe also suggests a business when a row with no match names one in full.
+- Matcher page: matching names the row it's reading, a few at a time, and counts the places found so far, then says when it's drawing the map.
+
 ## 2026.12.01
 - Aliases: `data/aliases.json` takes layer ids too; `lands` gives "Sunset Dunes" for the city land still listed as GREAT HIGHWAY (id 579). Matcher's place search and Maybe use it.
 - Matcher page: Fix stays in the left column as step 3 while nothing is being fixed, so Match isn't the next button down.
