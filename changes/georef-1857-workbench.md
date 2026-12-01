@@ -1,0 +1,4 @@
+- 1857 chart: John's hand-placed points (corners, street ties, hilltops, ties to the 1857 shoreline) saved in `data/georef/uscs-1857/hand_points.csv`, with where each sits on the scan and its real-world position.
+- `data/georef/hilltops.csv`: 14 summits from USGS elevation, for checking the chart fits.
+- `tools/georef/1857/`: the scripts and match map used for the 1857 georeference, so the work can be picked up again.
+- `docs/shoreline.md`: how to keep the sources independent when lining them up, and which way to bend T-sheets and charts.

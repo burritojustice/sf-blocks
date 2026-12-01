@@ -148,3 +148,36 @@ Street intersections are the best way to check these layers, because the city gr
 - **The printed charts** show the streets, so they can be fitted to today's intersections, as with the 1853 chart above. Once fitted, a chart shows directly where each digitized shoreline should be.
 - **The T-sheet scans** (NOAA's images of the original sheets, not the digitized lines) show some streets and buildings too. Digitizing a few corners from each sheet would measure each sheet's own error, and that is what a rubber-sheet correction needs.
 - Do the 1850 and 1857 charts the same way: read their IIIF images, fit them to intersections, and compare. The steps are in the issue.
+
+## Keeping sources independent
+
+Every layer here is lined up through some other layer, so it's easy to go in a circle and end up with layers that agree with each other only because each was fitted to the other. The rule: **a point can steer a fit only if its real-world position came from something other than one of our chart fits.** Everything else can be used to check a fit, but never as a control point.
+
+| Source | Real-world position from | Independent of the chart fits? |
+| --- | --- | --- |
+| Today's street corners | `streets.json` | Yes, where the street hasn't moved since the 1850s |
+| Today's hilltops (`data/georef/hilltops.csv`) | USGS elevation (Terrarium z15) | Yes; good to about 10–20 m, and some summits were graded |
+| NOAA's T-sheet lines as published by NOAA | NOAA's georeference of each sheet | Yes; T-00352 was 60 m off, so each sheet can carry its own error |
+| `SHORE_SHIFT` | Sheet against sheet | Yes |
+| The 1850–52 and 1853 shorelines after `bend_sheets()` | Ties to the 1853 chart | **No**: they carry the 1853 chart's fit |
+| 1853 points carried onto the 1857 chart | Both chart fits | **No** |
+
+- **Don't tie one chart to a line that was bent onto another chart.** For the 1857 chart, tie to the unbent 1857 T-sheet line, not the bent 1853 one.
+- **A thin-plate spline passes through every point it's given,** so its error at those points says nothing. Measure it on points held out of the fit, by source and by area.
+- **Three independent sources can split up the error.** Streets vs T-sheet, streets vs hilltops, and hilltops vs T-sheet, measured in the same area, show how much error belongs to each.
+- **Anchoring:** placing a point by dragging it from where the fit put it pulls the placement toward the fit. Where you can, place it by looking at the chart first.
+
+## T-sheets and charts: which way to bend
+
+The printed charts (1853, 1857) were compiled at a smaller scale from the T-sheets and the city surveys, so their shorelines are copies of the sheets' shorelines, engraved again. The two kinds of source are good at different things:
+
+- **A T-sheet's shape** is the field survey itself, so it's the best record of the shore's detail. **Its position** comes from NOAA's georeference and can be off by tens of meters for the whole sheet.
+- **A chart's position** can be tied to today's streets, to about 3 m downtown. **Its shape** has been redrawn, and away from the streets it's only as good as the fit.
+
+So neither should be bent onto the other. Each goes to the ground:
+
+1. **Charts:** fit to today's streets, hilltops and other features whose position doesn't depend on another chart.
+2. **T-sheets:** keep the sheet's shape and give it only a stiff correction: a shift, or a shift with a small rotation and scale. Solve that correction from ties to independent features (hilltops, any streets or buildings on the sheet), and from the chart only where the chart is itself well tied to the streets.
+3. **Compare** the corrected sheet with the chart everywhere else. What's left is the chart's engraving error plus the fit's error, and that's the number to publish, not something to bend away.
+
+The earlier bends of the 1850–52 and 1853 sheets onto the 1853 chart work the other way, sheet to chart, with a flexible bend. They should be redone as stiff corrections once the charts are fitted this way.

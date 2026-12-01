@@ -1,0 +1,333 @@
+<title>1857 Chart Street Matches</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root { --bg: #f6f4ef; --fg: #1f1d1a; --muted: #6b665d; --panel: #ffffffee; --line: #d9d4c8; --map: #e9e5dc;
+  --strong: #006837; --good: #31a354; --fair: #b8df8f; --disagrees: #e6550d; --weak: #f2d024; --fix: #15aabf; --s1853: #e8590c; --s1857: #7048e8; --hill: #8a5a2b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1b1a18; --fg: #ece8e1; --muted: #a39d92; --panel: #24221fee; --line: #3a3732; --map: #2a2825; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #1b1a18; --fg: #ece8e1; --muted: #a39d92; --panel: #24221fee; --line: #3a3732; --map: #2a2825; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 Inter, system-ui, sans-serif; display: flex; flex-direction: column; }
+header { padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); }
+h1 { font-size: 17px; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 75ch; }
+#wrap { position: relative; flex: 1; min-height: 0; }
+#map { position: absolute; inset: 0; background: var(--map); }
+.panel { position: absolute; z-index: 500; top: 10px; right: max(10px, env(safe-area-inset-right, 0px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 280px; max-width: calc(100% - 20px); box-shadow: 0 2px 10px #0002; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.panel label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.panel label .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0006; flex: none; }
+.panel .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.panel input[type=search] { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font: inherit; }
+.panel .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; padding: 5px 4px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+body.fixing #map { cursor: crosshair; }
+.act-btn { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+.act-btn:disabled { opacity: .45; cursor: default; }
+.leaflet-tooltip.st-name { font: 12px/1.3 Inter, system-ui, sans-serif; padding: 2px 6px; border-radius: 4px; background: #222d; color: #fff; border: 0; box-shadow: none; }
+.leaflet-tooltip.st-name::before { display: none; }
+.tip-pop button.act { margin-top: 6px; margin-right: 6px; font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 5px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+.tip-pop button.act:hover { background: #f0eefc; }
+#fold { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.panel.folded > :not(h2):not(#fold) { display: none; }
+.leaflet-tooltip.tip { font: 13px/1.4 Inter, system-ui, sans-serif; padding: 6px 8px; border-radius: 6px; }
+.tip b, .tip-pop b { font-weight: 600; }
+.tip-pop .leaflet-popup-content { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 8px 12px; }
+.tip-pop .pct { font-size: 18px; font-weight: 600; }
+.tip-pop .sub { color: #666; }
+.tip .pct { font-size: 18px; font-weight: 600; }
+.tip .sub { color: #666; }
+.leaflet-container { font: inherit; }
+.hill-ic { width: 0; height: 0; }
+.hill-ic span { position: absolute; left: -9px; top: -14px; width: 18px; height: 16px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.hill-ic span::after { content: ''; position: absolute; inset: 3px 3px 1.5px; background: var(--hill); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.hill-ic.moved span::after { background: var(--fix); }
+body.fixing .hill-ic { cursor: grab; }
+.panel .sw { width: 18px; height: 3px; border-radius: 2px; flex: none; }
+@media (max-width: 600px) { .panel { top: auto; bottom: 10px; width: auto; left: max(10px, env(safe-area-inset-left, 0px)); } }
+</style>
+<header>
+  <h1>1857 Coast Survey chart: street matches</h1>
+  <p>Every intersection with three or more streets that the matcher tried, on David Rumsey's scan (turned so north is up). The match is how closely today's streets, drawn at their real widths, line up with the chart's white street corridors. It's a score, not a probability. Hover or tap a dot for the corner and its match. Today's streets are drawn through either the straight (affine) fit to the 337 downtown matches, or a bent fit (thin-plate spline) through those plus 66 matches south of Market and Mission Dolores, and every corner, tie and hilltop you've placed.</p>
+</header>
+<div id="wrap">
+  <div id="map"></div>
+  <div class="panel" id="panel">
+    <h2>Show</h2><button id="fold" aria-label="Fold the panel">–</button>
+    <div id="classes"></div>
+    <h2 style="margin-top:10px">Today's streets</h2>
+    <div class="seg" id="streets" role="radiogroup" aria-label="Today's streets">
+      <button data-s="bent" aria-pressed="true">Bent fit</button><button data-s="straight" aria-pressed="false">Straight fit</button><button data-s="off" aria-pressed="false">Off</button>
+    </div>
+    <p class="note" id="streets-note"></p>
+    <h2 style="margin-top:10px">Shorelines and hills</h2>
+    <div id="extras"></div>
+    <div class="row"><input type="search" id="q" placeholder="Find a corner, e.g. Kearny" aria-label="Find a corner"></div>
+    <p class="note" id="found"></p>
+    <h2 style="margin-top:10px">Fix matches</h2>
+    <div class="seg" id="fixmode" role="radiogroup" aria-label="Fix matches"><button data-f="off" aria-pressed="true">Look</button><button data-f="on" aria-pressed="false">Fix</button></div>
+    <p class="note" id="fixhelp">Fix: drag a dot to its corner on the chart, or press on a street or shoreline and drag it onto the chart's road or shore (straight across; hold Shift to drag freely). Drag a hilltop ▲ to the summit on the chart. Tap a dot for “Not on the chart”. What you've moved turns aqua.</p>
+    <div class="row"><button class="act-btn" id="undo" disabled>Undo</button><span class="note" style="margin:0">or Ctrl/⌘-Z</span></div>
+    <p class="note" id="fixstatus"></p>
+    <p class="note">Hover or tap a dot; pause on a street or shoreline for its name. Shorelines are the published NOAA T-sheet lines (1853 bent onto the 1853 chart); hilltops are today's summits from USGS elevation data. Matched dots sit where the chart matched them, with a dashed line to where the chosen fit puts the corner; weak dots sit where the fit puts them. Scan: David Rumsey Map Collection (CC BY-NC-SA).</p>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const CLASSES = [
+  ['strong', 'In the fit, match 35%+'], ['good', 'In the fit, 25–35%'], ['fair', 'In the fit, 20–25%'],
+  ['disagrees', 'Matched 20%+, disagrees with the fit'], ['weak', 'Weak match, under 20%']];
+const DESC = { strong: 'In the fit', good: 'In the fit', fair: 'In the fit', disagrees: 'Matched, but disagrees with the downtown fit', weak: 'Weak match: not found on the chart' };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const on = {}; const saved = store.get('matchmap-on', {});
+CLASSES.forEach(([k]) => on[k] = saved[k] ?? (k !== 'weak'));
+fetch('data.json').then(r => r.json()).then(D => {
+  const map = L.map('map', { crs: L.CRS.Simple, minZoom: -4, maxZoom: 2.5, zoomSnap: 0.25, attributionControl: false, preferCanvas: true });
+  const ll = (x, y) => [-y, x], xy = p => [p.lng, -p.lat];
+  for (const [src, x0, y0, x1, y1] of D.tiles) L.imageOverlay(src, [ll(x0, y1), ll(x1, y0)]).addTo(map);
+  const inFit = D.pts.filter(p => !['weak', 'disagrees'].includes(p[2]));
+  const cx = inFit.reduce((s, p) => s + p[3], 0) / inFit.length, cy = inFit.reduce((s, p) => s + p[4], 0) / inFit.length;
+  map.setView(ll(cx, cy + 250), -1.25);
+  const hv = location.hash.match(/^#at-(\d+)-(\d+)-(\d+)$/); if (hv) map.setView(ll(+hv[1], +hv[2]), +hv[3] / 4 - 4);
+  // panes: the scan (400), today's streets (450), fixes (480), the dots (500)
+  map.createPane('streets').style.zIndex = 450; map.getPane('streets').style.pointerEvents = 'none';
+  map.createPane('fixes').style.zIndex = 480; map.createPane('dots').style.zIndex = 500;
+  const canv = L.canvas({ pane: 'dots', padding: 0.3, tolerance: 6 }), svg = L.svg({ pane: 'dots', padding: 0.3 });
+  // ---- today's streets
+  const toLines = arr => arr.map(f => { const o = []; for (let i = 1; i < f.length; i += 2) o.push(ll(f[i], f[i + 1])); return o; });
+  const sty = { pane: 'streets', color: '#d6336c', weight: 1.3, opacity: 0.8, interactive: false, renderer: L.canvas({ pane: 'streets', padding: 0.3 }) };
+  const street = { bent: L.polyline(toLines(D.streets_bent), sty), straight: L.polyline(toLines(D.streets_straight), { ...sty, color: '#1971c2' }) };
+  const raw = { bent: D.streets_bent, straight: D.streets_straight };
+  const NOTES = { bent: 'Pink: bent through 373 matches, downtown and south of Market.', straight: 'Blue: one straight fit to the 337 downtown matches. Watch South of Market drift off.', off: '' };
+  let sMode = store.get('matchmap-streets', 'bent'), ready = false;
+  const setStreets = m => { sMode = m; for (const k in street) k === m ? street[k].addTo(map) : street[k].remove();
+    if (ready) { draw(); drawShores(); }
+    document.querySelectorAll('#streets button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === m));
+    document.getElementById('streets-note').textContent = NOTES[m]; store.set('matchmap-streets', m); };
+  document.getElementById('streets').addEventListener('click', e => { if (e.target.dataset.s) setStreets(e.target.dataset.s); });
+  // ---- shorelines (published T-sheet lines) through the same fit as the streets (bent when streets are off)
+  const SH = { '1853': { col: css('s1853'), on: store.get('matchmap-s1853', true) }, '1857': { col: css('s1857'), on: store.get('matchmap-s1857', true) } };
+  const shoreRaw = { bent: D.shores_bent, straight: D.shores_straight };
+  const shoreMode = () => sMode === 'straight' ? 'straight' : 'bent';
+  const shoreLayer = L.layerGroup().addTo(map);
+  const shoreRend = L.canvas({ pane: 'streets', padding: 0.3 });
+  function drawShores() {
+    shoreLayer.clearLayers();
+    for (const f of shoreRaw[shoreMode()]) { if (!SH[f[0]].on) continue; const o = []; for (let i = 3; i < f.length; i += 2) o.push(ll(f[i], f[i + 1]));
+      L.polyline(o, { pane: 'streets', renderer: shoreRend, color: SH[f[0]].col, weight: f[1] === 'Joining line' ? 1.2 : 2.4, opacity: 0.95, dashArray: /Approx|Joining/.test(f[1]) ? '5 4' : null, interactive: false }).addTo(shoreLayer); }
+  }
+  setStreets(sMode); drawShores();
+  // ---- dots: bigger as you zoom in
+  const R0 = { weak: 4, other: 6 };
+  // where the chosen fit puts a corner: bent (also when today's streets are off) or straight
+  const fitAt = p => sMode === 'straight' ? [p[5], p[6]] : [p[9], p[10]];
+  const homeOf = p => p[2] === 'weak' ? fitAt(p) : [p[3], p[4]];
+  const scale = () => Math.min(3, Math.max(1, 2 ** ((map.getZoom() + 1.25) * 0.55)));
+  const layers = {}; CLASSES.forEach(([k]) => layers[k] = L.layerGroup());
+  const counts = {}, order = ['weak', 'disagrees', 'fair', 'good', 'strong'], all = [], byCnn = {};
+  let link = null;
+  const popupHtml = p => {
+    const [name, pct, c, , , , , off, hood, , , cnn] = p, f = fixes['c' + cnn], r = fixes['r' + cnn];
+    const offTxt = c === 'weak' ? '' : `<br><span class="sub">${off < 1 ? 'Where the fit puts it' : `${off.toFixed(1)} m from where the downtown fit puts it`}</span>`;
+    let h = `<b>${esc(name)}</b><br><span class="pct">${pct}%</span> match<br>${DESC[c]}${hood ? `<br><span class="sub">${esc(hood)}</span>` : ''}${offTxt}`;
+    if (f) h += `<br><b style="color:var(--fix)">Moved by you</b>`;
+    if (r) h += `<br><b>Marked not on the chart</b>`;
+    if (fixing) h += `<br>${f || r ? `<button class="act" data-undo="${f ? 'c' : 'r'}${cnn}">Undo</button>` : ''}${r ? '' : `<button class="act" data-reject="${cnn}">Not on the chart</button>`}`;
+    return h;
+  };
+  for (const p of [...D.pts].sort((a, b) => order.indexOf(a[2]) - order.indexOf(b[2]))) {
+    const [name, pct, c, x, y, ex, ey, off, hood, bx, by, cnn] = p;
+    counts[c] = (counts[c] || 0) + 1;
+    const weak = c === 'weak';
+    const m = L.circleMarker(ll(...homeOf(p)), { pane: 'dots', renderer: weak ? canv : svg, radius: weak ? R0.weak : R0.other, color: weak ? '#000' : '#fff', weight: weak ? 1 : 2, opacity: 1, fillColor: css(c), fillOpacity: 1 });
+    m.bindTooltip(() => popupHtml(p), { className: 'tip', direction: 'top', offset: [0, -6] });
+    m.bindPopup(() => popupHtml(p), { className: 'tip-pop', autoPan: false });
+    const showLink = () => { if (link) link.remove(); link = null; if (weak) return; const [tx, ty] = fitAt(p);
+      if (Math.hypot(tx - x, ty - y) >= 1) link = L.polyline([ll(x, y), ll(tx, ty)], { color: css('disagrees'), weight: 2, dashArray: '4 3', interactive: false }).addTo(map); };
+    m.on('mouseover', showLink);
+    m.on('mouseout', () => { if (link && !m.isPopupOpen()) { link.remove(); link = null; } });
+    m.on('popupopen', () => { m.closeTooltip(); showLink(); });
+    m.on('popupclose', () => { if (link) { link.remove(); link = null; } });
+    m.on('mousedown', e => startDot(e, m, p));
+    m.addTo(layers[c]); all.push({ m, p }); byCnn[cnn] = { m, p };
+  }
+  map.on('zoomend', () => { const k = scale(); for (const { m, p } of all) m.setRadius((p[2] === 'weak' ? R0.weak : R0.other) * k); });
+  map.fire('zoomend');
+  const box = document.getElementById('classes');
+  box.innerHTML = CLASSES.map(([k, t]) => `<label><input type="checkbox" data-k="${k}" ${on[k] ? 'checked' : ''}><span class="dot" style="background:var(--${k});${k === 'weak' ? 'border-color:#000' : ''}"></span>${t}<span class="n">${(counts[k] || 0).toLocaleString()}</span></label>`).join('');
+  const sync = () => { for (const [k] of CLASSES) on[k] ? layers[k].addTo(map) : layers[k].remove(); store.set('matchmap-on', on); };
+  box.addEventListener('change', e => { on[e.target.dataset.k] = e.target.checked; sync(); }); sync();
+  // ---- hilltops: today's summits, where the fit puts them; drag one to the summit on the chart
+  const hillLayer = L.layerGroup(), hillMarks = [];
+  let hillsOn = store.get('matchmap-hills', true);
+  const hillHome = h => sMode === 'straight' ? [h[5], h[6]] : [h[3], h[4]];
+  const hillTip = (h, f) => `<b>${esc(h[0])}</b><br>Summit today: ${h[7]} m (${Math.round(h[7] * 3.281)} ft)${h[8] ? `<br><span class="sub">${esc(h[8])}</span>` : ''}<br>${f ? '<b style="color:var(--fix)">Moved by you</b>' : '<span class="sub">Where the fit puts today\'s summit</span>'}${fixing && f ? `<br><button class="act" data-undo="${f.id}">Undo</button>` : ''}`;
+  D.hills.forEach((h, i) => {
+    const mk = L.marker(ll(...hillHome(h)), { icon: L.divIcon({ className: 'hill-ic', html: '<span></span>', iconSize: [0, 0] }), draggable: true, pane: 'dots', zIndexOffset: 1000 });
+    mk.on('add', () => { if (mk.dragging) fixing ? mk.dragging.enable() : mk.dragging.disable(); mk.getElement().classList.toggle('moved', !!fixes['h' + i]); }); mk.addTo(hillLayer); hillMarks.push({ mk, h, id: 'h' + i });
+    mk.bindTooltip(() => hillTip(h, fixes['h' + i]), { className: 'tip', direction: 'top', offset: [0, -14] });
+    mk.bindPopup(() => hillTip(h, fixes['h' + i]), { className: 'tip-pop', autoPan: false, offset: [0, -10] });
+    let from = null;
+    mk.on('dragstart', () => { from = mk.getLatLng(); mk.closeTooltip(); });
+    mk.on('dragend', () => { const [x, y] = xy(mk.getLatLng()), [fx, fy] = xy(from);
+      save({ id: 'h' + i, kind: 'hill', name: h[0], lon: h[1], lat: h[2], x: +x.toFixed(1), y: +y.toFixed(1), from_x: +fx.toFixed(1), from_y: +fy.toFixed(1), created: new Date().toISOString() }); });
+  });
+  const ex = document.getElementById('extras');
+  ex.innerHTML = ['1853', '1857'].map(k => `<label><input type="checkbox" data-sh="${k}" ${SH[k].on ? 'checked' : ''}><span class="sw" style="background:var(--s${k})"></span>${k} shoreline</label>`).join('')
+    + `<label><input type="checkbox" data-hills ${hillsOn ? 'checked' : ''}><span class="hill-ic" style="position:relative;width:18px;height:16px"><span style="left:0;top:0"></span></span>Hilltops<span class="n">${D.hills.length}</span></label>`;
+  ex.addEventListener('change', e => {
+    const k = e.target.dataset.sh;
+    if (k) { SH[k].on = e.target.checked; store.set('matchmap-s' + k, SH[k].on); drawShores(); }
+    if ('hills' in e.target.dataset) { hillsOn = e.target.checked; store.set('matchmap-hills', hillsOn); hillsOn ? hillLayer.addTo(map) : hillLayer.remove(); }
+  });
+
+  // ---- find a corner
+  const rings = L.layerGroup().addTo(map);
+  document.getElementById('q').addEventListener('input', e => {
+    rings.clearLayers(); const q = e.target.value.trim().toUpperCase(); const out = document.getElementById('found');
+    if (q.length < 2) { out.textContent = ''; return; }
+    const hit = all.filter(a => a.p[0].toUpperCase().includes(q));
+    out.textContent = hit.length ? `${hit.length} corner${hit.length > 1 ? 's' : ''} found, ringed in blue.` : 'No corner by that name.';
+    for (const a of hit) L.circleMarker(a.m.getLatLng(), { pane: 'dots', radius: 10 * scale(), color: '#1c7ed6', weight: 2, fill: false, interactive: false }).addTo(rings);
+    if (hit.length && hit.length <= 60) map.fitBounds(L.latLngBounds(hit.map(a => a.m.getLatLng())).pad(0.4), { maxZoom: 0.5 });
+  });
+  // ---- fixes: corners moved, corners marked not on the chart, ties from today's streets to the chart's roads.
+  // Saved to the page's database (Claude reads it), or this browser when there's none. Positions are in the page's
+  // frame (the scan turned north-up at half size; D.frame says how to go back to the scan's pixels).
+  let fixing = false, db = null, fixes = {};
+  const fixLayer = L.layerGroup().addTo(map);
+  const status = t => document.getElementById('fixstatus').textContent = t;
+  const col = () => db.collection('fixes');
+  const history = [];
+  const undoBtn = document.getElementById('undo');
+  const remember = (id, before) => { history.push({ id, before: before ? { ...before } : null }); undoBtn.disabled = false; };
+  const undo = async () => {
+    const h = history.pop(); undoBtn.disabled = !history.length; if (!h) return;
+    if (h.before) await save(h.before, true); else await drop(h.id, true);
+  };
+  undoBtn.addEventListener('click', undo);
+  addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/input|textarea/i.test(e.target.tagName)) { e.preventDefault(); undo(); } });
+  const save = async (f, quiet) => { if (!quiet) remember(f.id, fixes[f.id]); fixes[f.id] = f; draw(); if (db) { try { await col().doc(f.id).set(f); } catch (e) { status('Couldn’t save (' + (e?.code || e) + '). Kept in this browser.'); store.set('matchmap-fixes', fixes); } } else store.set('matchmap-fixes', fixes); };
+  const drop = async (id, quiet) => { if (!quiet && fixes[id]) remember(id, fixes[id]); delete fixes[id]; draw(); if (db) { try { await col().doc(id).delete(); } catch (e) { } } else store.set('matchmap-fixes', fixes); };
+  function draw() {
+    fixLayer.clearLayers();
+    for (const { m, p } of all) { const f = fixes['c' + p[11]], r = fixes['r' + p[11]]; m.setLatLng(f ? ll(f.x, f.y) : ll(...homeOf(p)));
+      m.setStyle({ fillOpacity: r ? 0.25 : 1, dashArray: r ? '2 2' : null, fillColor: f ? css('fix') : css(p[2]), color: f ? '#fff' : (p[2] === 'weak' ? '#000' : '#fff') }); }
+    for (const { mk, h, id } of hillMarks) { const f = fixes[id]; mk.setLatLng(f ? ll(f.x, f.y) : ll(...hillHome(h))); const el = mk.getElement(); if (el) el.classList.toggle('moved', !!f);
+      if (mk.dragging) fixing ? mk.dragging.enable() : mk.dragging.disable(); }
+    for (const f of Object.values(fixes)) {
+      if (f.kind === 'hill') L.polyline([ll(f.from_x, f.from_y), ll(f.x, f.y)], { pane: 'fixes', color: css('fix'), weight: 2, dashArray: '3 3', interactive: false }).addTo(fixLayer);
+      if (f.kind === 'corner') L.polyline([ll(f.from_x, f.from_y), ll(f.x, f.y)], { pane: 'fixes', color: css('fix'), weight: 2, dashArray: '3 3', interactive: false }).addTo(fixLayer);
+      if (f.kind === 'street' || f.kind === 'shore') {
+        L.polyline([ll(f.from_x, f.from_y), ll(f.x, f.y)], { pane: 'fixes', color: css('fix'), weight: 2.5, interactive: false }).addTo(fixLayer);
+        const t = L.circleMarker(ll(f.x, f.y), { pane: 'fixes', radius: 5, color: '#fff', weight: 2, fillColor: css('fix'), fillOpacity: 1 }).addTo(fixLayer);
+        t.bindPopup(() => `<b>Tie on ${esc(f.kind === 'shore' ? f.survey + ' shoreline' : (f.street || 'a street'))}</b><br><span class="sub">${f.how === 'free' ? 'Dragged freely' : 'Straight across'}</span>${fixing ? `<br><button class="act" data-undo="${f.id}">Undo</button>` : ''}`, { className: 'tip-pop', autoPan: false });
+      }
+    }
+    const n = Object.values(fixes), cnt = k => n.filter(f => f.kind === k).length, pl = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
+    status(`${db ? 'Saved for Claude' : 'Saved in this browser'}: ${pl(cnt('corner'), 'corner')} moved, ${pl(cnt('street'), 'street tie')}, ${pl(cnt('shore'), 'shore tie')}, ${pl(cnt('hill'), 'hilltop')} placed, ${cnt('reject')} marked not on the chart.`);
+  }
+  // one listener for every popup's buttons (adding one per opening stacked them, and a click saved twice)
+  map.getContainer().addEventListener('click', ev => {
+    if (!ev.target.closest('.leaflet-popup')) return;
+    const u = ev.target.dataset.undo, rj = ev.target.dataset.reject;
+    if (u) { drop(u); map.closePopup(); }
+    if (rj) { const p = byCnn[rj].p; save({ id: 'r' + rj, kind: 'reject', cnn: +rj, streets: p[0], created: new Date().toISOString() }); map.closePopup(); }
+  });
+  document.getElementById('fixmode').addEventListener('click', e => {
+    if (!e.target.dataset.f) return; fixing = e.target.dataset.f === 'on';
+    document.querySelectorAll('#fixmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === (fixing ? 'on' : 'off')));
+    document.body.classList.toggle('fixing', fixing); map.closePopup(); draw();
+  });
+  // dragging: a dot, or a street (straight across unless Shift)
+  let drag = null, ghost = null;
+  const shiftHeld = ev => !!(ev && ev.shiftKey);
+  function startDot(e, m, p) {
+    if (!fixing || (e.originalEvent && e.originalEvent.button)) return;
+    L.DomEvent.stop(e); map.dragging.disable(); m.closeTooltip();
+    drag = { kind: 'corner', m, p, from: m.getLatLng(), moved: false };
+  }
+  map.on('mousedown', e => {
+    if (!fixing || drag || (e.originalEvent && e.originalEvent.button)) return;
+    if (e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.hill-ic')) return;
+    const hit = nearestStreet(e.containerPoint); if (!hit) return;
+    map.dragging.disable();
+    drag = { kind: 'street', ...hit, moved: false };
+  });
+  map.on('mousemove', e => {
+    if (!drag) return; drag.moved = true;
+    if (drag.kind === 'corner') { drag.m.setLatLng(e.latlng); return; }
+    let to = e.latlng;
+    if (!shiftHeld(e.originalEvent)) {   // slide straight across the street from where it was pressed
+      const a = map.latLngToContainerPoint(drag.at), q = e.containerPoint, n = drag.n;
+      const s = (q.x - a.x) * n[0] + (q.y - a.y) * n[1]; to = map.containerPointToLatLng(L.point(a.x + s * n[0], a.y + s * n[1]));
+    }
+    drag.to = to;
+    if (ghost) ghost.remove(); ghost = L.polyline([drag.at, to], { pane: 'fixes', color: css('fix'), weight: 2.5, interactive: false }).addTo(map);
+  });
+  const end = ev => {
+    if (!drag) return; const d = drag; drag = null; map.dragging.enable(); if (ghost) { ghost.remove(); ghost = null; }
+    if (!d.moved) { if (d.kind === 'corner') d.m.openPopup(); return; }
+    const now = new Date().toISOString();
+    if (d.kind === 'corner') {
+      const [x, y] = xy(d.m.getLatLng()), p = d.p;
+      save({ id: 'c' + p[11], kind: 'corner', cnn: p[11], streets: p[0], x: +x.toFixed(1), y: +y.toFixed(1), from_x: p[3], from_y: p[4], score: p[1], created: now });
+    } else if (d.to) {
+      const [x, y] = xy(d.to), [fx, fy] = xy(d.at);
+      if (d.shore) { save({ id: 'w' + Date.now().toString(36), kind: 'shore', survey: d.survey, sid: d.sid, line: shoreMode(), i: d.i, t: +d.t.toFixed(4), from_x: +fx.toFixed(1), from_y: +fy.toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1), how: shiftHeld(ev) ? 'free' : 'across', created: now }); return; }
+      save({ id: 's' + Date.now().toString(36), kind: 'street', cnn: d.cnn, street: d.name, line: sMode, i: d.i, t: +d.t.toFixed(4), from_x: +fx.toFixed(1), from_y: +fy.toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1), how: shiftHeld(ev) ? 'free' : 'across', created: now });
+    }
+  };
+  document.addEventListener('mouseup', end);
+  // the nearest piece of today's street to a screen point (within 8 px), in the street layer shown
+  const names = {}; for (const p of D.pts) for (const n of p[0].split(' & ')) names[n] = n;
+  function nearestStreet(cp) {
+    const b = map.getBounds().pad(0.05); let best = null;
+    const sets = [];
+    if (sMode !== 'off') for (const f of raw[sMode]) sets.push([f, 1, null]);
+    for (const f of shoreRaw[shoreMode()]) if (SH[f[0]].on) sets.push([f, 3, f]);
+    for (const [f, s0, sh] of sets) {
+      for (let i = s0; i + 3 < f.length; i += 2) {
+        const A = ll(f[i], f[i + 1]), B = ll(f[i + 2], f[i + 3]);
+        if (!b.contains(A) && !b.contains(B)) continue;
+        const a = map.latLngToContainerPoint(A), c = map.latLngToContainerPoint(B), vx = c.x - a.x, vy = c.y - a.y, L2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((cp.x - a.x) * vx + (cp.y - a.y) * vy) / L2)), px = a.x + t * vx, py = a.y + t * vy, d = Math.hypot(cp.x - px, cp.y - py);
+        if (d < 8 && (!best || d < best.d)) { const Ln = Math.sqrt(L2); best = { d, i: (i - s0) / 2, t, at: map.containerPointToLatLng(L.point(px, py)), n: [-vy / Ln, vx / Ln] };
+          if (sh) Object.assign(best, { shore: true, survey: sh[0], sid: sh[2], kindName: sh[1] }); else best.cnn = f[0]; }
+      }
+    }
+    if (best) best.name = best.shore ? `${best.survey} shoreline · ${best.kindName}` : streetName(best.cnn);
+    return best;
+  }
+  const streetName = cnn => (D.names && D.names[cnn]) || '';
+  // ---- street names: pause over a street line
+  const nameTip = L.tooltip({ className: 'st-name', direction: 'top', offset: [0, -8], permanent: false });
+  let nameTimer = 0;
+  map.on('mousemove', e => {
+    clearTimeout(nameTimer); if (map.hasLayer(nameTip)) map.closeTooltip(nameTip);
+    if (drag) return;
+    const tgt = e.originalEvent && e.originalEvent.target; if (tgt && tgt.closest && tgt.closest('.leaflet-dots-pane path')) return;
+    nameTimer = setTimeout(() => { const h = nearestStreet(e.containerPoint); if (h && h.name) nameTip.setLatLng(h.at).setContent(esc(h.name)).openOn(map); }, 350);
+  });
+  map.on('mouseout zoomstart movestart', () => { clearTimeout(nameTimer); if (map.hasLayer(nameTip)) map.closeTooltip(nameTip); });
+  // ---- load fixes
+  (async () => {
+    fixes = store.get('matchmap-fixes', {}); if (hillsOn) hillLayer.addTo(map); ready = true; draw();
+    const timer = setTimeout(() => status('Still connecting… fixes are kept in this browser for now.'), 10000);
+    db = window.claude ? await window.claude.use('db') : null;
+    clearTimeout(timer);
+    if (!db) { draw(); return; }
+    col().onSnapshot(snap => { const f = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.id) f[v.id] = v; }); fixes = f; draw(); },
+      err => status('The saved fixes stopped answering (' + (err?.code || '') + '). New ones stay in this browser.'));
+  })();
+  const panel = document.getElementById('panel');
+  document.getElementById('fold').addEventListener('click', e => { panel.classList.toggle('folded'); e.target.textContent = panel.classList.contains('folded') ? '+' : '–'; });
+});
+</script>
