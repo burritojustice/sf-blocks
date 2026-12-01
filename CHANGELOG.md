@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.01.3
+- 1857 chart: John's hand-placed points (corners, street ties, hilltops, ties to the 1857 shoreline) saved in `data/georef/uscs-1857/hand_points.csv`, with where each sits on the scan and its real-world position.
+- `data/georef/hilltops.csv`: 14 summits from USGS elevation, for checking the chart fits.
+- `tools/georef/1857/`: the scripts and match map used for the 1857 georeference, so the work can be picked up again.
+- `docs/shoreline.md`: how to keep the sources independent when lining them up, and which way to bend T-sheets and charts.
+
 ## 2026.12.01.2
 - Matcher: "from A to B" uses a street named earlier with "along" or "on" when nothing comes right before it ("along Leland Avenue … from Bayshore Boulevard to Peabody Street" is Leland, three blocks).
 - Matcher: corners people name that don't exist are read as the corner they mean. "Market & Embarcadero" is Market & Steuart (`NEAR_CORNERS`; issue #92 tracks more).
