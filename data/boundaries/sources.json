@@ -181,6 +181,37 @@
       "short": "WOF Neighbourhoods"
     },
     {
+      "id": "wof_macrohoods",
+      "label": "Who's on First Macrohoods (4)",
+      "tab": "Neighborhood",
+      "localFiles": ["data/uploads/wof/macrohoods.geojson"],
+      "page": "https://spelunker.whosonfirst.org/id/85922583/descendants/?placetype=macrohood",
+      "key": "name",
+      "name": "name",
+      "keep": ["name", "wof_id"],
+      "expectCount": 4,
+      "match": { "caseInsensitive": true, "collapseSpace": true },
+      "short": "WOF Macrohoods"
+    },
+    {
+      "id": "wof_microhoods",
+      "label": "Who's on First Microhoods (94)",
+      "tab": "Neighborhood",
+      "localFiles": ["data/uploads/wof/microhoods.geojson", "data/uploads/wof/microhoods-unverified.geojson"],
+      "page": "https://spelunker.whosonfirst.org/id/85922583/descendants/?placetype=microhood",
+      "key": "name",
+      "name": "name",
+      "labelExtras": [
+        { "id": "status", "label": "WOF status", "prop": "mz_is_current", "values": { "1": "current", "-1": "unverified" }, "hover": true },
+        { "id": "parent", "label": "Neighbourhood", "prop": "parent", "hover": true }
+      ],
+      "keep": ["name", "wof_id", "mz_is_current", "parent"],
+      "keepFirst": true,
+      "expectCount": 94,
+      "match": { "caseInsensitive": true, "collapseSpace": true },
+      "short": "WOF Microhoods"
+    },
+    {
       "id": "census_blocks",
       "label": "Census Blocks 2020",
       "short": "Census Blocks",

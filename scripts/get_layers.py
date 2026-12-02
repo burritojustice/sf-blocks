@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sf-blocks 2026.11.06.4: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
+# sf-blocks 2026.12.01.5: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
 """Build the boundary sets in data/boundaries/ from DataSF (or local files) for Joiner, Block Party and
 anything else that joins to San Francisco's areas.
 
@@ -11,7 +11,8 @@ anything else that joins to San Francisco's areas.
 
 Each layer in sources.json comes from one of:
   dataset      a DataSF (Socrata) dataset id, downloaded as GeoJSON from the portal
-  localFiles   GeoJSON files already in this repo (Who's on First, in data/uploads/wof/)
+  localFiles   GeoJSON files already in this repo (Who's on First, in data/uploads/wof/); with "keepFirst",
+               a name that comes again in a later file is skipped (current WOF records before unverified)
   dissolve     another layer's features merged by a shared property ({from, by}: precincts into districts)
 
 With a dataset, "select" and "where" (SoQL) narrow the download, which then comes in pages of 50,000
@@ -584,6 +585,9 @@ def clean(layer, gj, cfg):
             warnings.append(f'dropped "{key}": empty geometry')
             continue
         if key in by_key:
+            if layer.get('keepFirst'):   # a later file repeats a name (WOF unverified vs current): keep the first
+                warnings.append(f'skipped a second "{key}" (keepFirst)')
+                continue
             if not layer.get('mergeByKey'):
                 raise ValueError(f'duplicate key "{key}" — set "mergeByKey": true if parts should be combined')
             by_key[key]['geometry']['coordinates'].extend(polys)
