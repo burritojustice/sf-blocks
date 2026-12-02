@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.02
+- **Parcels (land use)** and **OpenStreetMap paths and streets** are listed in `data/tiles/index.json`, so Joiner's SF Layers shows them like the other map layers (Show and Count, with land use and kind as chips in Block Party's colors). The files don't move: the entries point at `data/Land_Use_with_Active_Parcel_Information.pmtiles` and `data/osm/ways.pmtiles`.
+- New `scripts/index_prebuilt.py` writes those entries and their `parcels.stats.json` / `osm_ways.stats.json` (category counts read from the tiles: 154,183 lots, 135,426 OSM pieces). Run it again after either file is rebuilt; `build_tiles.py` keeps entries it didn't build.
+
 ## 2026.12.01.6
 - **Street sweeping** (`street_sweeping`): 37,856 features from 37,856 rows, 2.4 MB `street_sweeping.pmtiles`; 22 rows outside the region or without a location. Data year: current.
 

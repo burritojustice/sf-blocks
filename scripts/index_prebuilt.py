@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sf-blocks 2026.12.01.5
+# sf-blocks 2026.12.02
 """List tile sets built outside build_tiles.py in data/tiles/index.json, so apps that read the manifest
 (Joiner's SF Layers) show them like any other map layer.
 
