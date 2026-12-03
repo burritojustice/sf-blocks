@@ -1,0 +1,7 @@
+- Matcher: opening an Airtable table that has a geo table says where it stands (how many records are matched, when they were last saved, how many rows are checked or still to check, how many records are new or were edited since); a table with none says it's new data.
+- Matcher: Confirmed Location is picked as the column to match whenever a table has it.
+- Matcher: the table shows the important columns under the same names and in the same order for every table (Project, Confirmed Location, Name, Org, Description), with the Airtable field name on hover; Block Party applications get "<street> Block Party" as their Project.
+- Matcher: the status badge stays at the left beside Fix when the table scrolls sideways.
+- Matcher's README is now a step-by-step guide, with the review values, the geo table and our bases; the main README links to it.
+- Matcher: linked-record fields from Airtable come through as the names of the records they link to (Green Infrastructure's Organizations and Lead Advocates, say), instead of being left out.
+- Matcher: Confirmed Location is picked only when at least half the rows have it filled in, so a new, empty field doesn't get matched.
