@@ -127,6 +127,7 @@
           </div>
         <div class="pick-buttons">
           <button type="button" class="btn primary" id="pick-use">Use selection</button>
+          <button type="button" class="btn" id="pick-clear" title="Take out everything picked, to start this row over">Clear</button>
           <button type="button" class="btn" id="pick-none">No match</button>
           <button type="button" class="btn ghost" id="pick-cancel">Cancel</button>
         </div></div>
@@ -158,7 +159,7 @@
         <fieldset class="choice" id="at-existing" hidden>
           <legend><span id="at-existing-n"></span></legend>
           <label class="radio"><input type="radio" name="at-again" value="skip" checked> <span>Leave them, and add only records that aren't there yet</span></label>
-          <label class="radio"><input type="radio" name="at-again" value="replace"> <span>Replace them, except rows marked OK, Fixed or Can't place</span></label>
+          <label class="radio"><input type="radio" name="at-again" value="replace"> <span>Replace them, except rows marked OK, Fixed, Can't place or Needs confirmation</span></label>
         </fieldset>
         <p class="hint" id="at-what"></p>
         <p class="hint" id="at-msg" aria-live="polite"></p>

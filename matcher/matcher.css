@@ -289,3 +289,9 @@ dialog.ask p { margin: 0 0 14px; color: var(--muted); }
 .at-busy { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* OK / ? under Fix: a person's verdict on a row they didn't fix */
+td.fixcell .marks { display: flex; gap: 4px; margin-top: 4px; }
+.mark { font: 700 12px/1 var(--body); width: 24px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--muted); cursor: pointer; }
+.mark:hover { border-color: var(--ink); color: var(--ink); }
+.mark.ok[aria-pressed=true] { background: var(--high); border-color: var(--high); color: #fff; }
+.mark.unsure[aria-pressed=true] { background: #e8902a; border-color: #e8902a; color: #fff; }

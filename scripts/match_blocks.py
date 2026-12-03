@@ -385,6 +385,9 @@ def clean(text):
     t = re.sub(r"cross streets? (?:are|is|of)?:?", " between ", t, flags=re.I)
     t = t.replace("(", ", ").replace(")", ", ")
     t = re.sub(r"\bbtwn\b|\bb/w\b|\bin between\b", "between", t, flags=re.I)
+    # the neighborhood isn't the street: "in the Sunset", "Sunset District", "the Outer Sunset" and Sunset Dunes
+    # aren't Sunset Blvd ("Irving and Sunset" still is)
+    t = re.sub(r"\b(?:(?:the|inner|outer|central)\s+)+sunset\b(?!\s+(?:blvd|boulevard|bl)\b)(?:\s+district)?|\bsunset\s+(?:district|dunes)\b", " ", t, flags=re.I)
     t = re.sub(r"\bblk\b", "block", t, flags=re.I)
     # how many blocks something takes ("3-block set up", "a 4-block party") isn't a street; "2100-block of" is
     t = re.sub(r"\b(?:\d{1,2}|one|two|three|four|five|six)[- ]blocks?\b(?!\s+of\b)", " ", t, flags=re.I)
@@ -764,6 +767,16 @@ def parse(st, raw):
 
     if failed_between:
         return failed_between
+    # 6. one street named with its suffix somewhere in a longer note ("Feb and June are planned for Irving street,
+    # though ..."): say which street, so Fix opens on it, but leave the block to a person
+    named = set()
+    for m in re.finditer(r"\b((?:[a-z0-9']+\s+){0,2}?[a-z0-9']+)\s+(?:street|avenue|boulevard|blvd)\b", low):
+        found, note, _ = street_phrase(st, m.group(0))
+        named |= set(found or ())
+    if len(named) == 1 and not place:
+        street = next(iter(named))
+        segs = st.by_street[street]
+        return [result("street_only", [], "none", street, raw, notes=[f"only a street name; {street} has {len(segs)} blocks, which one?"])]
     reason = "no street, block, or address found"
     if place:
         reason = "names a park or place, not a street block"
