@@ -823,24 +823,29 @@ def from_columns(street, cross, cross2=""):
 
 OUT_FIELDS = ["source_row", "part", "parts", "matched_text", "type", "cnn", "nearby_cnns", "street", "from_street",
               "to_street", "address_low", "address_high", "address_ranges", "supervisor_district", "nhood", "wkt",
-              "confidence", "method", "notes", "ride", "parade"]
+              "confidence", "method", "notes", "long"]
 
-# A bike ride (or walk) across many blocks rather than one place: "yes" in the ride column, for every part of the
-# row. Only clear wording counts; Matcher's Ride button sets or clears it by hand.
+# A long string of blocks rather than one place, in the "long" column for every part of the row: "ride" (a bike
+# ride or walk), "parade" (a parade, procession or march) or "open street" (a long block party like Sunday
+# Streets). Only clear wording counts; Matcher's buttons set or clear it by hand.
 RIDE = re.compile(r"\b(?:bike|bicycle|cycling|cyclists?)\s+(?:ride|rides|tour|parade|procession|loop|caravan)\b"
                   r"|\b(?:group|community|family|kids'?|slow|social)\s+(?:bike\s+)?rides?\b|\bride\s+(?:through|across|around)\b"
                   r"|\bcritical mass\b|\bbike\s+train\b", re.I)
-# A parade (or procession, or march along streets): the same idea, a long string of blocks, "yes" in the parade
-# column. A bike parade is a ride. "March" alone is too often the month, so it needs a word that makes it a march.
+# A bike parade is a ride. "March" alone is too often the month, so it needs a word that makes it a march.
 PARADE = re.compile(r"\bparades?\b|\bprocessions?\b|\bsecond[- ]line\b|\blantern\s+walk\b"
                     r"|\b(?:protest|peace|unity|pride|solidarity|community)\s+march(?:es)?\b|\bmarch(?:es|ing)?\s+(?:down|along|up|through|from)\b", re.I)
 
 
-def route_kind(text):
-    """"ride", "parade" or "" for a description."""
-    if RIDE.search(text or ""):
-        return "ride"
-    return "parade" if PARADE.search(text or "") else ""
+OPEN_STREET = re.compile(r"\bsunday\s+streets\b|\bopen\s+streets?\b|\bcar[- ]free\s+(?:streets?|days?|sundays?)\b|\bplay\s+streets?\b", re.I)
+LONG_KINDS = ("ride", "parade", "open street")
+
+
+def long_kind(text):
+    """"ride", "parade", "open street" or "" for a description."""
+    for kind, pat in (("ride", RIDE), ("parade", PARADE), ("open street", OPEN_STREET)):
+        if pat.search(text or ""):
+            return kind
+    return ""
 
 
 def describer(column="Block you want to party on", street=None, cross=None, cross2=None):
@@ -854,10 +859,9 @@ def match_text(st, text):
     """One description -> its results (a row naming two blocks gives two). Never raises."""
     try:
         results = parse(st, text)
-        kind = route_kind(text)
+        kind = long_kind(text)
         for r in results:
-            r["ride"] = "yes" if kind == "ride" else ""
-            r["parade"] = "yes" if kind == "parade" else ""
+            r["long"] = kind
         cap = "low" if len(text) > 400 else "medium" if len(text) > 250 else None
         for r in results:
             if cap and r["confidence"] in ("high", "medium") and r["confidence"] != cap and (cap == "low" or r["confidence"] == "high"):
@@ -890,7 +894,7 @@ def output_fields(st, r):
         "nhood": ";".join(sorted({s["nhood"] for s in segs if s["nhood"]})),
         "wkt": point_wkt([st.node_xy[n] for n in nodes if n in st.node_xy]) if nodes else wkt(segs),
         "confidence": r["confidence"], "method": r["method"],
-        "notes": "; ".join(r["notes"]), "ride": r.get("ride", ""), "parade": r.get("parade", "")}
+        "notes": "; ".join(r["notes"]), "long": r.get("long", "")}
 
 
 def match_rows(st, rows, describe, start=1):

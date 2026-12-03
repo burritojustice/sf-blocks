@@ -9,7 +9,7 @@ const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.gith
 const SHOW = 500;                                          // table rows drawn at once
 const OUT_FIELDS = ['source_row', 'part', 'parts', 'matched_text', 'type', 'cnn', 'nearby_cnns', 'street', 'from_street',
     'to_street', 'address_low', 'address_high', 'address_ranges', 'supervisor_district', 'nhood', 'wkt',
-    'confidence', 'method', 'notes', 'ride', 'parade'];
+    'confidence', 'method', 'notes', 'long'];
 const POLY_FIELDS = ['polygon_index', 'polygon_name', 'polygon_id', 'shape', 'width_m', 'type', 'cnn', 'street',
     'from_street', 'to_street', 'layer', 'inside_pct', 'near_m', 'status', 'note', 'wkt'];
 const CONF = ['high', 'medium', 'low', 'none', 'manual', 'polygon'];
@@ -182,17 +182,22 @@ async function startMap() {
             layout: { 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 12, 8]],
                      'line-opacity': ['case', ['get', 'sel'], 1, 0.85] } }, before);
-        // rides: dashed, with a bike every so often along them; parades: dotted, with a flag
+        // long ones: rides dashed with a bike every so often, parades dotted with a flag, open streets in long
+        // dashes with a balloon
         map.addLayer({ id: 'results-ride', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'ride']],
             layout: { 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-dasharray': [1.6, 1.1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 10, 7]] } }, before);
         map.addLayer({ id: 'results-parade', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'parade']],
             layout: { 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-dasharray': [0.1, 1.9], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 7, 5], 17, ['case', ['get', 'sel'], 13, 10]] } }, before);
+        map.addLayer({ id: 'results-open', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'open street']],
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-dasharray': [3, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 7, 5], 17, ['case', ['get', 'sel'], 14, 11]] } }, before);
         if (!map.hasImage('bike')) map.addImage('bike', bikeIcon(), { pixelRatio: 2 });
+        if (!map.hasImage('balloon')) map.addImage('balloon', balloonIcon(), { pixelRatio: 2 });
         if (!map.hasImage('parade')) map.addImage('parade', paradeIcon(), { pixelRatio: 2 });
-        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['in', ['get', 'route'], ['literal', ['ride', 'parade']]]],
-            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': ['match', ['get', 'route'], 'parade', 'parade', 'bike'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
+        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['in', ['get', 'route'], ['literal', ['ride', 'parade', 'open street']]]],
+            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': ['match', ['get', 'route'], 'parade', 'parade', 'open street', 'balloon', 'bike'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
         map.addLayer({ id: 'results-hover-pt', type: 'circle', source: 'results', filter: ['all', ['==', ['geometry-type'], 'Point'], noKey],
             paint: { 'circle-color': '#facc15', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 10, 17, 17] } });
         map.addLayer({ id: 'results-pt', type: 'circle', source: 'results', filter: ['==', ['geometry-type'], 'Point'],
@@ -299,7 +304,7 @@ async function loadStreets() {
 }
 
 function hookMap() {
-    const base = ['stacks-badge', 'results-line', 'results-ride', 'results-parade', 'results-pt', 'results-fill', 'polys-fill'];
+    const base = ['stacks-badge', 'results-line', 'results-ride', 'results-parade', 'results-open', 'results-pt', 'results-fill', 'polys-fill'];
     const hoverable = () => map.getLayer('parcels-rows') ? [...base, 'parcels-rows'] : base;
     // a row's feature under the pointer: its key is on its lines and dots; parcels are looked up by lot
     const hit = e => { const f = map.queryRenderedFeatures(e.point, { layers: hoverable() })[0];
@@ -1191,8 +1196,7 @@ function tableCols() {
             ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
             ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
             ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`],
-            ['ride', 'Route', r => `<td>${r.out.ride === 'yes' ? '<span class="ride-tag" title="A ride across many blocks">🚲 ride</span>'
-                : r.out.parade === 'yes' ? '<span class="ride-tag" title="A parade along many blocks">🚩 parade</span>' : ''}</td>`]];
+            ['ride', 'Long', r => `<td>${r.out.long ? `<span class="ride-tag" title="A long string of blocks rather than one place">${LONG_ICON[r.out.long] || ''} ${esc(r.out.long)}</span>` : ''}</td>`]];
     }
     const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
@@ -1466,7 +1470,7 @@ function startPick(key, { quiet = false } = {}) {
     map.setLayoutProperty('streets-pick', 'visibility', 'visible');
     map.setLayoutProperty('nodes-pick', 'visibility', 'visible');
     map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 0.35, 0.25]);
-    ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 0.3));
+    ['results-ride', 'results-parade', 'results-open'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 0.3));
     map.setPaintProperty('results-pt', 'circle-opacity', 0.35);
     drawPicked(); drawTable(); drawMap(false);
     const b = extend(new maplibregl.LngLatBounds(), geomOf(r));
@@ -1482,7 +1486,7 @@ function endPick() {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
         map.setLayoutProperty('nodes-pick', 'visibility', 'none');
         map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 1, 0.85]);
-        ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 1));
+        ['results-ride', 'results-parade', 'results-open'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 1));
         map.setPaintProperty('results-pt', 'circle-opacity', 1);
         map.getSource('picked').setData(empty());
         setHover(null);
@@ -1587,8 +1591,9 @@ $('pick-cancel').addEventListener('click', () => { endPick(); drawMap(false); })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) { endPick(); drawMap(false); } });
 
 $('pick-use').addEventListener('click', () => usePick());
-// One place, a ride or a parade: rides and parades are long strings of blocks, saved as ride = yes or parade = yes.
-const routeOf = o => o.ride === 'yes' ? 'ride' : o.parade === 'yes' ? 'parade' : '';
+// One place, or a long string of blocks: the long column is ride, parade or open street (Sunday Streets).
+const LONG_ICON = { ride: '🚲', parade: '🚩', 'open street': '🎈' };
+const routeOf = o => o.long || '';
 function syncRoute() {
     document.querySelectorAll('#pick-route [data-route]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.route === (S.pick?.route || ''))));
 }
@@ -1615,7 +1620,7 @@ function addPart(r) {
     mine.forEach((x, i) => { x.out.part = i + 1; x.out.parts = mine.length; });
     return nr;
 }
-const setRoute = (r, route) => { r.out.ride = route === 'ride' ? 'yes' : ''; r.out.parade = route === 'parade' ? 'yes' : ''; };
+const setRoute = (r, route) => { r.out.long = route || ''; };
 async function usePick() {
     const P = S.pick, r = S.results.find(x => x.key === P.key);
     if (S.kind === 'polygons') {
@@ -1649,7 +1654,7 @@ async function usePick() {
     delete r.mark;
     endPick();
     showResults(false);
-    const kind = x => x.out.ride ? ' (a ride)' : x.out.parade ? ' (a parade)' : '';
+    const kind = x => x.out.long ? ` (${x.out.long === 'open street' ? 'an open street' : `a ${x.out.long}`})` : '';
     done(added ? `Row ${rowName(r)} fixed${kind(r)}, and row ${rowName(added)} added.` : `Row ${rowName(r)} fixed${kind(r)}.`);
     return true;
 }
@@ -2584,8 +2589,8 @@ function geoFieldSpecs(linkName) {
         { name: 'latitude', type: 'number', options: num6, description: 'Middle of the block, or the corner' }, { name: 'longitude', type: 'number', options: num6 },
         { name: 'confidence', type: 'singleSelect', options: { choices: ['high', 'medium', 'low', 'none', 'manual'].map(name => ({ name })) } },
         { name: 'method', type: 'singleLineText' }, { name: 'notes', type: 'multilineText' },
-        { name: 'ride', type: 'checkbox', options: { icon: 'check', color: 'greenBright' }, description: 'A bike ride (or walk) across many blocks rather than one place: maps draw it dashed, and Nearby treats it as a route' },
-        { name: 'parade', type: 'checkbox', options: { icon: 'check', color: 'orangeBright' }, description: 'A parade or procession along many blocks rather than one place: maps draw it dotted, and Nearby treats it as a route' },
+        { name: 'long', type: 'singleSelect', options: { choices: [{ name: 'ride', color: 'greenLight2' }, { name: 'parade', color: 'orangeLight2' }, { name: 'open street', color: 'pinkLight2' }] },
+          description: 'A long string of blocks rather than one place: a bike ride or walk, a parade, or an open street (a long block party like Sunday Streets). Empty for one place.' },
         { name: 'matched_by', type: 'singleLineText', description: 'Matcher and sf-blocks versions, and the date' },
     ];
 }
@@ -2602,6 +2607,16 @@ function bikeIcon() {
     return g.getImageData(0, 0, 44, 44);
 }
 
+// A small balloon on a white disc, for open streets on the map.
+function balloonIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 44;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#1f2430'; g.lineWidth = 2;
+    g.beginPath(); g.arc(22, 22, 20, 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.fillStyle = '#d6409f'; g.beginPath(); g.ellipse(22, 18, 7.5, 9, 0, 0, 2 * Math.PI); g.fill();
+    g.lineWidth = 1.6; g.beginPath(); g.moveTo(22, 27); g.quadraticCurveTo(18, 31, 22, 35); g.stroke();
+    return g.getImageData(0, 0, 44, 44);
+}
 // A small flag on a white disc, for parades on the map.
 function paradeIcon() {
     const c = document.createElement('canvas'); c.width = c.height = 44;
@@ -2652,7 +2667,7 @@ function geoRecord(r, linkName, by) {
         address_low: n(o.address_low), address_high: n(o.address_high), address_ranges: o.address_ranges || '',
         supervisor_district: String(o.supervisor_district ?? ''), nhood: o.nhood || '', wkt: o.wkt || '',
         latitude: mid ? +mid[1].toFixed(6) : null, longitude: mid ? +mid[0].toFixed(6) : null,
-        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', ride: o.ride === 'yes', parade: o.parade === 'yes', matched_by: by,
+        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', long: o.long || null, matched_by: by,
     };
 }
 // The geo table's link to the source table, if it has one.
