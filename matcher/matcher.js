@@ -9,7 +9,7 @@ const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.gith
 const SHOW = 500;                                          // table rows drawn at once
 const OUT_FIELDS = ['source_row', 'part', 'parts', 'matched_text', 'type', 'cnn', 'nearby_cnns', 'street', 'from_street',
     'to_street', 'address_low', 'address_high', 'address_ranges', 'supervisor_district', 'nhood', 'wkt',
-    'confidence', 'method', 'notes', 'ride', 'parade'];
+    'confidence', 'method', 'notes', 'long'];
 const POLY_FIELDS = ['polygon_index', 'polygon_name', 'polygon_id', 'shape', 'width_m', 'type', 'cnn', 'street',
     'from_street', 'to_street', 'layer', 'inside_pct', 'near_m', 'status', 'note', 'wkt'];
 const CONF = ['high', 'medium', 'low', 'none', 'manual', 'polygon'];
@@ -182,17 +182,22 @@ async function startMap() {
             layout: { 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 12, 8]],
                      'line-opacity': ['case', ['get', 'sel'], 1, 0.85] } }, before);
-        // rides: dashed, with a bike every so often along them; parades: dotted, with a flag
+        // long ones: rides dashed with a bike every so often, parades dotted with a flag, open streets in long
+        // dashes with a balloon
         map.addLayer({ id: 'results-ride', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'ride']],
             layout: { 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-dasharray': [1.6, 1.1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 10, 7]] } }, before);
         map.addLayer({ id: 'results-parade', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'parade']],
             layout: { 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-dasharray': [0.1, 1.9], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 7, 5], 17, ['case', ['get', 'sel'], 13, 10]] } }, before);
+        map.addLayer({ id: 'results-open', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'open street']],
+            layout: { 'line-join': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-dasharray': [3, 1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 7, 5], 17, ['case', ['get', 'sel'], 14, 11]] } }, before);
         if (!map.hasImage('bike')) map.addImage('bike', bikeIcon(), { pixelRatio: 2 });
+        if (!map.hasImage('balloon')) map.addImage('balloon', balloonIcon(), { pixelRatio: 2 });
         if (!map.hasImage('parade')) map.addImage('parade', paradeIcon(), { pixelRatio: 2 });
-        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['in', ['get', 'route'], ['literal', ['ride', 'parade']]]],
-            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': ['match', ['get', 'route'], 'parade', 'parade', 'bike'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
+        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['in', ['get', 'route'], ['literal', ['ride', 'parade', 'open street']]]],
+            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': ['match', ['get', 'route'], 'parade', 'parade', 'open street', 'balloon', 'bike'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
         map.addLayer({ id: 'results-hover-pt', type: 'circle', source: 'results', filter: ['all', ['==', ['geometry-type'], 'Point'], noKey],
             paint: { 'circle-color': '#facc15', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 10, 17, 17] } });
         map.addLayer({ id: 'results-pt', type: 'circle', source: 'results', filter: ['==', ['geometry-type'], 'Point'],
@@ -244,7 +249,8 @@ function flipLabels(sat) {
 function setBasemap(sat) {
     if (map.getLayer('satellite')) map.setLayoutProperty('satellite', 'visibility', sat ? 'visible' : 'none');
     try { flipLabels(sat); } catch (e) { console.warn('[labels]', e); }
-    for (const id of ['results-case', 'picked-case']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', sat ? 'visible' : 'none');
+    S.sat = sat;
+    for (const id of ['results-case', 'picked-case', 'parcels-rows-case']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', sat ? 'visible' : 'none');
     if (map.getLayer('polys-line')) map.setPaintProperty('polys-line', 'line-color', sat ? ['case', ['get', 'only'], '#e5e7eb', '#9db8ff'] : ['case', ['get', 'only'], '#5b6475', '#2f5fd0']);
     document.querySelectorAll('.basemap-switch button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.b === 'sat') === sat)));
     try { localStorage.setItem('matcher.basemap', sat ? 'satellite' : 'map'); } catch { }
@@ -298,11 +304,16 @@ async function loadStreets() {
 }
 
 function hookMap() {
-    const hoverable = ['stacks-badge', 'results-line', 'results-ride', 'results-parade', 'results-pt', 'results-fill', 'polys-fill'];
+    const base = ['stacks-badge', 'results-line', 'results-ride', 'results-parade', 'results-open', 'results-pt', 'results-fill', 'polys-fill'];
+    const hoverable = () => map.getLayer('parcels-rows') ? [...base, 'parcels-rows'] : base;
+    // a row's feature under the pointer: its key is on its lines and dots; parcels are looked up by lot
+    const hit = e => { const f = map.queryRenderedFeatures(e.point, { layers: hoverable() })[0];
+        return f && f.layer.id === 'parcels-rows' ? { properties: { key: S.lotRow?.get(String(f.properties.mapblklot)) } } : f; };
     map.on('mousemove', e => {
         if (S.pick) return pickHover(e);
-        const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
+        const f = hit(e);
         map.getCanvas().style.cursor = f ? 'pointer' : '';
+        hoverRow(f?.properties.key || null);
         if (!f) return popup.remove();
         const r = S.results.find(x => x.key === f.properties.key);
         if (!r && S.kind === 'polygons') {
@@ -315,10 +326,10 @@ function hookMap() {
         const g = stackOf(r);
         popup.setLngLat(e.lngLat).setHTML(g.length > 1 ? stackHtml(g) : popupHtml(r)).addTo(map);
     });
-    map.on('mouseout', () => popup.remove());
+    map.on('mouseout', () => { popup.remove(); hoverRow(null); });
     map.on('click', e => {
         if (S.pick) return pickClick(e);
-        const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
+        const f = hit(e);
         if (f && S.kind === 'polygons' && !S.results.length) return togglePrep(Number(f.properties.key.slice(1)));
         if (!f) return;
         // a stack: each click selects the next of its rows
@@ -1003,6 +1014,8 @@ async function matchPolygons() {
 // ------------------------------------------------------------------ results: tally, chips, table, map
 const POLY_STATE = { blocks: 'high', 'intersections only': 'medium', 'nearest only': 'low', 'nothing inside': 'none', 'polygon only': 'polygon' };
 const label = r => r.only ? 'polygon only' : r.fixed ? 'fixed' : S.kind === 'polygons' ? polyState(r) : r.out.confidence;
+// A person's verdict on a row they didn't fix: OK (it's right) or unsure (? : someone needs to confirm it).
+const isLook = r => r.mark === 'unsure' || (r.mark !== 'ok' && ['medium', 'low', 'none'].includes(confOf(r)));
 const confOf = r => r.only ? 'polygon' : r.fixed ? 'manual' : S.kind === 'polygons' ? POLY_STATE[polyState(r)] : r.out.confidence;
 function polyState(r) {
     if (r.only) return 'polygon only';
@@ -1032,7 +1045,7 @@ function showResults(final) {
         <span class="tally-bar"><i style="width:${(c[k] / total * 100).toFixed(1)}%;background:${COLORS[k]}"></i></span>
         <span class="tally-n">${fmt(c[k])}</span></div>`).join('');
     $('tally').querySelectorAll('.tally-row').forEach(el => el.onclick = () => setFilter(el.dataset.f));
-    const look = c.medium + c.low + c.none;
+    const look = S.results.filter(isLook).length;
     const multi = S.kind === 'polygons' ? [] : S.results.filter(r => r.out.parts > 1);
     const split = new Set(multi.map(r => r.src)).size;
     const splitText = split ? `${fmt(split)} ${split === 1 ? 'row names' : 'rows name'} more than one place, so ${split === 1 ? 'it was' : 'they were'} split into ${fmt(multi.length)} locations (row ${multi[0].out.source_row} became ${multi[0].out.source_row}.1, ${multi[0].out.source_row}.2 …). ` : '';
@@ -1051,7 +1064,8 @@ function showResults(final) {
 }
 
 function drawChips(c) {
-    const list = [['all', 'All', S.results.length], ['look', 'Needs a look', c.medium + c.low + c.none], ...CONF.filter(k => shown(k, c)).map(k => [k, NAMES[k], c[k]])];
+    const marks = S.kind === 'polygons' ? [] : [['ok', 'OK', S.results.filter(r => r.mark === 'ok').length], ['unsure', 'Needs confirmation', S.results.filter(r => r.mark === 'unsure').length]].filter(x => x[2]);
+    const list = [['all', 'All', S.results.length], ['look', 'Needs a look', S.results.filter(isLook).length], ...CONF.filter(k => shown(k, c)).map(k => [k, NAMES[k], c[k]]), ...marks];
     $('chips').innerHTML = list.map(([k, n, v]) => `<button type="button" class="chip${S.filter === k ? ' on' : ''}" data-f="${k}">${n}<b>${fmt(v)}</b></button>`).join('');
     $('chips').querySelectorAll('.chip').forEach(el => el.onclick = () => setFilter(el.dataset.f));
 }
@@ -1108,13 +1122,15 @@ function visible() {
     const q = S.query;
     let list = S.results.filter(r => {
         const c = confOf(r);
-        if (S.filter === 'look' && !['medium', 'low', 'none'].includes(c)) return false;
+        if (S.filter === 'look' && !isLook(r)) return false;
+        if ((S.filter === 'ok' || S.filter === 'unsure') && r.mark !== S.filter) return false;
         if (CONF.includes(S.filter) && c !== S.filter) return false;
         if (!q) return true;
         const hay = S.kind === 'polygons' ? `${r.name} ${r.rows.map(x => x.street).join(' ')}` : `${describe(S.rows[r.src])} ${Object.values(r.out).join(' ')}`;
         return hay.toLowerCase().includes(q);
     });
-    if (S.kind === 'rows') list = list.slice().sort((a, b) => ORDER[confOf(a)] - ORDER[confOf(b)] || a.src - b.src || a.out.part - b.out.part);
+    const rank = r => r.mark === 'unsure' ? -1 : r.mark === 'ok' ? 3.5 : ORDER[confOf(r)];
+    if (S.kind === 'rows') list = list.slice().sort((a, b) => rank(a) - rank(b) || a.src - b.src || a.out.part - b.out.part);
     return list;
 }
 
@@ -1180,8 +1196,7 @@ function tableCols() {
             ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
             ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
             ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`],
-            ['ride', 'Route', r => `<td>${r.out.ride === 'yes' ? '<span class="ride-tag" title="A ride across many blocks">🚲 ride</span>'
-                : r.out.parade === 'yes' ? '<span class="ride-tag" title="A parade along many blocks">🚩 parade</span>' : ''}</td>`]];
+            ['ride', 'Long', r => `<td>${r.out.long ? `<span class="ride-tag" title="A long string of blocks rather than one place">${LONG_ICON[r.out.long] || ''} ${esc(r.out.long)}</span>` : ''}</td>`]];
     }
     const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
@@ -1207,7 +1222,8 @@ function drawTable() {
     const body = shown.map(r => {
         const num = poly ? r.index + 1 : `${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}${stackChip(r)}`;
         return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
-            <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button></td>
+            <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button>${poly ? '' : `<span class="marks">${r.fixed ? ''
+                : `<button type="button" class="mark ok" data-mark="ok" aria-pressed="${r.mark === 'ok'}" title="This is right: take it off Needs a look (saved as OK)">✓</button>`}<button type="button" class="mark unsure" data-mark="unsure" aria-pressed="${r.mark === 'unsure'}" title="Not sure: someone needs to confirm this (saved as Needs confirmation)">?</button></span>`}</td>
             <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${num}</td>${cols.map(c => c.cell(r)).join('')}</tr>
             ${poly && S.selected === r.key && !r.only && !S.pick ? partsRows(r) : ''}`;
     }).join('');
@@ -1267,6 +1283,7 @@ function hoverRow(key) {
     map.setFilter('results-hover-line', ['all', ['any', ['==', ['geometry-type'], 'LineString'], ['==', ['geometry-type'], 'Polygon']], k]);
     map.setFilter('results-hover-pt', ['all', ['==', ['geometry-type'], 'Point'], k]);
     map.setFilter('results-hover-poly', k);
+    if (map.getLayer('parcels-hl')) map.setFilter('parcels-hl', ['in', ['get', 'mapblklot'], ['literal', lotsOfKey(key)]]);
 }
 $('table').addEventListener('mouseover', e => hoverRow(e.target.closest('tr[data-k]')?.dataset.k || null));
 $('table').addEventListener('mouseleave', () => hoverRow(null));
@@ -1294,6 +1311,14 @@ $('table').addEventListener('click', e => {
         S.hiPart = S.hiPart === i ? null : i;
         drawTable(); highlightPart(S.hiPart == null ? null : r.rows[i]);
         return;
+    }
+    const mark = e.target.closest('[data-mark]');
+    if (mark) {
+        e.stopPropagation();
+        const r = S.results.find(x => x.key === mark.closest('tr[data-k]').dataset.k);
+        r.mark = r.mark === mark.dataset.mark ? undefined : mark.dataset.mark;
+        showResults(false);
+        return done(`Row ${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''} ${r.mark === 'ok' ? 'marked OK' : r.mark === 'unsure' ? 'marked as needing confirmation' : 'unmarked'}.`, 2500);
     }
     const maybe = e.target.closest('[data-maybe]');
     if (maybe) {
@@ -1328,10 +1353,13 @@ function drawMap(fit) {
                 for (const p of parts(g)) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: c, sel, r: 0.45 } });
             }
         } else {
+            // the row being fixed: its blocks are in the picked layer, so its old lines would only confuse
+            if (r.key === S.pick?.key && ['block', 'intersection', 'parcel'].includes(r.out.type)) continue;
             for (const p of parts(parseWkt(r.out.wkt))) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: COLORS[conf], sel, r: 1, route: routeOf(r.out) } });
         }
     }
     map.getSource('results').setData({ type: 'FeatureCollection', features: feats });
+    drawRowParcels();
     const badges = [];
     for (const g of stackGroups().values()) {
         const mid = g.length > 1 ? midOfWkt(g[0].out.wkt) : null;
@@ -1442,7 +1470,7 @@ function startPick(key, { quiet = false } = {}) {
     map.setLayoutProperty('streets-pick', 'visibility', 'visible');
     map.setLayoutProperty('nodes-pick', 'visibility', 'visible');
     map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 0.35, 0.25]);
-    ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 0.3));
+    ['results-ride', 'results-parade', 'results-open'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 0.3));
     map.setPaintProperty('results-pt', 'circle-opacity', 0.35);
     drawPicked(); drawTable(); drawMap(false);
     const b = extend(new maplibregl.LngLatBounds(), geomOf(r));
@@ -1458,7 +1486,7 @@ function endPick() {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
         map.setLayoutProperty('nodes-pick', 'visibility', 'none');
         map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 1, 0.85]);
-        ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 1));
+        ['results-ride', 'results-parade', 'results-open'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 1));
         map.setPaintProperty('results-pt', 'circle-opacity', 1);
         map.getSource('picked').setData(empty());
         setHover(null);
@@ -1489,8 +1517,8 @@ function pickHover(e) {
         ? `<div class="pop-title">${esc(p.streets)}</div><div class="pop-sub">intersection ${p.cnn}</div>`
         : `<div class="pop-title">${esc(p.street)}</div><div class="pop-sub">${esc(p.f)} to ${esc(p.t)} · block ${p.cnn}</div>`).addTo(map);
 }
-// A click that would replace two or more picked blocks (an intersection or a point instead) asks first:
-// an accidental click in the middle of a long ride shouldn't wipe it out.
+// A click on an intersection that would replace two or more picked blocks asks first: an accidental click in
+// the middle of a long ride shouldn't wipe it out. (A point or a place keeps the blocks; Use selection asks.)
 async function keepBlocks(instead) {
     const n = S.pick?.cnns.size || 0;
     if (n < 2) return false;
@@ -1499,11 +1527,10 @@ async function keepBlocks(instead) {
         [['keep', 'Keep my blocks', 'primary'], ['replace', `Use ${instead}`, '']]) !== 'replace';
 }
 async function pickClick(e) {
-    if (S.pick?.mode === 'parcels') { S.pick.point = S.pick.place = null; return parcelClick(e); }
+    if (S.pick?.mode === 'parcels') { if (S.kind === 'polygons') S.pick.point = S.pick.place = null; return parcelClick(e); }
     if (S.pick?.mode === 'point') {
         const P = S.pick;
-        if (S.kind !== 'polygons' && await keepBlocks('this point')) return;
-        P.cnns.clear(); P.nodes.clear(); P.lots.clear(); P.place = null;
+        P.place = null;                    // blocks stay: Use selection asks whether the point is another part
         P.point = [e.lngLat.lng, e.lngLat.lat];
         return drawPicked();
     }
@@ -1512,7 +1539,6 @@ async function pickClick(e) {
     if (!f) return;
     if (S.kind !== 'polygons' && f.source === 'nodes' && await keepBlocks('this intersection')) return;
     if (!S.pick) return;
-    S.pick.point = S.pick.place = null;
     const P = S.pick, cnn = Number(f.properties.cnn);
     if (S.kind === 'polygons') {          // polygons: blocks and intersections toggle independently
         const set = f.source === 'nodes' ? P.nodes : P.cnns;
@@ -1545,8 +1571,15 @@ function drawPicked() {
 // "CNN 22091000, Cayuga Ave and Mount Vernon Ave" / "CNN 9087000, Mission St from 1st St to Fremont St"
 const nice = name => String(name || '').toLowerCase().replace(/\b0+(\d)/g, '$1').replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(\d+)(St|Nd|Rd|Th)\b/g, (m, d, x) => d + x.toLowerCase());
 function pickedText(P) {
+    const spot = placeText(P);
+    const blocks = blocksText(P);
+    return [blocks, spot].filter(Boolean).join(' + ');
+}
+function placeText(P) {
     if (P.point) { const s = nearestSeg(P.point); return `a point${s ? ` on ${nice(s.street)} near ${nice(s.f)}` : ''}`; }
-    if (P.place) return `${P.place.label} (${P.place.kind})`;
+    return P.place ? `${P.place.label} (${P.place.kind})` : '';
+}
+function blocksText(P) {
     const parts = [];
     for (const c of P.nodes) { const x = S.streets.nodes.get(c); parts.push(`CNN ${c}, ${x ? x.streets.map(nice).join(' and ') : 'intersection'}`); }
     for (const c of P.cnns) { const x = S.streets.segs.get(c); parts.push(`CNN ${c}, ${x ? `${nice(x.street)} from ${nice(x.f)} to ${nice(x.t)}` : 'block'}`); }
@@ -1558,8 +1591,9 @@ $('pick-cancel').addEventListener('click', () => { endPick(); drawMap(false); })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) { endPick(); drawMap(false); } });
 
 $('pick-use').addEventListener('click', () => usePick());
-// One place, a ride or a parade: rides and parades are long strings of blocks, saved as ride = yes or parade = yes.
-const routeOf = o => o.ride === 'yes' ? 'ride' : o.parade === 'yes' ? 'parade' : '';
+// One place, or a long string of blocks: the long column is ride, parade or open street (Sunday Streets).
+const LONG_ICON = { ride: '🚲', parade: '🚩', 'open street': '🎈' };
+const routeOf = o => o.long || '';
 function syncRoute() {
     document.querySelectorAll('#pick-route [data-route]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.route === (S.pick?.route || ''))));
 }
@@ -1567,28 +1601,72 @@ document.querySelectorAll('#pick-route [data-route]').forEach(b => b.addEventLis
     if (!S.pick) return;
     S.pick.route = b.dataset.route; syncRoute(); drawPicked();
 }));
+const rowName = r => `${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}`;
+// Blocks, corners and parcels picked -> the row's fields (from match_blocks.py's manual()).
+async function applyBlocks(r, P) {
+    const fields = await ask('manual', { cnns: [...P.cnns], nodes: [...P.nodes], text: describe(S.rows[r.src]) });
+    r.before ??= { cnn: r.out.cnn, confidence: r.out.confidence };
+    r.out = { ...r.out, ...fields, matched_text: r.out.matched_text || fields.matched_text, ...lotFields(P.lots) };
+    if (!fields.type && P.lots.size) Object.assign(r.out, { type: 'parcel', confidence: 'high', method: 'manual', notes: 'picked on the map' });
+    r.fixed = true;
+}
+// Another part for the same source row, right after it (row 11 becomes 11.1 and 11.2); parts are renumbered.
+function addPart(r) {
+    let n = 2;
+    while (S.results.some(x => x.key === `r${r.src}-${n}`)) n++;
+    const nr = { key: `r${r.src}-${n}`, src: r.src, out: { ...r.out }, fixed: true, before: { cnn: '', confidence: 'none' } };
+    S.results.splice(S.results.indexOf(r) + 1, 0, nr);
+    const mine = S.results.filter(x => x.src === r.src);
+    mine.forEach((x, i) => { x.out.part = i + 1; x.out.parts = mine.length; });
+    return nr;
+}
+const setRoute = (r, route) => { r.out.long = route || ''; };
 async function usePick() {
     const P = S.pick, r = S.results.find(x => x.key === P.key);
-    if (S.kind === 'polygons') applyPolygonFix(r, P);
-    else if (P.point || P.place) usePlace(r, P.place || { point: P.point });
-    else {
-        try {
-            const fields = await ask('manual', { cnns: [...P.cnns], nodes: [...P.nodes], text: describe(S.rows[r.src]) });
-            r.before ??= { cnn: r.out.cnn, confidence: r.out.confidence };
-            r.out = { ...r.out, ...fields, matched_text: r.out.matched_text || fields.matched_text, ...lotFields(P.lots) };
-            if (!fields.type && P.lots.size) Object.assign(r.out, { type: 'parcel', confidence: 'high', method: 'manual', notes: 'picked on the map' });
-            r.fixed = true;
-        } catch (e) { done(`Couldn't use that: ${e.message}`, 6000); return false; }
+    if (S.kind === 'polygons') {
+        applyPolygonFix(r, P);
+        endPick(); showResults(false); done('Polygon updated.');
+        return true;
     }
-    if (S.kind !== 'polygons') {                                         // a manual pick comes back without them
-        r.out.ride = P.route === 'ride' ? 'yes' : '';
-        r.out.parade = P.route === 'parade' ? 'yes' : '';
+    const blocks = P.cnns.size + P.nodes.size + P.lots.size > 0, spot = P.point || P.place;
+    const was = r.out.type === 'place' || r.out.type === 'point' ? (r.out.street || 'the place') : '';
+    let how = 'one', added = null;
+    // a row is blocks or one place: with both, ask, so nothing picked is dropped without saying so
+    if (blocks && spot) {
+        const name = P.place ? P.place.label : 'the point', next = `${r.out.source_row}.${(r.out.parts || 1) + 1}`;
+        how = await askChoice(`Row ${rowName(r)} has ${blocksText(P).split(':')[0]} and ${name}`,
+            `A row is either blocks or one place. Add ${name} as another part of this row (row ${next}), or keep only one of them.`,
+            [['back', 'Keep fixing', 'ghost'], ['blocks', 'Only the blocks', ''], ['spot', `Only ${name}`, ''], ['add', `Add as row ${next}`, 'primary']]);
+        if (how === 'back') return false;
+    } else if (blocks && was) {
+        const next = `${r.out.source_row}.${(r.out.parts || 1) + 1}`;
+        how = await askChoice(`Replace ${was} on row ${rowName(r)}?`,
+            `This row is ${was}. Use these blocks instead, or add them as another part of the row (row ${next}) and keep ${was} too.`,
+            [['back', 'Keep fixing', 'ghost'], ['replace', `Replace ${was}`, ''], ['add2', `Add as row ${next}`, 'primary']]);
+        if (how === 'back') return false;
     }
+    try {
+        if (how === 'add') { await applyBlocks(r, P); setRoute(r, P.route); added = addPart(r); usePlace(added, P.place || { point: P.point }); setRoute(added, ''); }
+        else if (how === 'add2') { added = addPart(r); await applyBlocks(added, P); setRoute(added, P.route); }
+        else if (spot && how !== 'blocks') { usePlace(r, P.place || { point: P.point }); setRoute(r, P.route); }
+        else { await applyBlocks(r, P); setRoute(r, P.route); }
+    } catch (e) { done(`Couldn't use that: ${e.message}`, 6000); return false; }
+    delete r.mark;
     endPick();
     showResults(false);
-    done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed${r.out.ride ? ' (a ride)' : r.out.parade ? ' (a parade)' : ''}.`);
+    const kind = x => x.out.long ? ` (${x.out.long === 'open street' ? 'an open street' : `a ${x.out.long}`})` : '';
+    done(added ? `Row ${rowName(r)} fixed${kind(r)}, and row ${rowName(added)} added.` : `Row ${rowName(r)} fixed${kind(r)}.`);
     return true;
 }
+// Clear: drop everything picked, to start the row over without No match.
+$('pick-clear').addEventListener('click', () => {
+    const P = S.pick;
+    if (!P) return;
+    P.cnns.clear(); P.nodes.clear(); P.lots.clear(); P.point = P.place = null;
+    document.querySelectorAll('#place-list [data-place]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    drawPicked();
+    $('pick-change').textContent = 'Nothing picked. Click blocks, parcels, a point or a place.';
+});
 
 // ---- leaving a fix that wasn't used
 // What's picked, to tell whether anything changed since Fix opened (a Maybe place counts as a change).
@@ -1814,6 +1892,11 @@ function addParcelLayers(before) {
     map.addLayer({ ...L, id: 'parcels-line', type: 'line', paint: { 'line-color': '#8A8478', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 18, 1.2] } }, before);
     const none = ['in', ['get', 'mapblklot'], ['literal', []]];
     map.addLayer({ ...L, id: 'parcels-sel', type: 'fill', layout: {}, filter: none, paint: { 'fill-color': '#2f5fd0', 'fill-opacity': 0.25 } }, before);
+    // every row's parcels, in its color, outlined (white under it on Satellite), and a yellow edge on hover
+    map.addLayer({ ...L, id: 'parcels-rows', type: 'fill', layout: {}, filter: none, paint: { 'fill-color': '#7a4bd1', 'fill-opacity': 0.35 } }, before);
+    map.addLayer({ ...L, id: 'parcels-rows-case', type: 'line', layout: { visibility: S.sat ? 'visible' : 'none' }, filter: none, paint: { 'line-color': '#ffffff', 'line-width': 5 } }, before);
+    map.addLayer({ ...L, id: 'parcels-rows-line', type: 'line', layout: {}, filter: none, paint: { 'line-color': '#7a4bd1', 'line-width': 2.2 } }, before);
+    map.addLayer({ ...L, id: 'parcels-hl', type: 'line', layout: {}, filter: none, paint: { 'line-color': '#facc15', 'line-width': 6 } }, before);
     map.addLayer({ ...L, id: 'parcels-picked', type: 'fill', layout: {}, filter: none, paint: { 'fill-color': '#7a4bd1', 'fill-opacity': 0.35 } }, before);
     map.addLayer({ ...L, id: 'parcels-picked-line', type: 'line', layout: {}, filter: none, paint: { 'line-color': '#7a4bd1', 'line-width': 2 } }, before);
     let on = false;
@@ -1834,6 +1917,22 @@ function syncParcelLayers() {
     map.setLayoutProperty('parcels-fill', 'visibility', S.pick?.mode === 'parcels' ? 'visible' : 'none');
     if (S.pick?.mode !== 'parcels') map.setFilter('parcels-hover', ['==', ['get', 'mapblklot'], '']);
 }
+// Every row's parcels on the map, in the row's color; lot -> row key for hovering and clicking them.
+function drawRowParcels() {
+    S.lotRow = new Map();
+    if (!map?.getLayer('parcels-rows') || S.kind === 'polygons') return;
+    const color = new Map();
+    for (const r of S.results) {
+        if (r.key === S.pick?.key) continue;
+        for (const l of String(r.out.parcels || '').split(';').filter(Boolean)) { S.lotRow.set(l, r.key); color.set(l, COLORS[confOf(r)]); }
+    }
+    const lots = [...color.keys()], f = ['in', ['get', 'mapblklot'], ['literal', lots]];
+    const paint = lots.length ? ['match', ['get', 'mapblklot'], ...lots.flatMap(l => [l, color.get(l)]), '#7a4bd1'] : '#7a4bd1';
+    ['parcels-rows', 'parcels-rows-case', 'parcels-rows-line'].forEach(id => map.setFilter(id, f));
+    map.setPaintProperty('parcels-rows', 'fill-color', paint);
+    map.setPaintProperty('parcels-rows-line', 'line-color', paint);
+}
+const lotsOfKey = key => { const r = key && S.results.find(x => x.key === key); return r?.out ? String(r.out.parcels || '').split(';').filter(Boolean) : []; };
 // the selected result's parcels, tinted
 function showSelectedParcels(r) {
     if (!map?.getLayer('parcels-sel')) return;
@@ -2319,7 +2418,7 @@ function pickPad() {
 }
 // Picking a place only selects it and zooms to it; Use selection applies it.
 function choosePlace(p) {
-    Object.assign(S.pick, { place: p, point: null }); S.pick.cnns.clear(); S.pick.nodes.clear(); S.pick.lots.clear();
+    Object.assign(S.pick, { place: p, point: null });        // blocks stay: Use selection asks whether the place is another part
     drawPicked();
     $('place-list').querySelectorAll('[data-place]').forEach(b => b.setAttribute('aria-pressed', String($('place-list')._list[Number(b.dataset.place)] === p)));
     const bb = extend(new maplibregl.LngLatBounds(), p.geometry);
@@ -2329,7 +2428,10 @@ $('place-list').addEventListener('click', async e => {
     const b = e.target.closest('[data-place]');
     if (!b || !S.pick) return;
     const p = $('place-list')._list[Number(b.dataset.place)];
-    if (S.kind !== 'polygons' && await keepBlocks(p.label)) return;
+    if (b.getAttribute('aria-pressed') === 'true') {             // again: take the place out
+        S.pick.place = null; b.setAttribute('aria-pressed', 'false');
+        return drawPicked();
+    }
     choosePlace(p);
 });
 
@@ -2339,8 +2441,8 @@ $('place-list').addEventListener('click', async e => {
 // Matcher's own review states are Matched (high) and Needs review (the rest); a person sets OK, Fixed or
 // Can't place, and Matcher never overwrites those. Nothing else from the source table is copied.
 const AT = window.MatcherAirtable;
-const REVIEW = { matched: 'Matched', look: 'Needs review', ok: 'OK', fixed: 'Fixed', cant: "Can't place" };
-const KEEP = new Set([REVIEW.ok, REVIEW.fixed, REVIEW.cant]);
+const REVIEW = { matched: 'Matched', look: 'Needs review', ok: 'OK', fixed: 'Fixed', cant: "Can't place", unsure: 'Needs confirmation' };
+const KEEP = new Set([REVIEW.ok, REVIEW.fixed, REVIEW.cant, REVIEW.unsure]);
 let atTables = null;                                   // the chosen base's tables (Airtable's schema)
 
 $('at-open').addEventListener('click', () => {
@@ -2472,9 +2574,9 @@ function geoFieldSpecs(linkName) {
     return [
         { name: 'Location', type: 'singleLineText', description: 'The place as matched: street and cross streets, or the corner' },
         { name: linkName, type: 'multipleRecordLinks', options: { linkedTableId: S.airtable.table.id }, description: 'The record this place came from' },
-        { name: 'review', type: 'singleSelect', description: 'Matched and Needs review come from Matcher. Set OK, Fixed or Can’t place after checking, and Matcher leaves the row alone.',
+        { name: 'review', type: 'singleSelect', description: 'Matched and Needs review come from Matcher. Set OK, Fixed, Can’t place or Needs confirmation after checking, and Matcher leaves the row alone.',
           options: { choices: [{ name: REVIEW.look, color: 'yellowLight2' }, { name: REVIEW.matched, color: 'blueLight2' }, { name: REVIEW.ok, color: 'greenLight2' },
-              { name: REVIEW.fixed, color: 'purpleLight2' }, { name: REVIEW.cant, color: 'grayLight2' }] } },
+              { name: REVIEW.fixed, color: 'purpleLight2' }, { name: REVIEW.cant, color: 'grayLight2' }, { name: REVIEW.unsure, color: 'orangeLight2' }] } },
         { name: 'source_text', type: 'multilineText', description: 'The whole description Matcher read from the record' },
         { name: 'matched_text', type: 'multilineText', description: 'The part of it this row came from' },
         { name: 'part', type: 'number', options: num0 }, { name: 'parts', type: 'number', options: num0 },
@@ -2487,8 +2589,8 @@ function geoFieldSpecs(linkName) {
         { name: 'latitude', type: 'number', options: num6, description: 'Middle of the block, or the corner' }, { name: 'longitude', type: 'number', options: num6 },
         { name: 'confidence', type: 'singleSelect', options: { choices: ['high', 'medium', 'low', 'none', 'manual'].map(name => ({ name })) } },
         { name: 'method', type: 'singleLineText' }, { name: 'notes', type: 'multilineText' },
-        { name: 'ride', type: 'checkbox', options: { icon: 'check', color: 'greenBright' }, description: 'A bike ride (or walk) across many blocks rather than one place: maps draw it dashed, and Nearby treats it as a route' },
-        { name: 'parade', type: 'checkbox', options: { icon: 'check', color: 'orangeBright' }, description: 'A parade or procession along many blocks rather than one place: maps draw it dotted, and Nearby treats it as a route' },
+        { name: 'long', type: 'singleSelect', options: { choices: [{ name: 'ride', color: 'greenLight2' }, { name: 'parade', color: 'orangeLight2' }, { name: 'open street', color: 'pinkLight2' }] },
+          description: 'A long string of blocks rather than one place: a bike ride or walk, a parade, or an open street (a long block party like Sunday Streets). Empty for one place.' },
         { name: 'matched_by', type: 'singleLineText', description: 'Matcher and sf-blocks versions, and the date' },
     ];
 }
@@ -2505,6 +2607,16 @@ function bikeIcon() {
     return g.getImageData(0, 0, 44, 44);
 }
 
+// A small balloon on a white disc, for open streets on the map.
+function balloonIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 44;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#1f2430'; g.lineWidth = 2;
+    g.beginPath(); g.arc(22, 22, 20, 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.fillStyle = '#d6409f'; g.beginPath(); g.ellipse(22, 18, 7.5, 9, 0, 0, 2 * Math.PI); g.fill();
+    g.lineWidth = 1.6; g.beginPath(); g.moveTo(22, 27); g.quadraticCurveTo(18, 31, 22, 35); g.stroke();
+    return g.getImageData(0, 0, 44, 44);
+}
 // A small flag on a white disc, for parades on the map.
 function paradeIcon() {
     const c = document.createElement('canvas'); c.width = c.height = 44;
@@ -2536,9 +2648,12 @@ function locationText(o) {
     if (o.type === 'parcel') return `Parcel ${o.blklot || ''} ${o.street || ''}`.trim();
     if (o.type === 'place') return o.street;
     if (o.type === 'point') return o.street ? `Point on ${o.street}` : 'Point picked on the map';
+    if (o.street) return `${o.street} (which block?)`;          // only a street named
     return `No match: ${String(o.matched_text || '').slice(0, 80)}`;
 }
 function reviewOf(r) {
+    if (r.mark === 'unsure') return REVIEW.unsure;
+    if (r.mark === 'ok' && !r.fixed) return REVIEW.ok;
     if (r.fixed) return r.out.confidence === 'none' ? REVIEW.cant : REVIEW.fixed;
     return r.out.confidence === 'high' ? REVIEW.matched : REVIEW.look;
 }
@@ -2552,7 +2667,7 @@ function geoRecord(r, linkName, by) {
         address_low: n(o.address_low), address_high: n(o.address_high), address_ranges: o.address_ranges || '',
         supervisor_district: String(o.supervisor_district ?? ''), nhood: o.nhood || '', wkt: o.wkt || '',
         latitude: mid ? +mid[1].toFixed(6) : null, longitude: mid ? +mid[0].toFixed(6) : null,
-        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', ride: o.ride === 'yes', parade: o.parade === 'yes', matched_by: by,
+        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', long: o.long || null, matched_by: by,
     };
 }
 // The geo table's link to the source table, if it has one.
