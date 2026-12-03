@@ -120,7 +120,7 @@
       <section class="card pickbar" id="pickbar" hidden>
         <h2><span class="step">3</span> Fix</h2>
         <p class="hint" id="pick-idle">Click <b>Fix</b> on a row in the table, or a <b>Maybe …</b> button, to change where it goes.</p>
-        <div class="pick-text"><div class="pick-mode" id="pick-mode" role="group" aria-label="Pick"><button type="button" data-pm="streets" aria-pressed="true">Streets</button><button type="button" data-pm="parcels" aria-pressed="false">Parcels</button><button type="button" data-pm="point" data-rows aria-pressed="false">Point</button><button type="button" data-pm="place" data-rows aria-pressed="false">Place</button></div><label class="ride-toggle" id="pick-ride-wrap" title="A bike ride (or walk) across many blocks rather than one place. Saved as ride = yes, and drawn dashed with bikes."><input type="checkbox" id="pick-ride"> 🚲 This is a ride across the city</label><strong id="pick-title"></strong><span id="pick-help"></span><span class="pick-change" id="pick-change" aria-live="polite"></span>
+        <div class="pick-text"><div class="pick-mode" id="pick-mode" role="group" aria-label="Pick"><button type="button" data-pm="streets" aria-pressed="true">Streets</button><button type="button" data-pm="parcels" aria-pressed="false">Parcels</button><button type="button" data-pm="point" data-rows aria-pressed="false">Point</button><button type="button" data-pm="place" data-rows aria-pressed="false">Place</button></div><div class="pick-mode route-kind" id="pick-route" role="group" aria-label="What kind of location"><button type="button" data-route="" aria-pressed="true" title="One place: a block, a few blocks, a corner">One place</button><button type="button" data-route="ride" aria-pressed="false" title="A bike ride (or walk) across many blocks. Saved as ride = yes, and drawn dashed with bikes.">🚲 Ride</button><button type="button" data-route="parade" aria-pressed="false" title="A parade or procession along many blocks. Saved as parade = yes, and drawn dotted with flags.">🚩 Parade</button></div><strong id="pick-title"></strong><span id="pick-help"></span><span class="pick-change" id="pick-change" aria-live="polite"></span>
           <div class="pick-place" id="pick-place" hidden>
             <input type="search" id="place-q" placeholder="Search parks, schools, city land, landmarks, businesses" aria-label="Search places" autocomplete="off">
             <ul id="place-list"></ul>
@@ -194,6 +194,7 @@
   <section class="stage">
     <div id="map"></div>
     <div class="drawer" id="drawer" hidden>
+      <div class="drawer-grip" id="drawer-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the table" title="Drag to resize the table (double-click to reset)" tabindex="0"></div>
       <div class="drawer-bar">
         <div class="chips" id="chips"></div>
         <input type="search" id="search" placeholder="Search rows" aria-label="Search rows">

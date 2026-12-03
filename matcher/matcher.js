@@ -9,7 +9,7 @@ const DEFAULT_KEY = '071e272e8d5e13b7';                   // burritojustice.gith
 const SHOW = 500;                                          // table rows drawn at once
 const OUT_FIELDS = ['source_row', 'part', 'parts', 'matched_text', 'type', 'cnn', 'nearby_cnns', 'street', 'from_street',
     'to_street', 'address_low', 'address_high', 'address_ranges', 'supervisor_district', 'nhood', 'wkt',
-    'confidence', 'method', 'notes', 'ride'];
+    'confidence', 'method', 'notes', 'ride', 'parade'];
 const POLY_FIELDS = ['polygon_index', 'polygon_name', 'polygon_id', 'shape', 'width_m', 'type', 'cnn', 'street',
     'from_street', 'to_street', 'layer', 'inside_pct', 'near_m', 'status', 'note', 'wkt'];
 const CONF = ['high', 'medium', 'low', 'none', 'manual', 'polygon'];
@@ -178,17 +178,21 @@ async function startMap() {
         // a light edge under the colored lines, only on Satellite, where the colors sink into the imagery
         map.addLayer({ id: 'results-case', type: 'line', source: 'results', filter: lineOrArea, layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 8, 5.5], 17, ['case', ['get', 'sel'], 16, 12]] } }, before);
-        map.addLayer({ id: 'results-line', type: 'line', source: 'results', filter: ['all', lineOrArea, ['!', ['boolean', ['get', 'ride'], false]]],
+        map.addLayer({ id: 'results-line', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['coalesce', ['get', 'route'], ''], '']],
             layout: { 'line-cap': 'round', 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 12, 8]],
                      'line-opacity': ['case', ['get', 'sel'], 1, 0.85] } }, before);
-        // rides: dashed, with a bike every so often along them
-        map.addLayer({ id: 'results-ride', type: 'line', source: 'results', filter: ['all', lineOrArea, ['boolean', ['get', 'ride'], false]],
+        // rides: dashed, with a bike every so often along them; parades: dotted, with a flag
+        map.addLayer({ id: 'results-ride', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'ride']],
             layout: { 'line-join': 'round' },
             paint: { 'line-color': ['get', 'color'], 'line-dasharray': [1.6, 1.1], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 5, 3], 17, ['case', ['get', 'sel'], 10, 7]] } }, before);
+        map.addLayer({ id: 'results-parade', type: 'line', source: 'results', filter: ['all', lineOrArea, ['==', ['get', 'route'], 'parade']],
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-dasharray': [0.1, 1.9], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'sel'], 7, 5], 17, ['case', ['get', 'sel'], 13, 10]] } }, before);
         if (!map.hasImage('bike')) map.addImage('bike', bikeIcon(), { pixelRatio: 2 });
-        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['boolean', ['get', 'ride'], false]],
-            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': 'bike', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
+        if (!map.hasImage('parade')) map.addImage('parade', paradeIcon(), { pixelRatio: 2 });
+        map.addLayer({ id: 'results-ride-bike', type: 'symbol', source: 'results', filter: ['all', lineOrArea, ['in', ['get', 'route'], ['literal', ['ride', 'parade']]]],
+            layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': ['match', ['get', 'route'], 'parade', 'parade', 'bike'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 16, 1], 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true } });
         map.addLayer({ id: 'results-hover-pt', type: 'circle', source: 'results', filter: ['all', ['==', ['geometry-type'], 'Point'], noKey],
             paint: { 'circle-color': '#facc15', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 10, 17, 17] } });
         map.addLayer({ id: 'results-pt', type: 'circle', source: 'results', filter: ['==', ['geometry-type'], 'Point'],
@@ -294,7 +298,7 @@ async function loadStreets() {
 }
 
 function hookMap() {
-    const hoverable = ['stacks-badge', 'results-line', 'results-ride', 'results-pt', 'results-fill', 'polys-fill'];
+    const hoverable = ['stacks-badge', 'results-line', 'results-ride', 'results-parade', 'results-pt', 'results-fill', 'polys-fill'];
     map.on('mousemove', e => {
         if (S.pick) return pickHover(e);
         const f = map.queryRenderedFeatures(e.point, { layers: hoverable })[0];
@@ -1063,6 +1067,42 @@ $('drawer-toggle').addEventListener('click', () => {
     setTimeout(() => map.resize(), 0);
 });
 
+// The divider between map and table: drag it (or arrow keys on it) to resize; the height is kept for next time.
+(() => {
+    const grip = $('drawer-grip'), drawer = $('drawer'), MIN = 120, MAP_MIN = 200;
+    const clamp = h => Math.round(Math.max(MIN, Math.min(h, document.querySelector('.stage').clientHeight - MAP_MIN)));
+    let frame = 0;
+    const setH = (h, save) => {
+        drawer.style.height = clamp(h) + 'px';
+        cancelAnimationFrame(frame); frame = requestAnimationFrame(() => map?.resize());
+        if (save) try { localStorage.setItem('matcher.tableH', String(clamp(h))); } catch { }
+    };
+    try { const h = +localStorage.getItem('matcher.tableH'); if (h > 0) drawer.style.height = h + 'px'; } catch { }
+    grip.addEventListener('pointerdown', e => {
+        if (e.button) return;
+        e.preventDefault(); grip.setPointerCapture(e.pointerId);
+        const y0 = e.clientY, h0 = drawer.getBoundingClientRect().height;
+        grip.classList.add('dragging'); document.body.classList.add('resizing-table');
+        const move = ev => setH(h0 + y0 - ev.clientY);
+        const up = ev => {
+            grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+            grip.classList.remove('dragging'); document.body.classList.remove('resizing-table');
+            setH(h0 + y0 - ev.clientY, true);
+        };
+        grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+    });
+    grip.addEventListener('keydown', e => {
+        const step = e.shiftKey ? 80 : 20, h = drawer.getBoundingClientRect().height;
+        if (e.key === 'ArrowUp') { e.preventDefault(); setH(h + step, true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setH(h - step, true); }
+    });
+    grip.addEventListener('dblclick', () => {
+        drawer.style.height = ''; try { localStorage.removeItem('matcher.tableH'); } catch { }
+        requestAnimationFrame(() => map?.resize());
+    });
+    addEventListener('resize', () => { if (drawer.style.height) drawer.style.height = clamp(parseFloat(drawer.style.height)) + 'px'; });
+})();
+
 const ORDER = { none: 0, low: 1, medium: 2, manual: 3, high: 4, polygon: 5 };
 function visible() {
     const q = S.query;
@@ -1140,7 +1180,8 @@ function tableCols() {
             ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
             ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
             ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`],
-            ['ride', 'Ride', r => `<td>${r.out.ride === 'yes' ? '<span class="ride-tag" title="A ride across many blocks">🚲 ride</span>' : ''}</td>`]];
+            ['ride', 'Route', r => `<td>${r.out.ride === 'yes' ? '<span class="ride-tag" title="A ride across many blocks">🚲 ride</span>'
+                : r.out.parade === 'yes' ? '<span class="ride-tag" title="A parade along many blocks">🚩 parade</span>' : ''}</td>`]];
     }
     const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
@@ -1287,7 +1328,7 @@ function drawMap(fit) {
                 for (const p of parts(g)) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: c, sel, r: 0.45 } });
             }
         } else {
-            for (const p of parts(parseWkt(r.out.wkt))) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: COLORS[conf], sel, r: 1, ride: r.out.ride === 'yes' } });
+            for (const p of parts(parseWkt(r.out.wkt))) feats.push({ type: 'Feature', geometry: p, properties: { key: r.key, color: COLORS[conf], sel, r: 1, route: routeOf(r.out) } });
         }
     }
     map.getSource('results').setData({ type: 'FeatureCollection', features: feats });
@@ -1382,7 +1423,7 @@ function startPick(key, { quiet = false } = {}) {
     } else {
         const o = r.out, cnns = o.cnn ? o.cnn.split(';').map(Number) : [];
         S.pick = { key, cnns: new Set(o.type === 'block' ? cnns : []), nodes: new Set(o.type === 'intersection' ? cnns : []),
-            lots: new Set(String(o.parcels || '').split(';').filter(Boolean)), mode: 'streets', point: null, place: null, ride: o.ride === 'yes' };
+            lots: new Set(String(o.parcels || '').split(';').filter(Boolean)), mode: 'streets', point: null, place: null, route: routeOf(o) };
         $('pick-title').textContent = `Row ${o.source_row}: ${describe(S.rows[r.src]) || '(empty)'}`;
         $('pick-help').textContent = 'Click blocks to add them, or click one again to take it out. Zoom in to click intersections.';
         $('pick-change').textContent = '';
@@ -1391,7 +1432,7 @@ function startPick(key, { quiet = false } = {}) {
         $('pick-none').hidden = false;
     }
     document.querySelectorAll('#pick-mode [data-rows]').forEach(b => { b.hidden = S.kind === 'polygons'; });
-    $('pick-ride-wrap').hidden = S.kind === 'polygons'; $('pick-ride').checked = !!S.pick.ride;
+    $('pick-route').hidden = S.kind === 'polygons'; syncRoute();
     S.pick.start = pickSig(S.pick);
     $('pickbar').hidden = false; $('pickbar').classList.add('active');
     document.querySelector('.side').classList.add('fixing');
@@ -1401,7 +1442,7 @@ function startPick(key, { quiet = false } = {}) {
     map.setLayoutProperty('streets-pick', 'visibility', 'visible');
     map.setLayoutProperty('nodes-pick', 'visibility', 'visible');
     map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 0.35, 0.25]);
-    if (map.getLayer('results-ride')) map.setPaintProperty('results-ride', 'line-opacity', 0.3);
+    ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 0.3));
     map.setPaintProperty('results-pt', 'circle-opacity', 0.35);
     drawPicked(); drawTable(); drawMap(false);
     const b = extend(new maplibregl.LngLatBounds(), geomOf(r));
@@ -1417,7 +1458,7 @@ function endPick() {
         map.setLayoutProperty('streets-pick', 'visibility', 'none');
         map.setLayoutProperty('nodes-pick', 'visibility', 'none');
         map.setPaintProperty('results-line', 'line-opacity', ['case', ['get', 'sel'], 1, 0.85]);
-        if (map.getLayer('results-ride')) map.setPaintProperty('results-ride', 'line-opacity', 1);
+        ['results-ride', 'results-parade'].forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', 1));
         map.setPaintProperty('results-pt', 'circle-opacity', 1);
         map.getSource('picked').setData(empty());
         setHover(null);
@@ -1517,7 +1558,15 @@ $('pick-cancel').addEventListener('click', () => { endPick(); drawMap(false); })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.pick) { endPick(); drawMap(false); } });
 
 $('pick-use').addEventListener('click', () => usePick());
-$('pick-ride').addEventListener('change', e => { if (S.pick) { S.pick.ride = e.target.checked; drawPicked(); } });
+// One place, a ride or a parade: rides and parades are long strings of blocks, saved as ride = yes or parade = yes.
+const routeOf = o => o.ride === 'yes' ? 'ride' : o.parade === 'yes' ? 'parade' : '';
+function syncRoute() {
+    document.querySelectorAll('#pick-route [data-route]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.route === (S.pick?.route || ''))));
+}
+document.querySelectorAll('#pick-route [data-route]').forEach(b => b.addEventListener('click', () => {
+    if (!S.pick) return;
+    S.pick.route = b.dataset.route; syncRoute(); drawPicked();
+}));
 async function usePick() {
     const P = S.pick, r = S.results.find(x => x.key === P.key);
     if (S.kind === 'polygons') applyPolygonFix(r, P);
@@ -1531,16 +1580,19 @@ async function usePick() {
             r.fixed = true;
         } catch (e) { done(`Couldn't use that: ${e.message}`, 6000); return false; }
     }
-    if (S.kind !== 'polygons') r.out.ride = P.ride ? 'yes' : '';         // a manual pick comes back without it
+    if (S.kind !== 'polygons') {                                         // a manual pick comes back without them
+        r.out.ride = P.route === 'ride' ? 'yes' : '';
+        r.out.parade = P.route === 'parade' ? 'yes' : '';
+    }
     endPick();
     showResults(false);
-    done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed${r.out.ride ? ' (a ride)' : ''}.`);
+    done(S.kind === 'polygons' ? 'Polygon updated.' : `Row ${r.out.source_row} fixed${r.out.ride ? ' (a ride)' : r.out.parade ? ' (a parade)' : ''}.`);
     return true;
 }
 
 // ---- leaving a fix that wasn't used
 // What's picked, to tell whether anything changed since Fix opened (a Maybe place counts as a change).
-const pickSig = P => JSON.stringify([[...P.cnns].sort(), [...P.nodes].sort(), [...P.lots].sort(), P.place?.label || '', P.point || '', !!P.ride]);
+const pickSig = P => JSON.stringify([[...P.cnns].sort(), [...P.nodes].sort(), [...P.lots].sort(), P.place?.label || '', P.point || '', P.route || '']);
 const pickDirty = () => !!S.pick && pickSig(S.pick) !== S.pick.start;
 // Before another row is picked or Fix opens on another row: a fix with changes asks to be saved or dropped.
 // Resolves true to go on, false to stay on this fix.
@@ -2436,6 +2488,7 @@ function geoFieldSpecs(linkName) {
         { name: 'confidence', type: 'singleSelect', options: { choices: ['high', 'medium', 'low', 'none', 'manual'].map(name => ({ name })) } },
         { name: 'method', type: 'singleLineText' }, { name: 'notes', type: 'multilineText' },
         { name: 'ride', type: 'checkbox', options: { icon: 'check', color: 'greenBright' }, description: 'A bike ride (or walk) across many blocks rather than one place: maps draw it dashed, and Nearby treats it as a route' },
+        { name: 'parade', type: 'checkbox', options: { icon: 'check', color: 'orangeBright' }, description: 'A parade or procession along many blocks rather than one place: maps draw it dotted, and Nearby treats it as a route' },
         { name: 'matched_by', type: 'singleLineText', description: 'Matcher and sf-blocks versions, and the date' },
     ];
 }
@@ -2449,6 +2502,18 @@ function bikeIcon() {
     g.beginPath(); g.arc(13, 27, 6, 0, 2 * Math.PI); g.moveTo(37, 27); g.arc(31, 27, 6, 0, 2 * Math.PI); g.stroke();
     g.beginPath(); g.moveTo(13, 27); g.lineTo(19, 16); g.lineTo(28, 16); g.lineTo(31, 27); g.moveTo(13, 27); g.lineTo(22, 27); g.lineTo(28, 16);
     g.moveTo(17, 13); g.lineTo(21, 13); g.moveTo(28, 16); g.lineTo(27, 12); g.lineTo(30, 12); g.stroke();
+    return g.getImageData(0, 0, 44, 44);
+}
+
+// A small flag on a white disc, for parades on the map.
+function paradeIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 44;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.strokeStyle = '#1f2430'; g.lineWidth = 2;
+    g.beginPath(); g.arc(22, 22, 20, 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.lineWidth = 2.6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(15, 34); g.lineTo(15, 10); g.stroke();
+    g.fillStyle = '#e8483b'; g.beginPath(); g.moveTo(16, 11); g.lineTo(32, 16); g.lineTo(16, 22); g.closePath(); g.fill();
     return g.getImageData(0, 0, 44, 44);
 }
 
@@ -2487,7 +2552,7 @@ function geoRecord(r, linkName, by) {
         address_low: n(o.address_low), address_high: n(o.address_high), address_ranges: o.address_ranges || '',
         supervisor_district: String(o.supervisor_district ?? ''), nhood: o.nhood || '', wkt: o.wkt || '',
         latitude: mid ? +mid[1].toFixed(6) : null, longitude: mid ? +mid[0].toFixed(6) : null,
-        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', ride: o.ride === 'yes', matched_by: by,
+        confidence: r.fixed ? 'manual' : (o.confidence || 'none'), method: o.method || '', notes: o.notes || '', ride: o.ride === 'yes', parade: o.parade === 'yes', matched_by: by,
     };
 }
 // The geo table's link to the source table, if it has one.
