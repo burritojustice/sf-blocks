@@ -1,0 +1,2 @@
+- Matcher: drag the divider between the map and the table to make the table taller or shorter (arrow keys work on it too; double-click resets). The height is kept for next time.
+- Matcher and match_blocks.py: a new `parade` column, like `ride`, for parades, processions and marches along many blocks. Descriptions like "parade down 24th" or "pride march along Market" fill it; a bike parade stays a ride. Fix has One place / Ride / Parade buttons, parades are drawn dotted with flags, and Save to Airtable adds a `parade` checkbox.
