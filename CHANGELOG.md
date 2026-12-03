@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.03.2
+- Matcher: ✓ and ? buttons under each row's Fix. ✓ (OK) takes a row off Needs a look; ? (Needs confirmation) keeps it there for someone to check. Save to Airtable writes them to `review`, and re-runs leave those rows alone like OK, Fixed and Can't place.
+- Matcher: picking a place or a point in Fix no longer drops the blocks already picked. Use selection asks whether to add it as another part of the row (11 becomes 11.1 and 11.2) or keep only one, and blocks picked for a row that's a place ask the same.
+- Matcher: a Clear button in Fix takes out everything picked.
+- Matcher: every row's parcels are drawn in its color with an outline (white-edged on Satellite) and light up on hover; a row being fixed hides its old lines; a row naming only a street is saved as "<street> (which block?)".
+- match_blocks.py: "the Sunset", "Sunset District", "the Outer Sunset" and Sunset Dunes no longer read as Sunset Blvd, and a longer note naming one street ("planned for Irving street, though …") says which street instead of nothing.
+- Matcher and match_blocks.py: the `ride` and `parade` columns are now one `long` column, with `ride`, `parade` or `open street` (a long block party like Sunday Streets, found from "Sunday Streets", "open streets" or "car-free day"). Fix has One place / Ride / Parade / Open street, and Save to Airtable writes `long` as a single select.
+
 ## 2026.12.03
 - Matcher: drag the divider between the map and the table to make the table taller or shorter (arrow keys work on it too; double-click resets). The height is kept for next time.
 - Matcher and match_blocks.py: a new `parade` column, like `ride`, for parades, processions and marches along many blocks. Descriptions like "parade down 24th" or "pride march along Market" fill it; a bike parade stays a ride. Fix has One place / Ride / Parade buttons, parades are drawn dotted with flags, and Save to Airtable adds a `parade` checkbox.
