@@ -341,9 +341,32 @@ function hookMap() {
 
 // Who and what a row is, for the top of its popup: the organization, name and project title columns, when
 // the file has them (found by their names; the columns being matched are left out).
-const WHO = [['Organization', /\b(org|orgs|organi[sz]ations?|group|business|company|agency|entity)\b/i],
-    ['Name', /^(name|names|full name|your name|applicant|applicant name|contact name|contact|host|organizer|first name)$/i],
+const WHO = [['Org', /\b(org|orgs|organi[sz]ations?|group|business|company|agency|entity)\b/i],
+    ['Name', /^(name|names|full name|your name|applicant|applicant name|contact name|contact|host|organizer|first name|lead advocates?)$/i],
     ['Project', /\b(project|title|event name|party name|event title)\b/i]];
+// The columns that matter, under the same names and in the same order whatever the table calls them (Block
+// Party's "Block you want to party on", CJF's "Project Title"…): Project, Confirmed Location, Name, Org, then
+// the description. The original name shows on hover.
+const LOCATION_RE = /^confirmed location$/i, PROPOSED_RE = /^(proposed location|location)/i;
+const DESC_RE = /^description$|^block you want to party on|^describe the (project|event)|^project description$/i;
+function roleCols() {
+    if (S.kind === 'polygons') return {};
+    const used = new Set(), find = re => { const h = S.headers.find(h => re.test(String(h).trim()) && !used.has(h)); if (h) used.add(h); return h; };
+    const out = {};
+    out.location = find(LOCATION_RE) || find(PROPOSED_RE);
+    for (const [label, re] of [['project', WHO[2][1]], ['name', WHO[1][1]], ['org', WHO[0][1]]]) out[label] = find(re);
+    out.desc = find(DESC_RE);
+    return out;
+}
+const ROLE_LABEL = { project: 'Project', location: 'Confirmed Location', name: 'Name', org: 'Org', desc: 'Description' };
+const roleLabel = (role, h) => role === 'location' && !LOCATION_RE.test(String(h).trim()) ? 'Location' : ROLE_LABEL[role];
+// Block Party applications have no project title: "<street> Block Party", from the row's first matched street.
+const BLOCK_PARTY = () => /block party/i.test(S.name);
+const niceStreet = s => String(s || '').toLowerCase().replace(/\b0+(\d)/g, '$1').replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, d, x) => d + x.toLowerCase());
+function partyName(src) {
+    const r = S.results.find(x => x.src === src && x.out.street);
+    return r ? `${niceStreet(r.out.street)} Block Party` : 'Block Party';
+}
 function whoCols() {
     const used = new Set((mode() === 'column' ? ['col-text'] : ['col-street', 'col-cross', 'col-cross2']).map(id => $(id).value).filter(Boolean));
     const cols = [];
@@ -628,7 +651,8 @@ function useRows(headers, rows, name, ext) {
     const opts = ['', ...headers].map(h => `<option value="${esc(h)}">${esc(h || '(none)')}</option>`).join('');
     for (const id of ['col-text', 'col-street', 'col-cross', 'col-cross2']) $(id).innerHTML = opts;
     const g = guessColumns(headers, S.rows);
-    $('col-text').value = g.text || headers[0];
+    S.prefer = headers.find(h => LOCATION_RE.test(String(h).trim())) || '';     // the official field, when there is one
+    $('col-text').value = S.prefer || g.text || headers[0];
     $('col-street').value = g.street || ''; $('col-cross').value = g.cross || ''; $('col-cross2').value = g.cross2 || '';
     document.querySelector(`input[name=mode][value=${g.street && g.cross ? 'columns' : 'column'}]`).checked = true;
     S.picked = false;
@@ -639,7 +663,7 @@ function useRows(headers, rows, name, ext) {
     loaded(`${name}${S.drive ? ' (Google Drive)' : S.airtable ? ' (Airtable)' : ''}`);
     reveal($('card-match'));
     // the loading message counts through what happens next and stays up until Match
-    S.loadNote = `Loaded ${fmt(rows.length)} rows from ${name}.`;
+    S.loadNote = `Loaded ${fmt(rows.length)} rows from ${name}.${S.airtable?.status ? ' ' + S.airtable.status : ''}`;
     toast(`${S.loadNote} Looking through ${fmt(headers.length)} columns for locations…`);
     suggest(S.rows);
 }
@@ -666,13 +690,15 @@ async function suggest(rows) {
             if (g.mode === 'columns') {
                 $('col-street').value = g.street; $('col-cross').value = g.cross; $('col-cross2').value = g.cross2 || '';
             }
-            if (g.column) $('col-text').value = g.column;
+            if (S.prefer) { $('col-text').value = S.prefer; g.mode = 'column'; }
+            else if (g.column) $('col-text').value = g.column;
             document.querySelector(`input[name=mode][value=${g.mode}]`).checked = true;
             showMode();
         }
         const parts = [];
-        if (g.mode === 'columns') parts.push(`street names in ${q(g.street)} and ${q(g.cross)}${g.cross2 ? ` and ${q(g.cross2)}` : ''}`);
-        if (g.column) parts.push(`locations in ${q(g.column)}`);
+        if (S.prefer) parts.push(`the official locations in ${q(S.prefer)}`);
+        else if (g.mode === 'columns') parts.push(`street names in ${q(g.street)} and ${q(g.cross)}${g.cross2 ? ` and ${q(g.cross2)}` : ''}`);
+        if (g.column && !S.prefer) parts.push(`locations in ${q(g.column)}`);
         $('suggest').textContent = parts.length ? `Looks like ${parts.join('; ')}.` : "None of the columns look like street names or locations. Pick the one to match.";
         if (still()) toast(`${lead} ${parts.length ? `Found ${parts.join('; ')}.` : 'No column looks like locations; pick one.'} Check the columns, then Match.`);
     } catch (e) {
@@ -1178,7 +1204,8 @@ function bizIn(text) {
 // The table's columns after the first three (Fix, confidence, row): Matcher's own ("m:…") and the file's ("x:<header>").
 // Drag a column's header to move it; the order is kept per kind of file in localStorage and Reset columns forgets it.
 function tableCols() {
-    const ext = extraCols().map(h => ({ id: 'x:' + h, head: h, theirs: true,
+    const roles = roleCols(), roleOf = new Map(Object.entries(roles).filter(([, h]) => h).map(([k, h]) => [h, k]));
+    const ext = extraCols().map(h => ({ id: 'x:' + h, head: roleOf.has(h) ? roleLabel(roleOf.get(h), h) : h, tip: h, theirs: true,
         cell: r => { const v = S.kind === 'polygons' ? S.features[r.index]?.properties?.[h] : S.rows[r.src]?.[h];
             const t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
             return `<td class="theirs" title="${esc(t)}">${esc(t.length > 80 ? t.slice(0, 79) + '…' : t)}</td>`; } }));
@@ -1191,25 +1218,30 @@ function tableCols() {
             ['ints', 'Intersections', r => `<td class="num">${r.feature.properties.intersection_cnns.length}</td>`],
             ['nearest', 'Nearest', r => `<td class="mono">${esc(r.feature.properties.nearest_cnn ?? '')}</td>`]];
     } else {
-        own = [['desc', 'Description', r => `<td class="desc">${esc(describe(S.rows[r.src]))}</td>`],
+        const matched = mode() === 'column' ? $('col-text').value : '';
+        const descHead = matched ? (roleOf.get(matched) ? roleLabel(roleOf.get(matched), matched) : matched) : 'Location';
+        own = [['desc', descHead, r => `<td class="desc">${esc(describe(S.rows[r.src]))}</td>`, matched ? `${matched} (the column matched)` : 'The streets matched'],
             ['as', 'Matched as', r => `<td>${esc(matchedAs(r.out))}</td>`],
             ['notes', 'Notes', r => `<td class="notes">${esc(r.out.notes)}${maybePlace(r)}</td>`],
             ['cnn', 'CNN', r => { const l = r.out.cnn.split(';'); return `<td class="mono"${l.length > 8 ? ` title="${esc(l.join(', '))}"` : ''}>${esc(cnnShort(r.out.cnn))}</td>`; }],
             ['type', 'Type', r => `<td>${esc(r.out.type)}</td>`],
             ['ride', 'Long', r => `<td>${r.out.long ? `<span class="ride-tag" title="A long string of blocks rather than one place">${LONG_ICON[r.out.long] || ''} ${esc(r.out.long)}</span>` : ''}</td>`]];
     }
-    const all = [...own.map(([id, head, cell]) => ({ id: 'm:' + id, head, cell })), ...ext];
+    if (S.kind !== 'polygons' && !roles.project && BLOCK_PARTY())
+        own.unshift(['project', 'Project', r => `<td>${esc(partyName(r.src))}</td>`, 'Not in the table: “<street> Block Party”, from the first matched street']);
+    const all = [...own.map(([id, head, cell, tip]) => ({ id: 'm:' + id, head, cell, tip })), ...ext];
     const byId = new Map(all.map(c => [c.id, c]));
-    // default: project, description, notes, organization, name, then what Matcher found, then the rest
-    const who = Object.fromEntries((S.kind === 'polygons' ? [] : whoCols()).map(([label, h]) => [label, 'x:' + h]));
+    // default: Project, the location matched (Confirmed Location), Name, Org, the description, then what Matcher
+    // found, then the rest
+    const x = h => h && 'x:' + h;
     const def = S.kind === 'polygons' ? all.map(c => c.id)
-        : [who.Project, 'm:desc', 'm:notes', who.Organization, who.Name, 'm:as', 'm:cnn', 'm:type', 'm:ride', ...all.map(c => c.id)];
+        : [x(roles.project) || 'm:project', 'm:desc', x(roles.name), x(roles.org), x(roles.desc), 'm:as', 'm:notes', 'm:cnn', 'm:type', 'm:ride', ...all.map(c => c.id)];
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(colKey()) || '[]'); } catch { }
     const order = [...new Set([...saved, ...def])].filter(id => id && byId.has(id));
     return order.map(id => byId.get(id));
 }
-const colKey = () => `matcher.columns2.${S.kind === 'polygons' ? 'polygons' : 'rows'}`;
+const colKey = () => `matcher.columns3.${S.kind === 'polygons' ? 'polygons' : 'rows'}`;
 function matchedAs(o) {
     const lots = String(o.parcels || '').split(';').filter(Boolean);
     return [o.type === 'point' ? `point${o.street ? ` on ${o.street}` : ''}` : o.type === 'intersection' ? `${o.street} & ${o.from_street}` : o.street ? `${o.street}${o.from_street ? `, ${o.from_street} to ${o.to_street}` : ''}` : '',
@@ -1218,13 +1250,14 @@ function matchedAs(o) {
 
 function drawTable() {
     const list = visible(), shown = list.slice(0, SHOW), cols = tableCols(), poly = S.kind === 'polygons';
-    const head = `<tr><th></th><th></th><th>${poly ? '#' : 'Row'}</th>${cols.map(c => `<th draggable="true" data-col="${esc(c.id)}"${c.theirs ? ' class="theirs"' : ''} title="Drag to move this column">${esc(c.head)}</th>`).join('')}</tr>`;
+    const tipOf = c => c.tip && c.tip !== c.head ? `${S.airtable && c.theirs ? 'In Airtable: ' : ''}${c.tip}${/[.?!]$/.test(c.tip) ? '' : '.'} ` : '';
+    const head = `<tr><th></th><th class="statcell"></th><th>${poly ? '#' : 'Row'}</th>${cols.map(c => `<th draggable="true" data-col="${esc(c.id)}"${c.theirs ? ' class="theirs"' : ''} title="${esc(tipOf(c))}Drag to move this column">${esc(c.head)}</th>`).join('')}</tr>`;
     const body = shown.map(r => {
         const num = poly ? r.index + 1 : `${r.out.source_row}${r.out.parts > 1 ? `.${r.out.part}` : ''}${stackChip(r)}`;
         return `<tr data-k="${r.key}"${S.selected === r.key ? ' class="sel"' : ''}>
             <td class="fixcell"><button type="button" class="btn small" data-fix="${r.key}">Fix</button>${poly ? '' : `<span class="marks">${r.fixed ? ''
                 : `<button type="button" class="mark ok" data-mark="ok" aria-pressed="${r.mark === 'ok'}" title="This is right: take it off Needs a look (saved as OK)">✓</button>`}<button type="button" class="mark unsure" data-mark="unsure" aria-pressed="${r.mark === 'unsure'}" title="Not sure: someone needs to confirm this (saved as Needs confirmation)">?</button></span>`}</td>
-            <td><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${num}</td>${cols.map(c => c.cell(r)).join('')}</tr>
+            <td class="statcell"><span class="conf ${confOf(r)}">${esc(label(r))}</span></td><td class="num">${num}</td>${cols.map(c => c.cell(r)).join('')}</tr>
             ${poly && S.selected === r.key && !r.only && !S.pick ? partsRows(r) : ''}`;
     }).join('');
     const span = 3 + cols.length;
@@ -2560,12 +2593,50 @@ $('at-load-go').addEventListener('click', async () => {
         if (!got.rows.length) return done('That table or view has no records.', 6000);
         S.drive = null;
         S.airtableNext = { base: got.base, table: got.table, view: got.view, ids: got.ids, tables: got.tables };
+        toast(`Read ${fmt(got.rows.length)} records. Checking whether they've been matched before…`);
+        S.airtableNext.status = await atStatus(S.airtableNext).catch(e => { console.warn('[airtable status]', e); return ''; });
         $('at-load').hidden = true; $('at-open').setAttribute('aria-expanded', 'false');
         useRows(got.headers, got.rows, got.name, 'airtable');
     } catch (e) {
         atMsg(e.message); done(`Couldn't read from Airtable: ${e.message}`, 8000);
     } finally { $('at-load-go').disabled = false; }
 });
+
+// How far a table has got: its geo table (a table linked to it with "geo" in the name), how many of these
+// records have rows there, when they were last saved, what the review column says, and how many records were
+// edited since (when the table has a last-modified field). New data says so.
+async function atStatus(A) {
+    const src = A.table.id, full = A.tables.find(t => t.id === src);
+    const geo = A.tables.find(t => t.id !== src && linkTo(t, src) && /geo/i.test(t.name));
+    if (!geo) return 'This is new data: nothing from it has been matched yet.';
+    const lf = linkTo(geo, src), has = n => geo.fields.some(f => f.name === n);
+    const there = await AT.listAll(A.base, geo.id, { fields: [lf.name, ...['review', 'matched_by'].filter(has)] });
+    const mine = new Set(A.ids), rec = new Set(), review = {};
+    let last = '';
+    for (const x of there) {
+        const ids = (x.fields[lf.name] || []).filter(id => mine.has(id));
+        if (!ids.length) continue;
+        ids.forEach(id => rec.add(id));
+        const rv = typeof x.fields.review === 'string' ? x.fields.review : x.fields.review?.name || REVIEW.look;
+        review[rv] = (review[rv] || 0) + 1;
+        const d = String(x.fields.matched_by || '').match(/\d{4}-\d{2}-\d{2}/)?.[0] || x.createdTime?.slice(0, 10) || '';
+        if (d > last) last = d;
+    }
+    const name = geo.name.trim();
+    if (!rec.size) return `This is new data for ${name}: none of these records have been matched yet.`;
+    const check = (review[REVIEW.look] || 0) + (review[REVIEW.unsure] || 0), done = (review[REVIEW.ok] || 0) + (review[REVIEW.fixed] || 0) + (review[REVIEW.cant] || 0);
+    let edited = '';
+    const lm = full?.fields.find(f => f.type === 'lastModifiedTime');
+    if (lm && last) {
+        const recs = await AT.listAll(A.base, src, { fields: [lm.name], ...(A.view ? { view: A.view.id } : {}) });
+        const n = recs.filter(r => rec.has(r.id) && String(r.fields[lm.name] || '').slice(0, 10) > last).length;
+        if (n) edited = ` ${fmt(n)} ${n === 1 ? 'was' : 'were'} edited since.`;
+    }
+    const left = A.ids.length - rec.size;
+    return `${name} has ${fmt(rec.size)} of these ${fmt(A.ids.length)} records${last ? `, last saved ${last}` : ''}: ` +
+        `${fmt(review[REVIEW.matched] || 0)} matched, ${fmt(done)} checked, ${fmt(check)} to check.` +
+        `${left ? ` ${fmt(left)} ${left === 1 ? 'record is' : 'records are'} new.` : ''}${edited}`;
+}
 
 // ---- saving a geo table
 const atGeoName = () => `${S.airtable.table.name} geo`;

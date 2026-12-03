@@ -2,9 +2,131 @@
 
 https://burritojustice.github.io/sf-blocks/matcher/
 
-Match free-text street descriptions (Mission between 1st and Fremont), intersections (Geary and 27th) as well as polygons to San Francisco blocks (CNNs) in the browser. Drop in a CSV, Excel workbook or GeoJSON, paste a link or rows, check the results on a map, fix the ones that need it, and save a CSV, GeoJSON or Excel file.
+Matcher turns descriptions of places, like "Mission between 1st and Fremont", "Geary and 27th" or a polygon drawn on a map, into San Francisco street blocks and intersections (CNNs). Load a spreadsheet, an Airtable table or a GeoJSON file, check the results on a map, fix the ones that need it, and save them as a file or back to Airtable.
 
-It runs sf-blocks' own `scripts/match_blocks.py` and `scripts/match_polygons.py` with [Pyodide](https://pyodide.org), so its answers are the command line's answers. Files stay in the browser.
+It runs sf-blocks' own `scripts/match_blocks.py` and `scripts/match_polygons.py` in the browser with [Pyodide](https://pyodide.org), so its answers are the command line's answers. Nothing is uploaded: files stay in the browser, and Airtable and Google are reached directly from it.
+
+## Using it
+
+### 1. Load
+
+- **Airtable:** paste a personal access token, then pick a base, table and view, or paste an Airtable link (see [Airtable](#airtable)).
+- **Google Drive:** a Google Sheet, or a file stored in Drive, through Google's picker.
+- **A file:** CSV, Excel (.xlsx or .xls; it opens on the sheet with the most rows) or GeoJSON.
+- **A link:** a Google Sheet shared to anyone with the link, a DataSF dataset, or any CSV or GeoJSON link the site lets other pages read.
+- **Paste** rows straight in.
+
+The loading message stays up until you press Match, and it says what Matcher found along the way.
+
+### 2. Choose what to match
+
+- **One column** that describes each location, or **street and cross street columns**. Matcher reads the first 80 rows of each column, suggests the likeliest, and labels each column with what it found ("street names 80%", "locations 65%").
+- **Confirmed Location** is picked whenever a table has it: it's the official location in the Block Party base, so Matcher uses it rather than the applicant's own description.
+- **Polygons** (GeoJSON): the table lists them first. Delete the ones you don't need, keep some as plain polygons with no matching, and choose blocks only or blocks and intersections.
+
+### 3. Match
+
+Press **Match N rows**. The first visit downloads Python (about 10 MB, cached after that); 4,000 rows take about 10 seconds. A row naming several places, like a Sunday Streets route, is split into parts (row 3 becomes 3.1, 3.2 …).
+
+### 4. Check and fix
+
+Each row gets a status, shown as a colored badge in the table and the same color on the map:
+
+| Status | Meaning |
+|---|---|
+| **High** | A clear match, such as "Valencia between 16th and 17th" |
+| **Medium** | Probably right, but worth a look: an address, a long stretch, a spelling the matcher corrected |
+| **Low** | A guess: only one end named, more than two streets, a corner the text doesn't quite say |
+| **No match** | Nothing found, or only a street name with many blocks |
+| **Fixed** | Picked by hand in Fix |
+
+**Needs a look** (the first chip) lists the medium, low and no-match rows, plus any marked **?**. Under each row's Fix button:
+
+- **✓ (OK):** you checked it and it's right. It leaves Needs a look, and Save to Airtable writes `OK`.
+- **? (Needs confirmation):** someone needs to confirm it. It stays in Needs a look, and Save to Airtable writes `Needs confirmation`.
+
+**Fix** (step 3 in the left column, and it stays at the top while you work) picks the right place on the map:
+
+- **Streets:** click blocks or intersections to add them; click again to take one out. Zoom in to click intersections.
+- **Parcels:** click lots to add them, for a parking lot or a building.
+- **Point:** drop a point anywhere.
+- **Place:** search parks, schools, city land, landmarks and businesses (businesses show when you type a name). Click a picked place again to take it out.
+- **Clear** takes out everything picked, to start the row over.
+- **One place / 🚲 Ride / 🚩 Parade / 🎈 Open street:** a ride, parade or open street (a long block party like Sunday Streets) is a long string of blocks; it's saved in the `long` column and drawn dashed, dotted or in long dashes.
+- **Blocks and a place together:** a row is either blocks or one place, so Use selection asks whether to add the place as another part of the row (row 11 becomes 11.1 and 11.2) or keep only one. Nothing you picked is dropped without asking.
+- **No match** marks a row that can't be placed.
+
+While a row is being fixed, its old lines are hidden, so only what's picked shows. Picking another row with changes you didn't use asks whether to keep them, and Match asks before starting over when there are fixes.
+
+A row with no match whose text names a place ("Dolores Park") or a business by its full name gets a **Maybe …** button, which opens Fix zoomed to that place so you can check it before using it.
+
+On the map: **Map** or **Satellite** switches the background (on Satellite, labels turn white and matched lines get a white edge). Hovering a row in the table or a line, dot or parcel on the map lights it up. Rows at exactly the same place get a count; hovering it lists them, and clicking it steps through them.
+
+### 5. Save
+
+- **CSV**, with the same columns the command line writes, **GeoJSON** or **Excel**.
+- **Google Sheet**, when the file came from Google Drive (see below).
+- **Airtable**, as a geo table linked to the records (see [Airtable](#airtable)).
+- **Open in Joiner** or **Open in Block Party** passes the results on.
+- The Results card can also fix misspelled streets in your own column ("Mision" → Mission) in everything Matcher saves.
+
+## The table
+
+- **The same columns for every table:** Project, Confirmed Location (or Location, for the column matched), Name, Org, then the description, whatever the table calls them. Block Party's "Are you applying on behalf of an organization…" shows as Org, its "Block you want to party on" as Description, and CJF's "Project Title" as Project. **Hover over a column name** to see its name in Airtable.
+- **Block Party applications** have no project title, so Project reads "<street> Block Party", from the first matched street.
+- **Fix and the status badge stay at the left** when the table scrolls sideways.
+- **Drag a column's header** to move it; the order is kept for next time, and Reset columns puts it back.
+- **Drag the divider** above the table to make it taller or shorter (arrow keys work on it too; double-click resets).
+- **Search** and the chips filter the rows. **Your columns** shows or hides the file's own columns.
+
+## Airtable
+
+**Open from Airtable** takes a personal access token, then a base, table and view (or a pasted link). Make the token at https://airtable.com/create/tokens with `data.records:read`, `data.records:write`, `schema.bases:read` and `schema.bases:write`, and add the bases to it. The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
+
+**Fields to read** lists every field. Text fields (text, long text, formulas, lookups, choices) are ticked to start with, and the rest (email, phone, money, dates, files…) aren't. All, None and Text fields set them all at once, and the choice is remembered for that table in this browser. Linked-record fields are left out, because they'd come through as record ids.
+
+**Where a table stands:** when the table already has a geo table (a table linked to it with "geo" in its name), the loading message says how far it's got, for example:
+
+> Block Party 2026 geo has 110 of these 123 records, last saved 2026-12-01: 80 matched, 20 checked, 10 to check. 13 records are new. 4 were edited since.
+
+"Checked" counts rows a person marked OK, Fixed or Can't place; "to check" counts Needs review and Needs confirmation; "edited since" needs a last-modified field in the table. A table with no geo table, or none of these records in it, says it's new data.
+
+**Save to Airtable** writes a geo table, the same shape as the Block Party 2025 and 2026 geo tables:
+
+- One row per place (a cell naming two blocks makes two rows), linked to the record it came from. Nothing else from the source table is copied.
+- `Location` (the primary field), the link, `review`, `source_text` (the whole description read), `matched_text`, `part` / `parts`, Matcher's columns (see below), `latitude` / `longitude` (the middle of the block, or the corner) and `matched_by` (Matcher and sf-blocks versions, and the date).
+- **Write to** a new table (named "<table> geo"; Airtable adds the link field to the source table too) or an existing one. Matcher adds any field an existing table is missing, including the link.
+
+**review** says who has looked at a row:
+
+| review | Set by | Re-runs |
+|---|---|---|
+| Matched | Matcher (high confidence) | replaced |
+| Needs review | Matcher (everything else) | replaced |
+| Fixed | Fix in Matcher, or a person | kept |
+| OK | ✓ in Matcher, or a person | kept |
+| Can't place | No match in Fix, or a person | kept |
+| Needs confirmation | ? in Matcher, or a person | kept |
+
+**Saving again** to a geo table that already has some of these records asks: leave them and add only the new ones, or replace them. Replace never touches a record if any of its rows is Fixed, OK, Can't place or Needs confirmation, so people's checking survives.
+
+A good routine: open the table (the message says where it stands), Match, work through Needs a look with Fix, ✓ and ?, and Save to Airtable with Replace. Then point Airmapper at the geo table to map it, and use an Airtable record review page filtered to Needs review for anything left.
+
+OAuth, so people can sign in to Airtable instead of making a token, is planned. It needs a small server, because Airtable doesn't let a browser trade the sign-in code for a token.
+
+### Our bases
+
+| Base | Table | Location field | Notes |
+|---|---|---|---|
+| Block Party Fund 2026 | Block Party Fund 2026 | Confirmed Location | The official location; "Block you want to party on" is the applicant's description |
+| CJF Grants | CJF Funding Proposals | Proposed location(s) | No Confirmed Location field yet |
+| Green Infrastructure | Projects | none | Projects are polygons on the Green SF Now map; match the GeoJSON export instead |
+
+## Columns Matcher adds
+
+`type` (block, intersection, point, place or parcel), `cnn` (the blocks or corners, separated by ;), `nearby_cnns` (for corners and places: the blocks touching them), `street`, `from_street`, `to_street`, `address_low` / `address_high` / `address_ranges`, `supervisor_district`, `nhood`, `wkt` (WGS84: lines for blocks, points for corners and points, polygons for places), `confidence` (high, medium, low, none, or manual when fixed), `method` (how it was found), `notes` (what the matcher was unsure of) and `long` (ride, parade or open street, for a long string of blocks; empty for one place). Rows with parcels add `parcels` and `parcel_addresses`.
+
+## For developers
 
 | File | What it does |
 |---|---|
@@ -20,8 +142,6 @@ Libraries, pinned: MapLibre GL 5.16.0, PapaParse 5.4.1, SheetJS 0.20.3 (from She
 
 For testing without the CDN, `?pyodide=<url>/` loads Pyodide from another copy; a comma-separated list tries each in turn.
 
-**Spelling:** when the matcher reads a misspelled street ("Mision" as Mission), the Results card offers to fix the spelling in the person's own column too, in everything Matcher saves.
-
 **Save to Google Sheet** appears when the file came from Google Drive as a Sheet. It writes a new tab named after the original ("Intersections matched"), with the same rows as Save CSV; if that tab exists, it asks before replacing it. The other choice adds Matcher's columns (`Matcher: CNN`, `Matcher: type`, street, from, to, confidence, notes) to the right of the original tab, one row per row. Before writing, it reads the tab again and changes nothing if the header, the number of rows or the matched columns differ from what was loaded. Saving again reuses those columns.
 
 **Parcels** come from `data/Land_Use_with_Active_Parcel_Information.pmtiles` (PMTiles 4.5.0 reads it): drawn from zoom 15 with the Parcels button and while picking parcels in the fix bar, and decoded at zoom 15 (`ParcelTiles`, `decodeMVT`, the same reader as Block Party's) to list the lots inside polygons. A lot is inside when the middle of its outline is. Rows get `parcels` / `parcel_addresses`; polygon rows of `type` parcel add `blklot`, `landuse` and `homes`. Testing needs a server that answers range requests.
@@ -32,23 +152,9 @@ For testing without the CDN, `?pyodide=<url>/` loads Pyodide from another copy; 
 
 **Open in Joiner** and **Open in Block Party** pass the results on. Joiner is on the same site, so Matcher opens it, waits for it to start, and hands it the results GeoJSON with `window.Joiner.loadFile`, as if the file had been dropped there; from another site (a local copy, say) it saves the GeoJSON for you to drop instead. Block Party gets the matched blocks and intersections in its link (`#cnn=…`). `?joiner=<url>` and `?blockparty=<url>` point the buttons at other copies.
 
-## Airtable
+**Column names:** `roleCols()` finds the Project, Confirmed Location, Name, Org and description columns by their names (`WHO`, `LOCATION_RE`, `DESC_RE`), and `tableCols()` shows them under those names and in that order, with the original name in the header's tooltip. `atStatus()` builds the where-it-stands message from the geo table's `review` and `matched_by`.
 
-**Open from Airtable** takes a personal access token, then a base, table and view (or a pasted Airtable link), and loads the records as rows. **Fields to read** lists every field: text fields (text, long text, formulas, lookups, choices) are ticked to start with, and the rest (email, phone, money, dates, files…) aren't; All, None and Text fields set them all at once, and the choice is remembered for that table in this browser. Linked-record fields are left out (they'd come through as record ids). The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
-
-Make the token at https://airtable.com/create/tokens with `data.records:read`, `data.records:write`, `schema.bases:read` and `schema.bases:write`, and add the bases to it.
-
-**Save to Airtable** writes a geo table, the same shape as the Block Party 2025 and 2026 geo tables:
-
-- One row per place (a cell naming two blocks makes two rows), linked to the record it came from. Nothing else from the source table is copied.
-- `Location` (the primary field), the link, `review`, `source_text` (the whole description read), `matched_text`, `part` / `parts`, Matcher's columns (`type`, `cnn`, `nearby_cnns`, streets, addresses, `supervisor_district`, `nhood`, `wkt`, `confidence`, `method`, `notes`), `latitude` / `longitude` (the middle of the block, or the corner) and `matched_by` (Matcher and sf-blocks versions, and the date).
-- **Write to** a new table (named "<table> geo"; Airtable adds the link field to the source table too) or an existing one. Matcher adds any field an existing table is missing, including the link.
-- **review:** Matcher sets *Matched* (high confidence) or *Needs review* (everything else), and *Fixed* or *Can't place* for rows fixed on the map. A person sets *OK*, *Fixed* or *Can't place* after checking.
-- **Saving again:** records already in the geo table are left alone, or, if asked, their rows are replaced, except those a person marked OK, Fixed or Can't place.
-
-Point Airmapper at the geo table to map it, and use an Airtable record review page filtered to *Needs review* to work through the rest.
-
-OAuth, so people can sign in to Airtable instead of making a token, is planned. It needs a small server, because Airtable doesn't let a browser trade the sign-in code for a token.
+**Testing:** Playwright doesn't intercept a worker's requests, so serve Pyodide locally and open `matcher/?pyodide=<local url>/`. Airtable is mocked with `page.route` on `api.airtable.com` (answer the CORS preflight). Matcher's saved CSV should equal the command line's output.
 
 ## Google Drive
 
