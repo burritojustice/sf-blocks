@@ -3,3 +3,5 @@
 - Matcher: the table shows the important columns under the same names and in the same order for every table (Project, Confirmed Location, Name, Org, Description), with the Airtable field name on hover; Block Party applications get "<street> Block Party" as their Project.
 - Matcher: the status badge stays at the left beside Fix when the table scrolls sideways.
 - Matcher's README is now a step-by-step guide, with the review values, the geo table and our bases; the main README links to it.
+- Matcher: linked-record fields from Airtable come through as the names of the records they link to (Green Infrastructure's Organizations and Lead Advocates, say), instead of being left out.
+- Matcher: Confirmed Location is picked only when at least half the rows have it filled in, so a new, empty field doesn't get matched.

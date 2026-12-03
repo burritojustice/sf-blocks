@@ -18,7 +18,7 @@ const TOKEN_URL = 'https://airtable.com/create/tokens';
 // linked records (record ids) and buttons can't be read as text at all.
 const TEXT_TYPES = new Set(['singleLineText', 'multilineText', 'richText', 'formula', 'multipleLookupValues', 'rollup',
     'singleSelect', 'multipleSelects', 'aiText']);
-const NEVER = new Set(['multipleRecordLinks', 'button']);
+const NEVER = new Set(['button']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -80,7 +80,7 @@ async function tables(base) {
 // Every field that can be read, and whether it's read to start with.
 function fieldChoices(table) {
     return table.fields.filter(f => !NEVER.has(f.type))
-        .map(f => ({ name: f.name, type: f.type, on: TEXT_TYPES.has(f.type) || f.id === table.primaryFieldId }));
+        .map(f => ({ name: f.name, type: f.type, on: TEXT_TYPES.has(f.type) || f.type === 'multipleRecordLinks' || f.id === table.primaryFieldId }));
 }
 const cellText = v => v == null ? '' : Array.isArray(v) ? v.map(cellText).filter(Boolean).join(', ')
     : typeof v === 'object' ? String(v.name ?? v.text ?? v.value ?? v.email ?? v.url ?? v.filename ?? '') : String(v);
@@ -111,6 +111,17 @@ async function load(link, { fields = null, onProgress } = {}) {
     if (!headers.length) throw new AirtableError('Pick at least one field to read.');
     const recs = await listAll(link.base, table.id, { fields: headers, ...(view ? { view: view.id } : {}) },
         (n, more) => onProgress?.(n, more));
+    // linked records come back as record ids: read each linked table's primary field and show those names
+    for (const f of table.fields.filter(f => headers.includes(f.name) && f.type === 'multipleRecordLinks')) {
+        const other = all.find(t => t.id === f.options?.linkedTableId);
+        const primary = other?.fields.find(x => x.id === other.primaryFieldId);
+        if (!primary) continue;
+        const ids = new Set(recs.flatMap(r => r.fields[f.name] || []));
+        if (!ids.size) continue;
+        onProgress?.(recs.length, false, `Reading names from ${other.name.trim()}…`);
+        const names = new Map((await listAll(link.base, other.id, { fields: [primary.name] })).map(r => [r.id, cellText(r.fields[primary.name])]));
+        for (const r of recs) if (r.fields[f.name]) r.fields[f.name] = r.fields[f.name].map(id => names.get(id) || '');
+    }
     return {
         name: `${table.name.trim()}${view ? ' · ' + view.name : ''}`,
         headers, ids: recs.map(r => r.id),

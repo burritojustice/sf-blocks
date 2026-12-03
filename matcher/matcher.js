@@ -651,7 +651,8 @@ function useRows(headers, rows, name, ext) {
     const opts = ['', ...headers].map(h => `<option value="${esc(h)}">${esc(h || '(none)')}</option>`).join('');
     for (const id of ['col-text', 'col-street', 'col-cross', 'col-cross2']) $(id).innerHTML = opts;
     const g = guessColumns(headers, S.rows);
-    S.prefer = headers.find(h => LOCATION_RE.test(String(h).trim())) || '';     // the official field, when there is one
+    // the official field, when there is one and at least half the rows have it filled in (a new, empty one isn't)
+    S.prefer = headers.find(h => LOCATION_RE.test(String(h).trim()) && S.rows.filter(r => String(r[h] || '').trim()).length >= S.rows.length / 2) || '';
     $('col-text').value = S.prefer || g.text || headers[0];
     $('col-street').value = g.street || ''; $('col-cross').value = g.cross || ''; $('col-cross2').value = g.cross2 || '';
     document.querySelector(`input[name=mode][value=${g.street && g.cross ? 'columns' : 'column'}]`).checked = true;
@@ -2556,7 +2557,7 @@ const AT_TYPE = { singleLineText: 'text', multilineText: 'long text', richText: 
     singleSelect: 'choice', multipleSelects: 'choices', email: 'email', phoneNumber: 'phone', number: 'number', currency: 'money', percent: 'percent',
     date: 'date', dateTime: 'date', checkbox: 'checkbox', multipleAttachments: 'files', url: 'link', autoNumber: 'number', createdTime: 'date',
     lastModifiedTime: 'date', singleCollaborator: 'person', multipleCollaborators: 'people', createdBy: 'person', lastModifiedBy: 'person',
-    rating: 'rating', count: 'count', duration: 'duration', barcode: 'barcode', aiText: 'AI text' };
+    rating: 'rating', count: 'count', duration: 'duration', barcode: 'barcode', aiText: 'AI text', multipleRecordLinks: 'linked records' };
 const atPicked = () => [...$('at-field-list').querySelectorAll('input:checked')].map(i => i.value);
 function atFieldsSum() {
     const all = $('at-field-list').querySelectorAll('input').length;
@@ -2589,7 +2590,7 @@ $('at-load-go').addEventListener('click', async () => {
     try {
         toast(`Reading ${fmt(fields.length)} fields from Airtable…`);
         let page = 0;
-        const got = await AT.load(link, { fields, onProgress: (n, more) => toast(`Reading from Airtable: ${fmt(n)} records so far (page ${fmt(++page)})${more ? ', more to come…' : '.'}`) });
+        const got = await AT.load(link, { fields, onProgress: (n, more, note) => toast(note ? `Read ${fmt(n)} records. ${note}` : `Reading from Airtable: ${fmt(n)} records so far (page ${fmt(++page)})${more ? ', more to come…' : '.'}`) });
         if (!got.rows.length) return done('That table or view has no records.', 6000);
         S.drive = null;
         S.airtableNext = { base: got.base, table: got.table, view: got.view, ids: got.ids, tables: got.tables };

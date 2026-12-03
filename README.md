@@ -151,6 +151,8 @@ Nothing is uploaded: the matching runs in the browser with [Pyodide](https://pyo
 
 **How to use it, the Airtable geo tables and their `review` values, and notes for developers:** [matcher/README.md](matcher/README.md).
 
+**Geo tables:** where a record is, officially, is its CNNs (blocks and intersections) and parcel ids; WKT, points and districts are derived from them, and drawn polygons are a drawing aid. The geo tables in Block Party, CJF Grants and Green Infrastructure don't store these the same way yet: see [Geo tables](matcher/README.md#geo-tables) and [issue #105](https://github.com/burritojustice/sf-blocks/issues/105).
+
 ## Updating
 
 1. Download fresh exports from DataSF into `data/` with the same names.

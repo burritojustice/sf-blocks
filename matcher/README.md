@@ -21,7 +21,7 @@ The loading message stays up until you press Match, and it says what Matcher fou
 ### 2. Choose what to match
 
 - **One column** that describes each location, or **street and cross street columns**. Matcher reads the first 80 rows of each column, suggests the likeliest, and labels each column with what it found ("street names 80%", "locations 65%").
-- **Confirmed Location** is picked whenever a table has it: it's the official location in the Block Party base, so Matcher uses it rather than the applicant's own description.
+- **Confirmed Location** is picked whenever a table has it filled in for at least half the rows: it's the official location in the Block Party and CJF Grants bases, so Matcher uses it rather than the applicant's own description. A new, mostly empty Confirmed Location is skipped for the best other column.
 - **Polygons** (GeoJSON): the table lists them first. Delete the ones you don't need, keep some as plain polygons with no matching, and choose blocks only or blocks and intersections.
 
 ### 3. Match
@@ -83,7 +83,7 @@ On the map: **Map** or **Satellite** switches the background (on Satellite, labe
 
 **Open from Airtable** takes a personal access token, then a base, table and view (or a pasted link). Make the token at https://airtable.com/create/tokens with `data.records:read`, `data.records:write`, `schema.bases:read` and `schema.bases:write`, and add the bases to it. The token stays in the browser tab (sessionStorage) and goes only to api.airtable.com.
 
-**Fields to read** lists every field. Text fields (text, long text, formulas, lookups, choices) are ticked to start with, and the rest (email, phone, money, dates, files…) aren't. All, None and Text fields set them all at once, and the choice is remembered for that table in this browser. Linked-record fields are left out, because they'd come through as record ids.
+**Fields to read** lists every field. Text fields (text, long text, formulas, lookups, choices) are ticked to start with, and the rest (email, phone, money, dates, files…) aren't. All, None and Text fields set them all at once, and the choice is remembered for that table in this browser. Linked-record fields are ticked too, and come through as the names of the records they link to (Matcher reads the linked table's primary field), so Green Infrastructure's Organizations and Lead Advocates show as names.
 
 **Where a table stands:** when the table already has a geo table (a table linked to it with "geo" in its name), the loading message says how far it's got, for example:
 
@@ -119,8 +119,25 @@ OAuth, so people can sign in to Airtable instead of making a token, is planned. 
 | Base | Table | Location field | Notes |
 |---|---|---|---|
 | Block Party Fund 2026 | Block Party Fund 2026 | Confirmed Location | The official location; "Block you want to party on" is the applicant's description |
-| CJF Grants | CJF Funding Proposals | Proposed location(s) | No Confirmed Location field yet |
-| Green Infrastructure | Projects | none | Projects are polygons on the Green SF Now map; match the GeoJSON export instead |
+| CJF Grants | CJF Funding Proposals | Confirmed Location, once filled in | Added 2026-12-03; until it's filled in, Matcher uses Proposed location(s) |
+| Green Infrastructure | Projects | none yet | Projects are polygons on the Green SF Now map; their CNNs and parcels will be the official record (see [Geo tables](#geo-tables)) |
+
+## Geo tables
+
+A geo table holds where each record is: one row per place, linked to the record in the source table (an application, a proposal, a project). Matcher writes them, and Airmapper, Block Party, Joiner and the Neighbors base read them.
+
+**The official record is the CNNs and parcel ids.** Blocks and intersections are listed by CNN, and lots by their assessor block-lot (`mapblklot`). Everything else is derived from those and can be rebuilt: WKT, latitude / longitude, supervisor district, neighborhood. Drawn polygons, like Green Infrastructure's Felt outlines, are a useful drawing aid but not the record.
+
+The three bases don't store this the same way yet:
+
+| | Block Party 2026 geo | CJF Funding Proposals geo | Green Infrastructure geo |
+|---|---|---|---|
+| Blocks and corners | `cnn` | `cnn` | `block_cnns`, `partial_cnns`, `intersection_cnns` |
+| Parcels | (none) | `parcels` | `parcels` |
+| Geometry | `wkt` | `wkt` | `outline_wkt` (drawn), `elements_wkt` |
+| Districts and neighborhoods | `district (matched)`, `neighborhood (matched)` … | `supervisor_district`, `nhood` | `district (matched)`, `neighborhood (matched)` … |
+
+Making them match, with the same field names and the same rollups (`cnns`, `parcels`, `wkt`, `latitude`, `longitude`) on each source table, is planned in [issue #105](https://github.com/burritojustice/sf-blocks/issues/105). Until then, a merged view (like the Neighbors base's multi-source sync) needs a formula or rollup on each side to line the names up.
 
 ## Columns Matcher adds
 
