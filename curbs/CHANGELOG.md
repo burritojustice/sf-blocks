@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#126)
+- Curbs load from zoom 16.5 (was 16) and hover from zoom 17 (was 16).
+- This visit's request count, 429s and gateway retries under the status line.
+- README: a table of what happens at each zoom.
+
 ## 2026-12-04 (#125)
 - RPP areas button (on by default): each block lettered with its residential permit area, in SFMTA's color.
 
