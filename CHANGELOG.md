@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.14
+- Curbs page: the zoom notice names level 16 and shows the current zoom; the loading toast is see-through and steps aside (count kept on the status line) when a few items are stuck; fixed the toast staying up after loading.
+
 ## 2026.12.04.13
 - RPP areas get each area's color from SFMTA's RPP map (`color`, e.g. Z `#FFB5A8`, X `#FFFF00`), on `rpp_areas` and `rpp_blocks` (`get_layers.py`: new `lookup` option).
 - New layer **rpp_labels**: a point in the middle of each piece of each area's block (2,395), with the area letter and color, so maps can letter the areas without loading the shapes; `draw: 'label'` in `data/layers/index.json`.
