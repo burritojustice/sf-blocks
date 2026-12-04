@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curbs, live from SFMTA</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+:root { --ink: #1b1f27; --soft: #5d6573; --line: #e3e5ea; --bg: #fff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); }
+#map { position: absolute; inset: 0; }
+.panel { position: absolute; left: 12px; top: 12px; z-index: 2; width: 300px; max-height: calc(100% - 24px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 10px #0002; }
+h1 { font-size: 16px; margin: 0 0 4px; }
+.muted { color: var(--soft); font-size: 12.5px; }
+#status { margin: 8px 0; font-size: 13px; }
+.leg { display: grid; grid-template-columns: auto auto 1fr auto; gap: 3px 8px; align-items: center; font-size: 13px; margin-top: 6px; }
+.leg label { display: contents; cursor: pointer; }
+.leg input { margin: 0; }
+.sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
+.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+.maplibregl-popup-content { font-size: 13px; max-width: 320px; }
+.rule { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { .panel { width: auto; right: 12px; max-height: 40%; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h1>Curbs, live from SFMTA</h1>
+  <div class="muted">Zones from SFMTA's Digital Curb API, read through our CORS gateway as you move the map. Colored by the main rule on a weekday at noon. Hover a zone for its rules.</div>
+  <div id="status">Loading the map…</div>
+  <div class="leg" id="leg"></div>
+  <p class="muted">Data: SFMTA Digital Curb (CDS 1.1). Basemap © OpenStreetMap contributors, Protomaps.</p>
+</div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').replace(/\/$/, '');
+const API = GATEWAY + '/services.sfmta.com/streets/curbs';
+const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
+const DEFAULT_KEY = '071e272e8d5e13b7';
+const MIN_ZOOM = 15.5, CELL = 0.004, CAP = 500, PARALLEL = 4;
+
+const KINDS = [
+  ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
+  ['crosswalk', 'Crosswalk', '#ADB5BD'], ['yellow', 'Yellow: commercial loading', '#F2B705'], ['white', 'White: passenger loading', '#CED4DA'],
+  ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit or permit', '#0CA678'],
+  ['motorcycle', 'Motorcycle', '#E8590C'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded yet', '#E9ECEF'],
+];
+const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+
+const zones = new Map(), policies = new Map(), cells = new Map(), off = new Set();
+let pending = 0, failed = 0;
+
+// --- fetching ------------------------------------------------------------
+const queue = []; let running = 0;
+function job(fn) { return new Promise((ok, no) => { queue.push([fn, ok, no]); pump(); }); }
+function pump() {
+  while (running < PARALLEL && queue.length) {
+    const [fn, ok, no] = queue.shift(); running++;
+    fn().then(ok, no).finally(() => { running--; pump(); status(); });
+  }
+}
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status + ' ' + url);
+  const j = await r.json();
+  return j.data ?? j;
+}
+async function loadBox(s, n, w, e) {
+  const d = await job(() => getJSON(`${API}/zones?min_lat=${s.toFixed(5)}&max_lat=${n.toFixed(5)}&min_lng=${w.toFixed(5)}&max_lng=${e.toFixed(5)}`));
+  const list = d.zones || d;
+  if (list.length >= CAP) {           // the API stops at 500: split and ask again
+    const ms = (s + n) / 2, mw = (w + e) / 2;
+    await Promise.all([loadBox(s, ms, w, mw), loadBox(s, ms, mw, e), loadBox(ms, n, w, mw), loadBox(ms, n, mw, e)]);
+    return;
+  }
+  for (const z of list) if (!zones.has(z.curb_zone_id)) { zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); }
+}
+// Rules: one request each. SFMTA rate-limits and sometimes answers "not found", so ask slowly and try again later.
+const ruleQueue = []; let ruleRunning = 0;
+function needPolicy(id) {
+  if (policies.has(id) || id.startsWith('50396405')) return;   // 50396405-… is on almost every zone and never loads
+  policies.set(id, null); pending++; ruleQueue.push([id, 0]); pumpRules();
+}
+function pumpRules() {
+  while (ruleRunning < 2 && ruleQueue.length) {
+    const [id, tries] = ruleQueue.shift(); ruleRunning++;
+    getJSON(`${API}/policies/${id}`).then(p => { policies.set(id, p); pending--; redrawSoon(); }, () => {
+      if (tries < 5) setTimeout(() => { ruleQueue.push([id, tries + 1]); pumpRules(); }, 3000 * (tries + 1));
+      else { pending--; failed++; status(); }
+    }).finally(() => { ruleRunning--; pumpRules(); status(); });
+  }
+}
+function loadView() {
+  if (map.getZoom() < MIN_ZOOM) { status(); return; }
+  const b = map.getBounds();
+  const x0 = Math.floor(b.getWest() / CELL), x1 = Math.floor(b.getEast() / CELL), y0 = Math.floor(b.getSouth() / CELL), y1 = Math.floor(b.getNorth() / CELL);
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const k = x + ',' + y;
+    if (cells.has(k)) continue;
+    cells.set(k, loadBox(y * CELL, (y + 1) * CELL, x * CELL, (x + 1) * CELL).then(redrawSoon, err => { console.warn(err); cells.delete(k); failed++; }));
+  }
+  status();
+}
+
+// --- rules ---------------------------------------------------------------
+const allDay = ts => ts.some(t => t.time_of_day_start === '00:00' && ['23:59', '24:00'].includes(t.time_of_day_end) && (t.days_of_week || []).length === 7);
+const weekdayNoon = ts => ts.some(t => ['tue', 'wed', 'thu'].every(d => (t.days_of_week || []).includes(d)) && t.time_of_day_start <= '12:00' && '12:00' <= t.time_of_day_end);
+function kindOf(z) {
+  const got = new Set(); let sweep = false, any = false, waiting = false;
+  for (const id of z.curb_policy_ids) {
+    if (id.startsWith('50396405')) continue;
+    const p = policies.get(id);
+    if (!p) { waiting = true; continue; }
+    any = true;
+    const ts = p.time_spans || [];
+    for (const r of p.rules || []) {
+      const a = r.activity, pu = r.purposes || [], uc = (r.user_classes || []).map(u => u.toLowerCase());
+      if (a === 'no parking' || a === 'no stopping') {
+        if (allDay(ts)) got.add(pu.includes('driveway') ? 'driveway' : pu.includes('crosswalk') ? 'crosswalk' : 'red');
+        else if (!uc.length) sweep = true;
+      } else if (a === 'loading') {
+        if (uc.some(u => u.includes('transit'))) got.add('bus');
+        else if (uc.some(u => u === 'commercial' || u.includes('truck'))) got.add('yellow');
+        else if (uc.includes('passenger')) got.add('white');
+        else if (pu.some(x => x.includes('accessible')) || uc.some(u => u.includes('disab'))) got.add('blue');
+        else got.add('yellow');
+      } else if (a === 'parking') {
+        if (uc.some(u => u.includes('disab') || u.includes('accessible')) || pu.some(x => x.includes('accessible'))) got.add('blue');
+        else if (r.rate && weekdayNoon(ts)) got.add('metered');
+        else if (uc.includes('motorcycle')) got.add('motorcycle');
+        else if (r.max_stay || uc.some(u => u.includes('permit'))) got.add('limited');
+        else got.add('parking');
+      }
+    }
+  }
+  const k = ORDER.find(c => got.has(c));
+  return { kind: k || (waiting && !any ? 'unknown' : 'parking'), sweep };
+}
+function rulesHTML(z) {
+  const out = [];
+  for (const id of z.curb_policy_ids) {
+    const p = policies.get(id);
+    if (id.startsWith('50396405')) continue;
+    if (!p) { out.push(`<div class="rule muted">Rule ${esc(id.slice(0, 8))}: ${policies.has(id) ? 'loading or not found' : 'not asked'}</div>`); continue; }
+    const when = (p.time_spans || []).map(t => `${(t.days_of_week || []).join(' ')} ${t.time_of_day_start || ''}–${t.time_of_day_end || ''}`).join('; ') || 'any time';
+    for (const r of p.rules || []) {
+      const bits = [r.activity, (r.purposes || []).join(', '), (r.user_classes || []).join(', ')].filter(Boolean).join(' · ');
+      const rate = r.rate ? ' · ' + r.rate.map(x => '$' + (x.rate / 100).toFixed(2) + '/' + (x.rate_unit || 'hour')).join(', ') : '';
+      const stay = r.max_stay ? ` · max ${r.max_stay} ${r.max_stay_unit || 'min'}` : '';
+      out.push(`<div class="rule"><b>${esc(bits)}</b>${esc(rate + stay)}<br><span class="muted">${esc(when)} · priority ${esc(p.priority)}</span></div>`);
+    }
+  }
+  return out.join('');
+}
+
+// --- drawing -------------------------------------------------------------
+let redrawTimer = 0, lastFeats = [];
+function redrawSoon() { clearTimeout(redrawTimer); redrawTimer = setTimeout(redraw, 150); }
+const KX = 111320 * Math.cos(37.76 * Math.PI / 180), KY = 110950;
+const glen = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
+function redraw() {
+  const feats = [];
+  for (const z of zones.values()) {
+    const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
+    if (!c || c.length < 2) continue;
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: Math.round(glen(c)) } });
+  }
+  lastFeats = feats;
+  map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
+  legend(feats);
+  status();
+}
+function legend(feats) {
+  const b = map.getBounds(), n = {};
+  for (const f of feats) {
+    const p = f.geometry.coordinates[0];
+    if (b.contains(p)) n[f.properties.kind] = (n[f.properties.kind] || 0) + f.properties.len;
+  }
+  $('leg').innerHTML = KINDS.filter(k => n[k[0]]).map(([k, l, c]) =>
+    `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span>${esc(l)}</span><span class="num">${Math.round(n[k])} m</span></label>`).join('');
+}
+function status() {
+  if (!window.map) return;
+  const z = map.getZoom();
+  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs (zoom ${z.toFixed(1)}, need ${MIN_ZOOM}).`
+    : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} requests waiting` : '') + (pending ? ` · ${pending} rules loading` : '') + (failed ? ` · ${failed} failed` : '');
+}
+function filt() {
+  const f = ['!', ['in', ['get', 'kind'], ['literal', [...off]]]];
+  map.setFilter('curbs', f); map.setFilter('curbs-case', f);
+}
+function fixCreeks() {
+  try {
+    if (map.getLayer('water_stream')) map.setLayoutProperty('water_stream', 'visibility', 'none');
+    if (map.getLayer('water_river')) map.setFilter('water_river', ['all', ['!', ['in', 'Creek', ['coalesce', ['get', 'name'], '']]], ['!', ['in', 'Arroyo', ['coalesce', ['get', 'name'], '']]]]);
+    if (map.getLayer('water_waterway_label')) map.setFilter('water_waterway_label', ['all', ['!=', ['get', 'kind'], 'stream'], ['!', ['in', 'Creek', ['coalesce', ['get', 'name'], '']]], ['!', ['in', 'Arroyo', ['coalesce', ['get', 'name'], '']]]]);
+    for (const l of map.getStyle().layers) if (l.id.includes('shield')) map.setLayoutProperty(l.id, 'visibility', 'none');
+  } catch (e) { console.warn('[basemap fixes]', e); }
+}
+
+let map;
+(async () => {
+  let region = {};
+  try { region = await (await fetch(BASE + 'region.json')).json(); } catch (e) { console.warn('[region]', e); }
+  const key = region.basemap?.keys?.[location.origin] || DEFAULT_KEY;
+  const h = location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?[\d.]+)\/(-?[\d.]+)/);
+  map = window.map = new maplibregl.Map({
+    container: 'map', style: `https://api.protomaps.com/styles/v5/white/en.json?key=${key}`,
+    center: h ? [+h[3], +h[2]] : [-122.4185, 37.7614], zoom: h ? +h[1] : 17, hash: true, attributionControl: { compact: true },
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  const pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+  map.on('load', () => {
+    fixCreeks();
+    map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
+    map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'butt' }, paint: {
+      'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
+    map.on('mousemove', 'curbs', e => {
+      const f = e.features[0], z = zones.get(f.properties.id);
+      map.getCanvas().style.cursor = 'pointer';
+      pop.setLngLat(e.lngLat).setHTML(`<b>${esc(NAME[f.properties.kind])}</b> · ${f.properties.len} m` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') +
+        (f.properties.sweep ? '<br>Street sweeping too' : '') +
+        `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}</span>` + rulesHTML(z)).addTo(map);
+    });
+    map.on('mouseleave', 'curbs', () => { map.getCanvas().style.cursor = ''; pop.remove(); });
+    map.on('moveend', () => { loadView(); legend(lastFeats); });
+    $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
+    loadView();
+  });
+})();
+</script>
+</body>
+</html>
