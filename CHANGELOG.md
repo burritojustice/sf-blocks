@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.11
+- Curbs page: curbs load from zoom 16 (two areas at a time) to ask SFMTA for less, and a loading toast shows how many areas and rules are left and any 429s or other errors.
+
 ## 2026.12.04.10
 - Curbs page: imperial units by default with a metric switch; a wider highlight on the curb under the pointer, with curb hover from zoom 16; bikeshare as its own kind; residential permit (RPP) areas in popups and the street hover; rounded line ends.
 
