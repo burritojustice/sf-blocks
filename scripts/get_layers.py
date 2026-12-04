@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sf-blocks 2026.12.04.12: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
+# sf-blocks 2026.12.04.13: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
 """Build the boundary sets in data/boundaries/ from DataSF (or local files) for Joiner, Block Party and
 anything else that joins to San Francisco's areas.
 
@@ -794,6 +794,11 @@ def add_fields(layer, features):
             got = sums.get(js_str(f['properties'].get(roll['to'], '')).strip())
             if got:
                 f['properties'].update({n: as_number(round(v, 6)) for n, v in got.items()})
+    for name, d in (layer.get('lookup') or {}).items():     # a field looked up from another's value
+        for f in features:
+            v = d['values'].get(js_str(f['properties'].get(d['from'], '')))
+            if v is not None:
+                f['properties'][name] = v
     for name, d in (layer.get('derive') or {}).items():
         a, b = d['divide']
         for f in features:
