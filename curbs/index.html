@@ -27,7 +27,12 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 .leg .hd.on { color: var(--ink); font-weight: 600; }
 .leg .tot { border-top: 1px solid var(--line); padding-top: 3px; font-weight: 600; }
 #zoomin { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 18px; font-size: 13.5px; box-shadow: 0 2px 8px #0003; }
-@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } }
+#loading { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 3; background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 8px 14px; border-radius: 10px; font-size: 13px; box-shadow: 0 2px 10px #0003; display: flex; gap: 9px; align-items: center; max-width: calc(100% - 24px); }
+#loading .spin { width: 14px; height: 14px; flex: none; border: 2px solid #d6d9de; border-top-color: var(--ink); border-radius: 50%; animation: spin .8s linear infinite; }
+#loading .err { color: #b02525; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #loading .spin { animation: none; } }
+@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } #loading { bottom: 76px; } }
 .leg label { display: contents; cursor: pointer; }
 .leg input { margin: 0; }
 .sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
@@ -44,6 +49,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 <body>
 <div id="map"></div>
 <div id="zoomin" hidden>Zoom in to see curbs</div>
+<div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
   <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 16), or a street for stats.</div>
@@ -56,7 +62,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
     <button id="all">All</button><button id="none">None</button>
   </div>
   <div class="leg" id="leg"></div>
-  <p class="muted">Curbs load from zoom 15; hovering a curb works from zoom 16, streets at any zoom. Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
+  <p class="muted">Curbs load and hover from zoom 16; streets hover at any zoom. Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
 </div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -65,7 +71,7 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const HOVER_ZOOM = 16, MIN_ZOOM = 15, CELL = 0.004, CAP = 500, PARALLEL = 3;
+const HOVER_ZOOM = 16, MIN_ZOOM = 16, CELL = 0.004, CAP = 500, PARALLEL = 2;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 
 const KINDS = [
@@ -102,8 +108,12 @@ function pump() {
     fn().then(ok, no).finally(() => { running--; pump(); status(); });
   }
 }
+// HTTP trouble since the toast last went away, by status (mostly 429: SFMTA asking us to slow down).
+const trouble = {}; let boxWaits = 0;
 async function getJSON(url) {
-  const r = await fetch(url);
+  let r;
+  try { r = await fetch(url); } catch (e) { trouble.network = (trouble.network || 0) + 1; throw e; }
+  if (!r.ok) trouble[r.status] = (trouble[r.status] || 0) + 1;
   if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { status: r.status });
   const j = await r.json();
   return j.data ?? j;
@@ -111,7 +121,7 @@ async function getJSON(url) {
 async function loadBox(s, n, w, e, tries = 0) {
   let d;
   try { d = await job(() => getJSON(`${API}/zones?min_lat=${s.toFixed(5)}&max_lat=${n.toFixed(5)}&min_lng=${w.toFixed(5)}&max_lng=${e.toFixed(5)}`)); }
-  catch (err) { if (tries < 4) { await new Promise(r => setTimeout(r, 2500 * (tries + 1))); return loadBox(s, n, w, e, tries + 1); } throw err; }
+  catch (err) { if (tries < 4) { boxWaits++; status(); await new Promise(r => setTimeout(r, 2500 * (tries + 1))); boxWaits--; return loadBox(s, n, w, e, tries + 1); } throw err; }
   const list = d.zones || d;
   if (list.length >= CAP) {           // the API stops at 500: split and ask again
     const ms = (s + n) / 2, mw = (w + e) / 2;
@@ -365,8 +375,29 @@ function status() {
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
+  toast(running + queue.length + boxWaits, wait);
   $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs: zoom ${z.toFixed(1)} now, ${MIN_ZOOM} or closer needed.`
     : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rules loading` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
+}
+// The loading toast: shown while areas or rules are on their way (first load, or after panning somewhere new).
+let toastTimer = 0;
+function toast(areas, rules) {
+  const busy = areas > 0 || rules > 0 || (!streets && map.getZoom() >= MIN_ZOOM);
+  if (!busy) {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('loading').hidden = true; for (const k in trouble) delete trouble[k]; }, 600);
+    return;
+  }
+  clearTimeout(toastTimer);
+  const parts = [];
+  if (areas) parts.push(`${areas} area${areas === 1 ? '' : 's'}`);
+  if (rules) parts.push(`${rules} rule${rules === 1 ? '' : 's'}`);
+  if (!streets) parts.push('the street grid');
+  const slow = trouble[429], other = Object.entries(trouble).filter(([k]) => k !== '429').map(([k, n]) => `${k === 'network' ? 'network error' : 'HTTP ' + k} ×${n}`);
+  $('loading-text').innerHTML = `Loading curbs from SFMTA: ${parts.join(', ')} to go` +
+    (slow ? `<br><span class="err">SFMTA asked us to slow down ${slow} time${slow === 1 ? '' : 's'} (429); waiting and trying again.</span>` : '') +
+    (other.length ? `<br><span class="err">${esc(other.join(', '))}; trying again.</span>` : '');
+  $('loading').hidden = false;
 }
 function filt() {
   const f = ['!', ['in', ['get', 'kind'], ['literal', [...off]]]];
