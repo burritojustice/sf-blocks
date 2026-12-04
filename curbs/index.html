@@ -49,12 +49,13 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 </head>
 <body>
 <div id="map"></div>
-<div id="zoomin" hidden>Zoom in to level 16 to see curbs</div>
+<div id="zoomin" hidden>Zoom in to level 16.5 to see curbs</div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
-  <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 16), or a street for stats.</div>
+  <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
   <div id="status">Loading the map…</div>
+  <div id="visit" class="muted" hidden></div>
   <div class="row">
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street grid</button>
@@ -64,7 +65,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
     <button id="all">All</button><button id="none">None</button>
   </div>
   <div class="leg" id="leg"></div>
-  <p class="muted">Curbs load and hover from zoom 16; streets hover at any zoom. Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
+  <p class="muted">Curbs load from zoom 16.5 and hover from zoom 17; streets hover at any zoom; RPP letters from zoom 13. Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
 </div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -73,7 +74,7 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const HOVER_ZOOM = 16, MIN_ZOOM = 16, CELL = 0.004, CAP = 500, PARALLEL = 2;
+const HOVER_ZOOM = 17, MIN_ZOOM = 16.5, CELL = 0.004, CAP = 500, PARALLEL = 2;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 
 const KINDS = [
@@ -112,9 +113,16 @@ function pump() {
 }
 // HTTP trouble since the toast last went away, by status (mostly 429: SFMTA asking us to slow down).
 const trouble = {}; let boxWaits = 0;
+// Counts for this visit, shown under the status line: requests, 429s that reached the page, and the gateway's
+// own retries (it tries SFMTA up to 3 times on 429s and "not found" before answering).
+const visit = { req: 0, r429: 0, other: 0, gwRetries: 0 };
 async function getJSON(url) {
   let r;
-  try { r = await fetch(url); } catch (e) { trouble.network = (trouble.network || 0) + 1; throw e; }
+  visit.req++;
+  try { r = await fetch(url); } catch (e) { trouble.network = (trouble.network || 0) + 1; visit.other++; throw e; }
+  const tries = +r.headers.get('X-Gateway-Tries') || 1;
+  if (tries > 1) visit.gwRetries += tries - 1;
+  if (r.status === 429) visit.r429++; else if (!r.ok) visit.other++;
   if (!r.ok) trouble[r.status] = (trouble[r.status] || 0) + 1;
   if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { status: r.status });
   const j = await r.json();
@@ -379,6 +387,7 @@ function status() {
   if (z < MIN_ZOOM) $('zoomin').textContent = `Zoom in to level ${MIN_ZOOM} to see curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
+  visitLine();
   $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs: zoom ${z.toFixed(1)} now, ${MIN_ZOOM} or closer needed.`
     : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rule${wait === 1 ? '' : 's'} loading${stalled ? ' (waiting on SFMTA)' : ''}` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
 }
@@ -409,6 +418,12 @@ function toast(areas, rules) {
     (slow ? `<br><span class="err">SFMTA asked us to slow down ${slow} time${slow === 1 ? '' : 's'} (429); waiting and trying again.</span>` : '') +
     (other.length ? `<br><span class="err">${esc(other.join(', '))}; trying again.</span>` : '');
   $('loading').hidden = false;
+}
+function visitLine() {
+  if (!visit.req) return;
+  $('visit').hidden = false;
+  $('visit').textContent = `This visit: ${visit.req.toLocaleString()} requests to SFMTA · ${visit.r429.toLocaleString()} answered 429 (slow down)` +
+    (visit.other ? ` · ${visit.other.toLocaleString()} other errors` : '') + (visit.gwRetries ? ` · the gateway retried ${visit.gwRetries.toLocaleString()} more` : '');
 }
 function filt() {
   const f = ['!', ['in', ['get', 'kind'], ['literal', [...off]]]];

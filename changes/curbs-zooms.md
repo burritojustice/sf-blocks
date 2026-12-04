@@ -1,0 +1,1 @@
+- Curbs page: curbs load from zoom 16.5 and hover from zoom 17; this visit's requests, 429s and gateway retries show under the status line; the README has a table of what happens at each zoom.

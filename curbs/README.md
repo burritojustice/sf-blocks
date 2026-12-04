@@ -64,14 +64,25 @@ Imperial by default: curb zones in feet, streets in feet and yards, totals in mi
 
 The dashed lines are our streets (CNNs) from `data/streets.json`. Each zone is matched to the nearest street within 25 m running the same way (within 30°), and to a side named by compass from the street toward the curb: north, east, south or west. About 98% of zones match; the rest are too far from a centerline or at an angle to it.
 
-Hovering a curb works from zoom 16 (the curb under the pointer gets wider, with a dark edge); hovering a street works at any zoom. Hover a street for a bar for the whole street and one for each side: each kind's share of the side's length, "no zone" for the rest, and the parking spaces. Each kind's text is underlined in its curb color.
+Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with a dark edge); hovering a street works at any zoom. Hover a street for a bar for the whole street and one for each side: each kind's share of the side's length, "no zone" for the rest, and the parking spaces. Each kind's text is underlined in its curb color.
 
 ## How it loads
 
 - **Zones:** asked for in squares of 0.004°. The API stops at 500 zones per answer with no paging, so a full square is split in four and asked again.
-- **Zoom:** curbs load and hover from zoom 16. On a laptop screen that's about 2.3 × 1.5 km, around 10,000 zones in a dense area; below it a notice asks you to zoom in. Zoom 15 covers four times the area and drew too many 429s from SFMTA.
+- **Zoom:** what happens when:
+
+  | Zoom | What happens |
+  |---|---|
+  | any | Streets hover with their stats (for the zones loaded so far) |
+  | 13 and in | RPP area letters on each block |
+  | under 16.5 | Curbs already loaded stay drawn; a notice asks to zoom in to 16.5, with the current zoom; the legend says to zoom in |
+  | 16.5 and in | Curbs in view load, and the legend counts them. On a laptop screen that's about 1.6 × 1.1 km |
+  | 17 and in | Hovering a curb shows its rules (the curb gets wider) |
+
+  Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
+- **Counts:** under the status line, this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
 - **Loading toast:** while areas or rules are on their way (the first load, or after moving somewhere new), a see-through toast at the bottom says how many are left, and how many times SFMTA asked us to slow down (429) or answered with another error since the toast appeared. When only a few are left and nothing has arrived for 8 seconds (SFMTA can hold one rule for a long time), the toast goes and the status line keeps the count, marked "waiting on SFMTA". Zones are asked for two at a time.
-- **Zoom notice:** below zoom 16 a notice says to zoom in to level 16, with the current zoom.
+- **Zoom notice:** below zoom 16.5 a notice says to zoom in to level 16.5, with the current zoom.
 - **Rules:** `data/curbs/policies.json`, a saved copy, is read first, and only rules not in it are asked for live, two at a time, retried up to 7 times with a growing wait, since SFMTA rate-limits (429) and sometimes answers "not found". Popups say whether a rule is waiting, being retried or not found, and fill in as rules arrive. One rule, `50396405-…`, is on almost every zone and never loads, so it's skipped.
 - **Gateway:** the gateway caches zones for an hour and rules for a day, so the next person to look gets them quickly.
 - **Link:** the map's position is kept in the link (`#zoom/lat/lon`). `?gateway=<address>` uses another gateway.
