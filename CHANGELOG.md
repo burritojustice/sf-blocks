@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.7
+- Curbs page: curbs load from zoom 15 again; the legend adds a count of zones in view, sorts by length by default, and sorts by any column when its header is clicked (again to flip).
+
 ## 2026.12.04.6
 - Curbs page: in the street hover, each kind's text is underlined in its curb color; 🚗 favicon.
 
