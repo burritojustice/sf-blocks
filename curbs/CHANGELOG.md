@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#128)
+- Address search: an address or a street, from our streets' address ranges, with a pin where the range puts the address.
+
 ## 2026-12-04 (#127)
 - Parking spaces are estimated from length: pieces of the same kind that touch are joined into runs on each side of a street, one car per run of 3.8 m or more and one per 6.1 m after that. SFMTA's own counts round each short piece down to 0 (33rd Ave, Quintara to Rivera: 1 space before, 43 now). Metered runs keep SFMTA's count.
 
