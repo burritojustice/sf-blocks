@@ -2,6 +2,13 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#118)
+- Units: imperial by default (zones in feet, streets in feet and yards, totals in miles), with a button for metric.
+- The curb under the pointer gets wider with a dark edge; curb hover starts at zoom 16 (streets at any zoom).
+- Bikeshare is its own kind (pink), apart from "Parking, no limit".
+- Residential permit (RPP) areas in the zone popup and on each side in the street hover.
+- Rounded line ends; shorter intro text.
+
 ## 2026-12-04 (#117)
 - Driveways on a side of a block where everything else is red (or crosswalk) don't count as parking spaces: the west side of Tiffany Ave, alleys like Comerford St. The street hover says "driveways not counted" there.
 - Thinner color underlines in the street hover.

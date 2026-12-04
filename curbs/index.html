@@ -46,16 +46,17 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 <div id="zoomin" hidden>Zoom in to see curbs</div>
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
-  <div class="muted">Zones from SFMTA's Digital Curb API, read through our CORS gateway as you move the map. Colored by the main rule on a weekday at noon. Hover a curb for its rules, or a street for its two sides.</div>
+  <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 16), or a street for stats.</div>
   <div id="status">Loading the map…</div>
   <div class="row">
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street grid</button>
     <span class="sp"></span>
+    <button id="units" title="Switch units">ft · mi</button>
     <button id="all">All</button><button id="none">None</button>
   </div>
   <div class="leg" id="leg"></div>
-  <p class="muted">Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
+  <p class="muted">Curbs load from zoom 15; hovering a curb works from zoom 16, streets at any zoom. Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
 </div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -64,20 +65,29 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const MIN_ZOOM = 15, CELL = 0.004, CAP = 500, PARALLEL = 3;
+const HOVER_ZOOM = 16, MIN_ZOOM = 15, CELL = 0.004, CAP = 500, PARALLEL = 3;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 
 const KINDS = [
   ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
   ['crosswalk', 'Crosswalk', '#ADB5BD'], ['yellow', 'Yellow: loading', '#F2B705'], ['white', 'White: passengers', '#CED4DA'],
   ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit / permit', '#0CA678'],
-  ['motorcycle', 'Motorcycle', '#E8590C'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
+  ['motorcycle', 'Motorcycle', '#E8590C'], ['bikeshare', 'Bikeshare', '#F06595'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
 ];
 const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const KX = 111320 * Math.cos(37.76 * Math.PI / 180), KY = 110950;
 const toM = p => [p[0] * KX, p[1] * KY];
+// Units: imperial by default (localStorage curbs-units). Curb zones in feet, streets in feet and yards,
+// totals in miles (feet under a tenth of a mile); metric in meters and kilometers.
+let units = 'imperial';
+try { units = localStorage.getItem('curbs-units') || 'imperial'; } catch (e) {}
+const FT = 3.28084;
+const num = v => Math.round(v).toLocaleString();
+const fmtZone = m => units === 'metric' ? num(m) + ' m' : num(m * FT) + ' ft';
+const fmtStreet = m => units === 'metric' ? num(m) + ' m' : `${num(m * FT)} ft (${num(m * FT / 3)} yd)`;
+const fmtTotal = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : num(m) + ' m') : (m * FT >= 528 ? (m / 1609.344).toFixed(2) + ' mi' : num(m * FT) + ' ft');
 const lenOf = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
 
 const zones = new Map(), policies = new Map(), ruleState = new Map(), cells = new Map(), off = new Set();
@@ -145,6 +155,12 @@ function pumpRules() {
 }
 const allDay = ts => ts.some(t => t.time_of_day_start === '00:00' && ['23:59', '24:00'].includes(t.time_of_day_end) && (t.days_of_week || []).length === 7);
 const weekdayNoon = ts => ts.some(t => ['tue', 'wed', 'thu'].every(d => (t.days_of_week || []).includes(d)) && t.time_of_day_start <= '12:00' && '12:00' <= t.time_of_day_end);
+// Residential permit areas a zone's rules name ("residential permit z" → Z).
+function rppOf(z) {
+  const out = new Set();
+  for (const id of z.curb_policy_ids) for (const r of policies.get(id)?.rules || []) for (const u of r.user_classes || []) { const m = /^residential permit (\w+)$/i.exec(u); if (m) out.add(m[1].toUpperCase()); }
+  return out;
+}
 function kindOf(z) {
   const got = new Set(); let sweep = false, any = false, waiting = false;
   for (const id of z.curb_policy_ids) {
@@ -168,6 +184,7 @@ function kindOf(z) {
         if (uc.some(u => u.includes('disab') || u.includes('accessible')) || pu.some(x => x.includes('accessible'))) got.add('blue');
         else if (r.rate && r.rate.length && weekdayNoon(ts)) got.add('metered');
         else if (uc.includes('motorcycle')) got.add('motorcycle');
+        else if (uc.includes('bikeshare')) got.add('bikeshare');
         else if (r.max_stay || uc.some(u => u.includes('permit'))) got.add('limited');
         else got.add('parking');
       }
@@ -249,7 +266,8 @@ function streetHTML(cnn) {
   for (const z of zones.values()) {
     if (z._cnn !== cnn) continue;
     const { kind } = kindOf(z), L = lenOf(z.geometry.coordinates);
-    const v = sides[z._side] ||= { kinds: {}, spaces: 0, drive: 0, n: 0 };
+    const v = sides[z._side] ||= { kinds: {}, spaces: 0, drive: 0, n: 0, rpp: new Set() };
+    rppOf(z).forEach(x => v.rpp.add(x));
     v.nopark = noParkSides.has(cnn + ':' + z._side);
     v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
     if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
@@ -258,17 +276,17 @@ function streetHTML(cnn) {
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
-    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}${v.nopark ? ' · driveways not counted: the rest of this side is red' : ''}</span>
+    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}${v.nopark ? ' · driveways not counted: the rest of this side is red' : ''}${v.rpp.size ? ` · RPP ${[...v.rpp].sort().join(', ')}` : ''}</span>
       <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
       <div class="muted">${parts.map(([c, m]) => `<span class="ul" style="text-decoration-color:${c === 'none' ? '#c9cdd4' : COLOR[c]}">${esc(c === 'none' ? 'no zone' : NAME[c])} ${pct(m / T * 100)}</span>`).join(' · ')}</div></div>`;
   };
   const names = Object.keys(sides).sort();
   // each side's curb is about the street's length; the whole street is both sides together
   const sideT = k => Math.max(s.len, Object.values(sides[k].kinds).reduce((a, b) => a + b, 0));
-  const all = { kinds: {}, spaces: 0, drive: 0, n: 0 };
-  for (const k of names) { const v = sides[k]; all.spaces += v.spaces; all.drive += v.drive; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
+  const all = { kinds: {}, spaces: 0, drive: 0, n: 0, rpp: new Set() };
+  for (const k of names) { const v = sides[k]; v.rpp.forEach(x => all.rpp.add(x)); all.spaces += v.spaces; all.drive += v.drive; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
-  return `<b>${esc(s.name)}</b> · ${Math.round(s.len)} m<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
+  return `<b>${esc(s.name)}</b> · ${fmtStreet(s.len)}<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
 }
 
@@ -333,15 +351,14 @@ function legend() {
   }
   const total = Object.values(m).reduce((a, x) => a + x, 0), count = Object.values(sp).reduce((a, x) => a + x, 0);
   const cnt = k => sp[k] == null ? null : Math.round(sp[k]);
-  const fmt = v => v >= 10000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v).toLocaleString() + ' m';
   const rows = KINDS.filter(k => m[k[0]]);
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
   const hd = (k, label, cls = '') => `<span class="hd ${cls}${sortBy === k ? ' on' : ''}" data-sort="${k}" title="Sort">${label}${sortBy === k ? (sortDir < 0 ? ' ▾' : ' ▴') : ''}</span>`;
   $('leg').innerHTML = (total ? '<span></span><span></span>' + hd('name', 'Kind') + hd('n', 'Spaces', 'num') + hd('len', 'Length', 'num') + hd('share', 'Share', 'num') : '') +
     rows.map(([k, l, c]) =>
-      `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="num">${cnt(k) == null ? '–' : cnt(k).toLocaleString()}</span><span class="num">${fmt(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
-    (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot">${Math.round(count).toLocaleString()}</span><span class="num tot">${fmt(total)}</span><span class="num tot">100%</span>` : '');
+      `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="num">${cnt(k) == null ? '–' : cnt(k).toLocaleString()}</span><span class="num">${fmtTotal(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
+    (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot">${Math.round(count).toLocaleString()}</span><span class="num tot">${fmtTotal(total)}</span><span class="num tot">100%</span>` : '');
 }
 function status() {
   if (!map) return;
@@ -366,9 +383,9 @@ function fixBasemap() {
 const setPressed = (id, on) => $(id).setAttribute('aria-pressed', String(on));
 function zoneHTML(id) {
   const z = zones.get(id); if (!z) return '';
-  const { kind, sweep } = kindOf(z), len = Math.round(lenOf(z.geometry.coordinates));
+  const { kind, sweep } = kindOf(z), len = lenOf(z.geometry.coordinates), rpp = [...rppOf(z)];
   const s = streets && z._cnn != null && streets.get(z._cnn);
-  return `<b>${esc(NAME[kind])}</b> · ${len} m` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') +
+  return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
     (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + '</span>' + rulesHTML(z);
 }
@@ -398,10 +415,15 @@ function refreshPopup() {
     map.addLayer({ id: 'streets-hl', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.5, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 6] } });
     map.addLayer({ id: 'streets-hit', type: 'line', source: 'streets', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 30] } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
-    map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
+    map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
+    map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
+    // the curb under the pointer: wider, with a dark edge
+    map.addLayer({ id: 'curbs-hover-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
+    map.addLayer({ id: 'curbs-hover', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
     map.on('mousemove', e => {
-      const z = map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
+      const z = map.getZoom() >= HOVER_ZOOM && map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
+      const hf = ['==', ['get', 'id'], z ? z.properties.id : ''];
+      map.setFilter('curbs-hover', hf); map.setFilter('curbs-hover-case', hf);
       const st = !z && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
@@ -410,11 +432,14 @@ function refreshPopup() {
       else { popWhat = null; pop.remove(); }
       map.getCanvas().style.cursor = z || st ? 'pointer' : '';
     });
-    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); });
+    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
     $('leg').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (!h) return; const k = h.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } legend(); });
+    const unitLabel = () => { $('units').textContent = units === 'metric' ? 'm · km' : 'ft · mi'; };
+    unitLabel();
+    $('units').onclick = () => { units = units === 'metric' ? 'imperial' : 'metric'; try { localStorage.setItem('curbs-units', units); } catch (e) {} unitLabel(); legend(); refreshPopup(); };
     $('all').onclick = () => { off.clear(); filt(); legend(); };
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
