@@ -240,28 +240,32 @@ function placeZone(z) {
   const deg = (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360;
   z._cnn = best.cnn; z._side = ['north', 'east', 'south', 'west'][Math.round(deg / 90) % 4];
 }
-const PARKING = new Set(['metered', 'limited', 'parking', 'motorcycle']);
+// Kinds whose spaces count as parking: SFMTA's num_spaces on metered, time-limited, unrestricted, motorcycle and
+// accessible zones. Driveways are counted on their own: SFMTA gives them spaces too (about one per 5.75 m),
+// and in San Francisco a car can park across its own household's driveway.
+const PARKING = new Set(['metered', 'limited', 'parking', 'motorcycle', 'blue']);
 function streetHTML(cnn) {
   const s = streets.get(cnn), sides = {};
   for (const z of zones.values()) {
     if (z._cnn !== cnn) continue;
     const { kind } = kindOf(z), L = lenOf(z.geometry.coordinates);
-    const v = sides[z._side] ||= { kinds: {}, spaces: 0, n: 0 };
+    const v = sides[z._side] ||= { kinds: {}, spaces: 0, drive: 0, n: 0 };
     v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
     if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
+    else if (kind === 'driveway') v.drive += z.num_spaces || 0;
   }
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
-    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces</span>
+    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}</span>
       <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
       <div class="muted">${parts.map(([c, m]) => `<span class="ul" style="text-decoration-color:${c === 'none' ? '#c9cdd4' : COLOR[c]}">${esc(c === 'none' ? 'no zone' : NAME[c])} ${pct(m / T * 100)}</span>`).join(' · ')}</div></div>`;
   };
   const names = Object.keys(sides).sort();
   // each side's curb is about the street's length; the whole street is both sides together
   const sideT = k => Math.max(s.len, Object.values(sides[k].kinds).reduce((a, b) => a + b, 0));
-  const all = { kinds: {}, spaces: 0, n: 0 };
-  for (const k of names) { const v = sides[k]; all.spaces += v.spaces; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
+  const all = { kinds: {}, spaces: 0, drive: 0, n: 0 };
+  for (const k of names) { const v = sides[k]; all.spaces += v.spaces; all.drive += v.drive; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${Math.round(s.len)} m<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
@@ -275,7 +279,7 @@ function redraw() {
   for (const z of zones.values()) {
     const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
     if (!c || c.length < 2) continue;
-    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: Math.round(lenOf(c)) } });
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: z.num_spaces || 0 } });
   }
   lastFeats = feats;
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
@@ -302,21 +306,26 @@ const pct = v => v > 0 && v < 1 ? '<1%' : Math.round(v) + '%';
 let sortBy = 'len', sortDir = -1;
 function legend() {
   if (map.getZoom() < MIN_ZOOM) { $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
-  const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, cnt = {};
+  const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, sp = {};
   for (const f of lastFeats) {
     const L = clippedLen(f.geometry.coordinates, w, so, e, n);
-    if (L > 0) { const k = f.properties.kind; m[k] = (m[k] || 0) + L; cnt[k] = (cnt[k] || 0) + 1; }
+    if (L <= 0) continue;
+    const k = f.properties.kind;
+    m[k] = (m[k] || 0) + L;
+    // a zone partly in view counts that part of its spaces
+    if (PARKING.has(k) || k === 'driveway') sp[k] = (sp[k] || 0) + (f.properties.spaces || 0) * Math.min(1, L / Math.max(f.properties.len, 0.1));
   }
-  const total = Object.values(m).reduce((a, x) => a + x, 0), count = Object.values(cnt).reduce((a, x) => a + x, 0);
+  const total = Object.values(m).reduce((a, x) => a + x, 0), count = Object.values(sp).reduce((a, x) => a + x, 0);
+  const cnt = k => sp[k] == null ? null : Math.round(sp[k]);
   const fmt = v => v >= 10000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v).toLocaleString() + ' m';
   const rows = KINDS.filter(k => m[k[0]]);
-  const key = { name: k => k[1], n: k => cnt[k[0]], len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
+  const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
   const hd = (k, label, cls = '') => `<span class="hd ${cls}${sortBy === k ? ' on' : ''}" data-sort="${k}" title="Sort">${label}${sortBy === k ? (sortDir < 0 ? ' ▾' : ' ▴') : ''}</span>`;
-  $('leg').innerHTML = (total ? '<span></span><span></span>' + hd('name', 'Kind') + hd('n', 'Zones', 'num') + hd('len', 'Length', 'num') + hd('share', 'Share', 'num') : '') +
+  $('leg').innerHTML = (total ? '<span></span><span></span>' + hd('name', 'Kind') + hd('n', 'Spaces', 'num') + hd('len', 'Length', 'num') + hd('share', 'Share', 'num') : '') +
     rows.map(([k, l, c]) =>
-      `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="num">${cnt[k].toLocaleString()}</span><span class="num">${fmt(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
-    (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot">${count.toLocaleString()}</span><span class="num tot">${fmt(total)}</span><span class="num tot">100%</span>` : '');
+      `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="num">${cnt(k) == null ? '–' : cnt(k).toLocaleString()}</span><span class="num">${fmt(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
+    (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot">${Math.round(count).toLocaleString()}</span><span class="num tot">${fmt(total)}</span><span class="num tot">100%</span>` : '');
 }
 function status() {
   if (!map) return;

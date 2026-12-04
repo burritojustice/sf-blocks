@@ -1,0 +1,1 @@
+- Curbs page: the legend's zone count is now **Spaces** (SFMTA's spaces for the part of each zone in view, on parking kinds and driveways); the street hover lists driveway spaces on their own. New `curbs/README.md` (what a zone is, the kinds, the legend, streets, how it loads) and `curbs/CHANGELOG.md`.
