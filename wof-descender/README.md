@@ -91,6 +91,8 @@ python3 wof-descender/descender.py --serve
 { "proxy": "https://wof-descender.<your-account>.workers.dev" }
 ```
 
+It's deployed at https://wof-descender.hubgit-534.workers.dev (2026-12-04), and `descender.json` points to it.
+
 The Worker only passes on GET requests for `/id/<id>/descendants`, `/id/<id>/descendants/facets` and `/id/<id>/spr`, and caches answers for a day. Until a proxy is set, the hosted page explains this and gives the script command instead.
 
 ## Files
