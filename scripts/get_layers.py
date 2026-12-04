@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sf-blocks 2026.12.01.5: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
+# sf-blocks 2026.12.04.12: master copy, ported from civic-joy-fund/joiner's scripts/get_layers.mjs (v42).
 """Build the boundary sets in data/boundaries/ from DataSF (or local files) for Joiner, Block Party and
 anything else that joins to San Francisco's areas.
 
