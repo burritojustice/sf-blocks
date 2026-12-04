@@ -38,13 +38,13 @@ Each zone is colored by its main rule **on a weekday at noon**. When a zone has 
 
 A part-time no-parking rule with no user classes is read as **street sweeping**: it doesn't change the color, and the zone's popup says "Street sweeping too".
 
-Every driveway in the city has the same rule (no parking, all day, purpose "driveway"), so the data can't tell a driveway a household can park across from one that's signed "No parking, driveway".
+Every driveway in the city has the same rule (no parking, all day, purpose "driveway"), so the data can't tell a driveway a household can park across from one that's signed "No parking, driveway". So the page uses its surroundings: **when everything else on that side of the block is red** (red or crosswalk, with at least some red), its driveways are taken as not parking, and their spaces aren't counted. That covers the west side of Tiffany Ave and alleys like Comerford St; citywide it's about 1,575 of the 19,865 block sides with driveways. The street hover says "driveways not counted" on those sides.
 
 ## The legend
 
 The legend counts the curb zones **in the map view**. Each zone is clipped at the edges of the map and only the part inside counts. Curb with no zone isn't counted.
 
-- **Spaces:** SFMTA's `num_spaces`, for the part of each zone in view, on parking kinds (metered, time limit or permit, unrestricted, motorcycle, accessible) and on driveways. Driveways get spaces from SFMTA too, and in San Francisco a car can park across its own household's driveway, so they're listed but kept separate in the street hover ("across driveways"). Loading, bus, red and crosswalk zones show "–".
+- **Spaces:** SFMTA's `num_spaces`, for the part of each zone in view, on parking kinds (metered, time limit or permit, unrestricted, motorcycle, accessible) and on driveways. Driveways get spaces from SFMTA too, and in San Francisco a car can park across its own household's driveway, so they're listed but kept separate in the street hover ("across driveways"), except on sides where everything else is red (see above). Loading, bus, red and crosswalk zones show "–".
 - **Length:** meters of curb in view.
 - **Share:** that kind's part of all the zone length in view.
 

@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#117)
+- Driveways on a side of a block where everything else is red (or crosswalk) don't count as parking spaces: the west side of Tiffany Ave, alleys like Comerford St. The street hover says "driveways not counted" there.
+- Thinner color underlines in the street hover.
+
 ## 2026-12-04 (#116)
 - Legend: **Spaces** replaces the zone count: SFMTA's `num_spaces` for the part of each zone in view, on parking kinds and driveways. Loading, bus, red and crosswalk show "–". Sorting by it works as before.
 - Street hover: driveway spaces are listed on their own ("across driveways"), and accessible spaces count as parking.
