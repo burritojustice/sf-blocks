@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.16
+- Curbs page: curbs load from zoom 16.5 and hover from zoom 17; this visit's requests, 429s and gateway retries show under the status line; the README has a table of what happens at each zoom.
+
 ## 2026.12.04.15
 - Curbs page: an RPP areas button (on by default) letters each block with its residential permit area, in SFMTA's color, from `data/layers/rpp_labels.geojson`.
 
