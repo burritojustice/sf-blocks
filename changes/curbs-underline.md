@@ -1,1 +1,0 @@
-- Curbs page: in the street hover, each kind's text is underlined in its curb color; 🚗 favicon.

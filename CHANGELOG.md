@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.6
+- Curbs page: in the street hover, each kind's text is underlined in its curb color; 🚗 favicon.
+
 ## 2026.12.04.5
 - Curbs page: the legend now counts exactly the part of each curb zone inside the map view (clipped at its edges), with a total row and aligned columns; hovering a street shows the whole street as well as each side; curbs load from zoom 16, with a "Zoom in" notice over the map below that.
 
