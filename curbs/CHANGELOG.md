@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#121)
+- Curbs load from zoom 16 again, two areas at a time, to ask SFMTA for less.
+- A loading toast with how many areas and rules are left, and how many 429s or other errors came back while loading.
+
 ## 2026-12-04 (#118)
 - Units: imperial by default (zones in feet, streets in feet and yards, totals in miles), with a button for metric.
 - The curb under the pointer gets wider with a dark edge; curb hover starts at zoom 16 (streets at any zoom).

@@ -1,0 +1,1 @@
+- Curbs page: curbs load from zoom 16 (two areas at a time) to ask SFMTA for less, and a loading toast shows how many areas and rules are left and any 429s or other errors.

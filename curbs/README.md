@@ -69,7 +69,8 @@ Hovering a curb works from zoom 16 (the curb under the pointer gets wider, with 
 ## How it loads
 
 - **Zones:** asked for in squares of 0.004°. The API stops at 500 zones per answer with no paging, so a full square is split in four and asked again.
-- **Zoom:** curbs load from zoom 15. On a laptop screen that's about 4.5 × 3 km, up to tens of thousands of zones in a dense area; below it a notice asks you to zoom in.
+- **Zoom:** curbs load and hover from zoom 16. On a laptop screen that's about 2.3 × 1.5 km, around 10,000 zones in a dense area; below it a notice asks you to zoom in. Zoom 15 covers four times the area and drew too many 429s from SFMTA.
+- **Loading toast:** while areas or rules are on their way (the first load, or after moving somewhere new), a toast at the bottom says how many are left, and how many times SFMTA asked us to slow down (429) or answered with another error since the toast appeared. Zones are asked for two at a time.
 - **Rules:** `data/curbs/policies.json`, a saved copy, is read first, and only rules not in it are asked for live, two at a time, retried up to 7 times with a growing wait, since SFMTA rate-limits (429) and sometimes answers "not found". Popups say whether a rule is waiting, being retried or not found, and fill in as rules arrive. One rule, `50396405-…`, is on almost every zone and never loads, so it's skipped.
 - **Gateway:** the gateway caches zones for an hour and rules for a day, so the next person to look gets them quickly.
 - **Link:** the map's position is kept in the link (`#zoom/lat/lon`). `?gateway=<address>` uses another gateway.
