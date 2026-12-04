@@ -96,6 +96,11 @@ LAYER_INFO = {
     # basemap's water color, both over the 1850s water
     'shoreline_marsh': {'label': 'Mission Bay marsh, 1850s', 'category': 'kind', 'name': 'kind', 'draw': 'marsh',
                         'colors': {'marsh': '#7A7A3A', 'water': '#1C7ED6'}},
+    # boundary sets listed here too, read from data/boundaries/ (built by get_layers.py), so apps can show them
+    'rpp_areas': {'label': 'Residential permit areas', 'name': 'rppeligib', 'path': '../boundaries/rpp_areas.geojson',
+                  'title': 'Residential Parking Permit Eligibility Parcels (areas, streets filled)', 'dataset': 'i886-hxz9', 'page': 'https://data.sf.gov/d/i886-hxz9'},
+    'rpp_blocks': {'label': 'Residential permit areas by block', 'name': 'rppeligib', 'path': '../boundaries/rpp_blocks.geojson',
+                   'title': 'Residential Parking Permit Eligibility Parcels (lots merged by area and block)', 'dataset': 'i886-hxz9', 'page': 'https://data.sf.gov/d/i886-hxz9'},
 }
 
 
@@ -116,7 +121,7 @@ def write_index():
     list them without knowing them (Joiner's Layers menu). Same shape as data/tiles/index.json's entries."""
     layers = []
     for key, info in LAYER_INFO.items():
-        p = OUT / f'{key}.geojson'
+        p = (OUT / info['path']).resolve() if info.get('path') else OUT / f'{key}.geojson'
         if not p.exists():
             continue
         d = json.loads(p.read_text())
@@ -130,11 +135,12 @@ def write_index():
                 t = 'number' if isinstance(v, (int, float)) and not isinstance(v, bool) else 'text'
                 if fields.get(k) != 'text':
                     fields[k] = t
-        layers.append({'id': key, 'label': info['label'], 'file': p.name, 'format': 'geojson',
+        layers.append({'id': key, 'label': info['label'], 'file': info.get('path') or p.name, 'format': 'geojson',
                        'geometry': kinds[0] if len(kinds) == 1 else kinds, 'features': len(feats), 'bytes': p.stat().st_size,
                        'fields': fields, 'category': info.get('category'), 'name': info.get('name'),
                        'categories': cats(feats, info.get('category')), 'colors': info.get('colors'), 'draw': info.get('draw'),
-                       'title': src.get('title'), 'dataset': src.get('id'), 'page': src.get('url'), 'data_as_of': src.get('data_as_of')})
+                       'title': src.get('title') or info.get('title'), 'dataset': src.get('id') or info.get('dataset'),
+                       'page': src.get('url') or info.get('page'), 'data_as_of': src.get('data_as_of')})
         if info.get('roles'):
             layers[-1]['roles'] = info['roles']   # colors by a line's role (the shoreline's marsh edge and water edge)
     out = OUT / 'index.json'

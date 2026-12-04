@@ -459,6 +459,76 @@
       "retrieved": "2026-11-06"
     },
     {
+      "id": "rpp_blocks",
+      "label": "RPP Areas by Block",
+      "short": "RPP by Block",
+      "tab": "Other",
+      "file": "rpp_blocks.geojson",
+      "key": "rpp_block",
+      "name": "rpp_block",
+      "nameTemplate": "Area {rppeligib}, block {block_num}",
+      "labelTemplate": "{rppeligib}",
+      "dissolveBy": "rpp_block",
+      "count": 2039,
+      "bbox": [
+        -122.4867,
+        37.70805,
+        -122.3877,
+        37.80667
+      ],
+      "extent": [
+        -122.4867,
+        37.70805,
+        -122.3877,
+        37.80667
+      ],
+      "bytes": 1246078,
+      "dataset": "i886-hxz9",
+      "page": "https://data.sf.gov/d/i886-hxz9",
+      "source": "https://data.sf.gov/resource/i886-hxz9.geojson?%24select=rppeligib+%7C%7C+%27%7C%27+%7C%7C+block_num+as+rpp_block%2C+rppeligib%2C+block_num%2C+shape&%24where=rppeligib+IS+NOT+NULL&%24order=%3Aid&%24limit=50000&%24offset=0",
+      "retrieved": "2026-12-04"
+    },
+    {
+      "id": "rpp_areas",
+      "label": "Residential Parking Permit Areas",
+      "short": "RPP Areas",
+      "tab": "Other",
+      "file": "rpp_areas.geojson",
+      "key": "rppeligib",
+      "name": "rppeligib",
+      "nameTemplate": "RPP Area {rppeligib}",
+      "labelTemplate": "{rppeligib}",
+      "match": {
+        "stripPrefix": "^(rpp|residential permit|permit|area|zone)\\s*(area|zone)?\\s*",
+        "caseInsensitive": true
+      },
+      "dissolve": {
+        "from": "rpp_blocks",
+        "by": "rppeligib"
+      },
+      "closeGaps": {
+        "meters": 30,
+        "cell": 4
+      },
+      "count": 32,
+      "bbox": [
+        -122.48668,
+        37.70806,
+        -122.38769,
+        37.80667
+      ],
+      "extent": [
+        -122.48668,
+        37.70806,
+        -122.38769,
+        37.80667
+      ],
+      "bytes": 241987,
+      "page": "https://data.sf.gov/d/i886-hxz9",
+      "source": "rpp_blocks merged by rppeligib, gaps up to 30 m closed",
+      "retrieved": "2026-12-04"
+    },
+    {
       "id": "cultural_districts",
       "label": "Cultural Districts (10)",
       "short": "Cultural Districts",
