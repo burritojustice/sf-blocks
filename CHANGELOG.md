@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.20
+- Curbs page: driveways are counted as curb cuts (one per driveway, a wide one as two) in the street hover and legend, and left out of the legend's parking total; address search asks which street when the number is on both (27th St or 27th Ave).
+
 ## 2026.12.04.19
 - Curbs page: the street hover says "about N parking spaces" and "+N across driveways" (tooltips explain both) and keeps each figure on one line; the README explains how zones and spaces are counted.
 

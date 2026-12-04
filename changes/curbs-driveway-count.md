@@ -1,1 +1,0 @@
-- Curbs page: driveways are counted as curb cuts (one per driveway, a wide one as two) in the street hover and legend, and left out of the legend's parking total; address search asks which street when the number is on both (27th St or 27th Ave).
