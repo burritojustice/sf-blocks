@@ -60,7 +60,7 @@ A zone's popup, and each side in the street hover, names the **residential permi
 
 Parking kinds: metered, time limit or permit, unrestricted, motorcycle, accessible. Loading, bus, red and crosswalk zones have no spaces ("–").
 
-**Across driveways** ("+2 across driveways" in the street hover) is SFMTA's own count of spaces on driveway zones. In San Francisco a household can park across its own driveway, so these exist, but only for that house; they're listed apart and not added to the parking spaces. On a side of a block where everything else is red (or crosswalk), driveways count 0: the west side of Tiffany Ave, alleys like Comerford St.
+**Driveways** ("11 driveways" in the street hover; the legend's Spaces for Driveway) are counted from the driveway zones: on each side, touching driveway pieces are joined, and each joined stretch is one driveway, or more for a wide one (one per 4.5 m, rounded: a 9 m pair of neighbors' driveways counts as two). In San Francisco a household can park across its own driveway, so each driveway is one more car for that house; they're listed apart and not added to the parking spaces. SFMTA's own space count on driveways is 0 for 80% of them, so it isn't used. On a side of a block where everything else is red (or crosswalk), driveways count 0: the west side of Tiffany Ave, alleys like Comerford St.
 
 Zones not matched to a street (about 2%) keep SFMTA's count. The street hover says "about" for that reason: it's an estimate from lengths, not a count of painted or signed spaces.
 
@@ -68,7 +68,7 @@ Zones not matched to a street (about 2%) keep SFMTA's count. The street hover sa
 
 The legend counts the curb zones **in the map view**. Each zone is clipped at the edges of the map and only the part inside counts. Curb with no zone isn't counted.
 
-- **Spaces:** our estimate of parking spaces in view (see [Zones and spaces](#zones-and-spaces-whats-counted)); "–" for kinds that aren't parking. Driveways show SFMTA's count across driveways.
+- **Spaces:** our estimate of parking spaces in view (see [Zones and spaces](#zones-and-spaces-whats-counted)); "–" for kinds that aren't parking. For Driveway it's the number of driveways in view, which the total row leaves out.
 - **Length:** meters of curb in view.
 - **Share:** that kind's part of all the zone length in view.
 
@@ -76,7 +76,7 @@ It sorts by length, longest first. Click a header to sort by that column, and ag
 
 ## Address search
 
-The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
+The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. When the number is on more than one street with that name and no St or Ave was typed ("383 27th": 27th St and 27th Ave), it asks which. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
 
 ## Units
 
