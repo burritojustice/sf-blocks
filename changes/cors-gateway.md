@@ -1,0 +1,2 @@
+- New CORS gateway (`gateway/`), a Cloudflare Worker at https://cors.hubgit-534.workers.dev that lets our pages read listed APIs that don't send CORS headers: SFMTA's Digital Curb and the WOF Spelunker for now.
+- New test page `curbs/`: SFMTA's curb zones loaded live through the gateway as you move the map, colored by their main rule, with the rules on hover.
