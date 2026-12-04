@@ -1,1 +1,0 @@
-- Curbs page: the street hover says "about N parking spaces" and "+N across driveways" (tooltips explain both) and keeps each figure on one line; the README explains how zones and spaces are counted.

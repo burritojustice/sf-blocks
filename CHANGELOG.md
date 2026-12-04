@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.19
+- Curbs page: the street hover says "about N parking spaces" and "+N across driveways" (tooltips explain both) and keeps each figure on one line; the README explains how zones and spaces are counted.
+
 ## 2026.12.04.18
 - Curbs page: address search (an address or a street), placed from our street blocks' address ranges, with a pin.
 
