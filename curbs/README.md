@@ -46,11 +46,29 @@ SFMTA's data has no colors; the page picks them, following the city's curb paint
 
 A zone's popup, and each side in the street hover, names the **residential permit (RPP) areas** its rules name ("residential permit z" is area Z). The **RPP areas** button letters each block with its area, in the color SFMTA's RPP map uses (from sf-blocks' `data/layers/rpp_labels.geojson`, built from DataSF's RPP parcels), from zoom 13.
 
+## Zones and spaces: what's counted
+
+**Zones** are SFMTA's: one per stretch of curb with the same rules, counted as SFMTA publishes them. A street's zone count mostly says how broken up its curb is (every driveway is a zone), not how much parking it has.
+
+**Parking spaces** are our estimate, because SFMTA's own count (`num_spaces`) is made for each zone on its own and rounded down. Curbs are cut into short pieces between driveways, so on a block like 33rd Ave in the Outer Sunset (3 to 4 m driveways with 4 to 5 m of curb between them) SFMTA counts most pieces as 0 spaces, though a car parks in each gap. So, on each side of a street:
+
+1. Each zone is matched to a street (CNN) and a side, and placed along the street.
+2. Zones of the same parking kind that touch (within 1.5 m) are joined into one stretch.
+3. A stretch of **3.8 m or more holds one car**, and one more per **6.1 m** (about 20 ft) after that: floor((length + 1) / 6.1), at least 1. (3.8 m rather than 4, since SFMTA's whole-meter pieces measure a hair under 4 m on the map.)
+4. **Metered** stretches keep SFMTA's count instead, which is one per meter.
+5. The stretch's spaces are shared back to its zones by length, so a zone half in the map view counts half.
+
+Parking kinds: metered, time limit or permit, unrestricted, motorcycle, accessible. Loading, bus, red and crosswalk zones have no spaces ("–").
+
+**Across driveways** ("+2 across driveways" in the street hover) is SFMTA's own count of spaces on driveway zones. In San Francisco a household can park across its own driveway, so these exist, but only for that house; they're listed apart and not added to the parking spaces. On a side of a block where everything else is red (or crosswalk), driveways count 0: the west side of Tiffany Ave, alleys like Comerford St.
+
+Zones not matched to a street (about 2%) keep SFMTA's count. The street hover says "about" for that reason: it's an estimate from lengths, not a count of painted or signed spaces.
+
 ## The legend
 
 The legend counts the curb zones **in the map view**. Each zone is clipped at the edges of the map and only the part inside counts. Curb with no zone isn't counted.
 
-- **Spaces:** an estimate, from the zones' lengths. SFMTA counts each zone's spaces on its own, rounding down, and splits curbs into short pieces between driveways (on 33rd Ave in the Outer Sunset, 3 to 4 m driveways with 4 to 5 m of curb between them, each counted 0). So on each side of a street, pieces of the same kind that touch (within 1.5 m) are joined into runs, and a run of 3.8 m or more holds one car, plus one per 6.1 m (about 20 ft) after that: floor((length + 1) / 6.1), at least 1. Metered runs keep SFMTA's count (one per meter). Driveways keep SFMTA's count. Zones not matched to a street keep SFMTA's count. Counted on parking kinds (metered, time limit or permit, unrestricted, motorcycle, accessible) and on driveways; loading, bus, red and crosswalk zones show "–".
+- **Spaces:** our estimate of parking spaces in view (see [Zones and spaces](#zones-and-spaces-whats-counted)); "–" for kinds that aren't parking. Driveways show SFMTA's count across driveways.
 - **Length:** meters of curb in view.
 - **Share:** that kind's part of all the zone length in view.
 
