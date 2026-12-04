@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.04.4
+- Curbs page: satellite view, All / None buttons and shares in the legend, and our street grid: each zone is matched to a CNN and side (north, south, east or west), and hovering a street shows each side's share of each kind and its parking spaces. Rule popups now say whether a rule is waiting, being retried or not found, and update as rules arrive.
+- New `data/curbs/policies.json`: a saved copy of 5,589 SFMTA curb rules (of about 17,000), trimmed to priority, rules and times, so the curbs page only asks SFMTA for the rest. Replaced by the weekly curb pull (#108).
+
 ## 2026.12.04.3
 - New CORS gateway (`gateway/`), a Cloudflare Worker at https://cors.hubgit-534.workers.dev that lets our pages read listed APIs that don't send CORS headers: SFMTA's Digital Curb and the WOF Spelunker for now.
 - New test page `curbs/`: SFMTA's curb zones loaded live through the gateway as you move the map, colored by their main rule, with the rules on hover.
