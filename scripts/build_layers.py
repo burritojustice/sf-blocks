@@ -68,6 +68,10 @@ SOURCES = {
     'lands': {'title': 'City Lands', 'id': 'gtnh-hgvs', 'format': 'GeoJSON',
               'url': 'https://data.sf.gov/City-Infrastructure/City-Lands/gtnh-hgvs/about_data',
               'also': ['city_lands', 'citylands']},
+    # a label point in the middle of each piece of each RPP area's block (data/boundaries/rpp_blocks.geojson,
+    # built by get_layers.py), so maps can letter the areas without loading the shapes
+    'rpp_labels': {'title': 'Residential Parking Permit Eligibility Parcels (label points)', 'id': None, 'format': 'GeoJSON',
+                   'url': 'https://data.sf.gov/d/i886-hxz9', 'also': [], 'path': 'data/boundaries/rpp_blocks.geojson'},
     'health': {'title': 'Health Care Facilities', 'id': 'jhsu-2pka', 'format': 'CSV',
                'url': 'https://data.sf.gov/Health-and-Social-Services/Health-Care-Facilities/jhsu-2pka/about_data',
                'also': ['health']},
@@ -97,6 +101,8 @@ LAYER_INFO = {
     'shoreline_marsh': {'label': 'Mission Bay marsh, 1850s', 'category': 'kind', 'name': 'kind', 'draw': 'marsh',
                         'colors': {'marsh': '#7A7A3A', 'water': '#1C7ED6'}},
     # boundary sets listed here too, read from data/boundaries/ (built by get_layers.py), so apps can show them
+    # draw 'label': apps letter each point with its name (in its own "color" where it has one) instead of a dot
+    'rpp_labels': {'label': 'Residential permit area letters', 'name': 'rppeligib', 'draw': 'label'},
     'rpp_areas': {'label': 'Residential permit areas', 'name': 'rppeligib', 'path': '../boundaries/rpp_areas.geojson',
                   'title': 'Residential Parking Permit Eligibility Parcels (areas, streets filled)', 'dataset': 'i886-hxz9', 'page': 'https://data.sf.gov/d/i886-hxz9'},
     'rpp_blocks': {'label': 'Residential permit areas by block', 'name': 'rppeligib', 'path': '../boundaries/rpp_blocks.geojson',
@@ -231,6 +237,66 @@ def as_of(p):
     """latest data_as_of in a GeoJSON download, as a date"""
     dates = [f['properties'].get('data_as_of') or '' for f in json.loads(p.read_text())['features']]
     return max(dates)[:10] or None if dates else None
+
+
+def label_point(poly):
+    """a point well inside a polygon (outer ring plus holes): its centroid when that's inside and away from the
+    edges, else the middle of the widest run across it on one of 9 rows, whichever is farthest from an edge"""
+    rings = [[(x * KX, y * KY) for x, y in r] for r in poly]
+    out = rings[0]
+    a = cx = cy = 0
+    for (x1, y1), (x2, y2) in zip(out, out[1:]):
+        c = x1 * y2 - x2 * y1
+        a, cx, cy = a + c, cx + (x1 + x2) * c, cy + (y1 + y2) * c
+    if abs(a) < 1e-9:
+        return None, 0
+    cx, cy = cx / (3 * a), cy / (3 * a)
+
+    def inside(x, y):
+        n = 0
+        for r in rings:
+            for (x1, y1), (x2, y2) in zip(r, r[1:]):
+                if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                    n += 1
+        return n % 2 == 1
+
+    def edge(x, y):
+        best = 1e18
+        for r in rings:
+            for (x1, y1), (x2, y2) in zip(r, r[1:]):
+                dx, dy = x2 - x1, y2 - y1
+                L = dx * dx + dy * dy
+                t = 0 if not L else max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / L))
+                best = min(best, (x1 + t * dx - x) ** 2 + (y1 + t * dy - y) ** 2)
+        return best ** .5
+    cands = [(cx, cy)] if inside(cx, cy) else []
+    ys = [y for _, y in out]
+    y0, y1 = min(ys), max(ys)
+    for k in range(1, 10):
+        yc = y0 + (y1 - y0) * k / 10
+        xs = sorted(x1 + (yc - ya) * (x2 - x1) / (ya2 - ya) for r in rings for (x1, ya), (x2, ya2) in zip(r, r[1:]) if (ya > yc) != (ya2 > yc))
+        for xa, xb in zip(xs[::2], xs[1::2]):
+            cands.append(((xa + xb) / 2, yc))
+    if not cands:
+        return None, 0
+    best = max(cands, key=lambda p: edge(*p))
+    if cands[0] == (cx, cy) and edge(cx, cy) >= 6:
+        best = (cx, cy)
+    return [round(best[0] / KX, 6), round(best[1] / KY, 6)], abs(a) / 2
+
+
+def build_rpp_labels(p):
+    """one point per piece of each RPP area's block, 800 m² or bigger, with the area letter and its color"""
+    d = json.loads(p.read_text())
+    feats = []
+    for f in d['features']:
+        g, pr = f['geometry'], f['properties']
+        for poly in ([g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']):
+            pt, area = label_point(poly)
+            if pt and area >= 800:
+                feats.append(feat({'type': 'Point', 'coordinates': pt},
+                                  {'rppeligib': pr.get('rppeligib'), 'block_num': pr.get('block_num'), 'color': pr.get('color')}))
+    write('rpp_labels', feats, p, None)
 
 
 def build_muni(p):
@@ -1064,7 +1130,7 @@ def main():
     SRC.mkdir(exist_ok=True)
     jobs = {'muni': build_muni, 'bike': build_bike, 'schools': build_schools,
             'stations': build_stations, 'health': build_health, 'slow': build_slow, 'lands': build_lands,
-            'shoreline': build_shoreline, 'chart_1853': build_chart_1853}
+            'shoreline': build_shoreline, 'chart_1853': build_chart_1853, 'rpp_labels': build_rpp_labels}
     for key, fn in jobs.items():
         if a.only and key not in a.only:
             continue

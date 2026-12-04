@@ -1,3 +1,5 @@
 - New boundary sets from DataSF's Residential Parking Permit Eligibility Parcels (i886-hxz9): **rpp_blocks** (2,039 shapes, one per permit area per assessor block, merged from the lots) and **rpp_areas** (the 32 permit areas, A to EE, with the streets between their blocks filled in, so each area is one shape to count things in). Both in the Other menu, and in `data/layers/index.json` so they show in Joiner's SF Layers.
 - `get_layers.py`: `dissolveKeep` keeps other fields that are the same across each `dissolveBy` group; `closeGaps` (with `dissolve`) fills the gaps between areas built from lots, up to about twice its `meters`.
 - `build_layers.py`: `data/layers/index.json` can list a boundary set (`path` to `data/boundaries/`).
+- RPP areas get each area's color from SFMTA's RPP map (`color`, e.g. Z `#FFB5A8`, X `#FFFF00`), on `rpp_areas` and `rpp_blocks` (`get_layers.py`: new `lookup` option).
+- New layer **rpp_labels**: a point in the middle of each piece of each area's block (2,395), with the area letter and color, so maps can letter the areas without loading the shapes; `draw: 'label'` in `data/layers/index.json`.
