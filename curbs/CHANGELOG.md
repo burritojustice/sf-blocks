@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#124)
+- The zoom notice names level 16 and shows the current zoom.
+- The loading toast is see-through, and it goes away when a few items have been stuck for 8 seconds; the status line keeps the count ("waiting on SFMTA").
+- Fixed: the loading toast could stay on screen after everything had loaded.
+
 ## 2026-12-04 (#121)
 - Curbs load from zoom 16 again, two areas at a time, to ask SFMTA for less.
 - A loading toast with how many areas and rules are left, and how many 429s or other errors came back while loading.
