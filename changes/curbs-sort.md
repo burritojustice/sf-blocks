@@ -1,0 +1,1 @@
+- Curbs page: curbs load from zoom 15 again; the legend adds a count of zones in view, sorts by length by default, and sorts by any column when its header is clicked (again to flip).
