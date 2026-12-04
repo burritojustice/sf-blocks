@@ -1,1 +1,0 @@
-- Curbs page: parking spaces are estimated from length, joining touching pieces of the same kind on each side of a street (one car per 3.8 m or more, one per 6.1 m after that), since SFMTA rounds each short piece between driveways down to 0.

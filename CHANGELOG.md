@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.17
+- Curbs page: parking spaces are estimated from length, joining touching pieces of the same kind on each side of a street (one car per 3.8 m or more, one per 6.1 m after that), since SFMTA rounds each short piece between driveways down to 0.
+
 ## 2026.12.04.16
 - Curbs page: curbs load from zoom 16.5 and hover from zoom 17; this visit's requests, 429s and gateway retries show under the status line; the README has a table of what happens at each zoom.
 
