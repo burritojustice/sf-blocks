@@ -1,1 +1,0 @@
-- Curbs page: address search (an address or a street), placed from our street blocks' address ranges, with a pin.
