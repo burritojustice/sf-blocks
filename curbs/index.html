@@ -290,13 +290,13 @@ function streetHTML(cnn) {
     rppOf(z).forEach(x => v.rpp.add(x));
     v.nopark = noParkSides.has(cnn + ':' + z._side);
     v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
-    if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
+    if (PARKING.has(kind)) v.spaces += z._sp ?? z.num_spaces ?? 0;
     else if (kind === 'driveway' && drivewayCounts(z)) v.drive += z.num_spaces || 0;
   }
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
-    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}${v.nopark ? ' · driveways not counted: the rest of this side is red' : ''}${v.rpp.size ? ` · RPP ${[...v.rpp].sort().join(', ')}` : ''}</span>
+    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${Math.round(v.spaces)} parking space${Math.round(v.spaces) === 1 ? '' : 's'}${v.drive ? ` · ${v.drive} across driveways` : ''}${v.nopark ? ' · driveways not counted: the rest of this side is red' : ''}${v.rpp.size ? ` · RPP ${[...v.rpp].sort().join(', ')}` : ''}</span>
       <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
       <div class="muted">${parts.map(([c, m]) => `<span class="ul" style="text-decoration-color:${c === 'none' ? '#c9cdd4' : COLOR[c]}">${esc(c === 'none' ? 'no zone' : NAME[c])} ${pct(m / T * 100)}</span>`).join(' · ')}</div></div>`;
   };
@@ -327,13 +327,65 @@ function findNoParkSides() {
   noParkSides = new Set([...sides].filter(([, ks]) => ks.has('driveway') && ks.has('red') && [...ks].every(x => x === 'driveway' || x === 'red' || x === 'crosswalk')).map(([k]) => k));
 }
 const drivewayCounts = z => z._cnn == null || !noParkSides.has(z._cnn + ':' + z._side);
+// Spaces. SFMTA counts each zone on its own, rounding down, and splits curbs into short pieces between
+// driveways (often 3 to 5 m), so a run of unrestricted parking can count 0. So on each side of a street,
+// pieces of the same kind that touch (within RUN_GAP_M) are joined into runs. A run of MIN_CAR_M (3.8 m, so SFMTA's 4 m pieces count) or
+// more holds one car (on blocks like the Outer Sunset's, the curb between two driveways is 4 to 5 m and a
+// car parks there), and one more per SPACE_M (6.1 m, about 20 ft) after that: floor((L + 1) / 6.1), at
+// least 1. The run's spaces are shared back to its pieces by length (z._sp).
+// Metered zones keep SFMTA's count (one per meter) when it has one; driveways keep SFMTA's count.
+const SPACE_M = 6.1, MIN_CAR_M = 3.8, RUN_GAP_M = 1.5;   // SFMTA's pieces come in whole meters; a "4 m" one can measure 3.95
+const carsIn = L => L < MIN_CAR_M ? 0 : Math.max(1, Math.floor((L + 1) / SPACE_M));
+function along(s, ll) {   // distance along a street to the point on it nearest ll, in meters
+  const [px, py] = toM(ll); let best = Infinity, at = 0, run = 0;
+  for (let i = 1; i < s.m.length; i++) {
+    const [ax, ay] = s.m[i - 1], [bx, by] = s.m[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, L = Math.sqrt(L2);
+    const t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0, d = Math.hypot(ax + t * dx - px, ay + t * dy - py);
+    if (d < best) { best = d; at = run + t * L; }
+    run += L;
+  }
+  return at;
+}
+function estimateSpaces(kinds) {
+  const sides = new Map();
+  for (const z of zones.values()) {
+    const kind = kinds.get(z.curb_zone_id), c = z.geometry?.coordinates;
+    z._sp = kind === 'driveway' ? (drivewayCounts(z) ? z.num_spaces || 0 : 0) : PARKING.has(kind) ? z.num_spaces || 0 : 0;
+    if (!PARKING.has(kind) || z._cnn == null || !c || c.length < 2) continue;
+    const s = streets.get(z._cnn); if (!s) continue;
+    const a = along(s, c[0]), b = along(s, c[c.length - 1]);
+    const k = z._cnn + ':' + z._side;
+    if (!sides.has(k)) sides.set(k, []);
+    sides.get(k).push({ z, kind, lo: Math.min(a, b), hi: Math.max(a, b), len: lenOf(c) });
+  }
+  for (const list of sides.values()) {
+    list.sort((p, q) => p.lo - q.lo);
+    let run = [];
+    const close = () => {
+      if (!run.length) return;
+      const L = run.reduce((t, p) => t + p.len, 0);
+      const meters = run[0].kind === 'metered' ? run.reduce((t, p) => t + (p.z.num_spaces || 0), 0) : 0;
+      const n = meters || carsIn(L);
+      for (const p of run) p.z._sp = L ? n * p.len / L : 0;
+      run = [];
+    };
+    for (const p of list) {
+      const last = run[run.length - 1];
+      if (last && (p.kind !== last.kind || p.lo - Math.max(...run.map(r => r.hi)) > RUN_GAP_M)) close();
+      run.push(p);
+    }
+    close();
+  }
+}
 function redraw() {
   findNoParkSides();
+  const kinds = new Map([...zones.values()].map(z => [z.curb_zone_id, kindOf(z).kind]));
+  if (streets) estimateSpaces(kinds);
   const feats = [];
   for (const z of zones.values()) {
     const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
     if (!c || c.length < 2) continue;
-    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0 } });
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: z._sp ?? (kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0) } });
   }
   lastFeats = feats;
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
