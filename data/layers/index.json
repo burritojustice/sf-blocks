@@ -361,16 +361,40 @@
    "data_as_of": null
   },
   {
+   "id": "rpp_labels",
+   "label": "Residential permit area letters",
+   "file": "rpp_labels.geojson",
+   "format": "geojson",
+   "geometry": "Point",
+   "features": 2395,
+   "bytes": 366322,
+   "fields": {
+    "rppeligib": "text",
+    "block_num": "text",
+    "color": "text"
+   },
+   "category": null,
+   "name": "rppeligib",
+   "categories": null,
+   "colors": null,
+   "draw": "label",
+   "title": "Residential Parking Permit Eligibility Parcels (label points)",
+   "dataset": null,
+   "page": "https://data.sf.gov/d/i886-hxz9",
+   "data_as_of": null
+  },
+  {
    "id": "rpp_areas",
    "label": "Residential permit areas",
    "file": "../boundaries/rpp_areas.geojson",
    "format": "geojson",
    "geometry": "Polygon",
    "features": 32,
-   "bytes": 241987,
+   "bytes": 242563,
    "fields": {
     "rppeligib": "text",
-    "parts": "number"
+    "parts": "number",
+    "color": "text"
    },
    "category": null,
    "name": "rppeligib",
@@ -389,12 +413,13 @@
    "format": "geojson",
    "geometry": "Polygon",
    "features": 2039,
-   "bytes": 1246078,
+   "bytes": 1282780,
    "fields": {
     "rpp_block": "text",
     "rppeligib": "text",
     "block_num": "text",
-    "parts": "number"
+    "parts": "number",
+    "color": "text"
    },
    "category": null,
    "name": "rppeligib",

@@ -482,7 +482,7 @@
         -122.3877,
         37.80667
       ],
-      "bytes": 1246078,
+      "bytes": 1282780,
       "dataset": "i886-hxz9",
       "page": "https://data.sf.gov/d/i886-hxz9",
       "source": "https://data.sf.gov/resource/i886-hxz9.geojson?%24select=rppeligib+%7C%7C+%27%7C%27+%7C%7C+block_num+as+rpp_block%2C+rppeligib%2C+block_num%2C+shape&%24where=rppeligib+IS+NOT+NULL&%24order=%3Aid&%24limit=50000&%24offset=0",
@@ -523,7 +523,7 @@
         -122.38769,
         37.80667
       ],
-      "bytes": 241987,
+      "bytes": 242563,
       "page": "https://data.sf.gov/d/i886-hxz9",
       "source": "rpp_blocks merged by rppeligib, gaps up to 30 m closed",
       "retrieved": "2026-12-04"
