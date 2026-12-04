@@ -1,0 +1,1 @@
+- Descender's hosted page now works: its Spelunker proxy is deployed as a Cloudflare Worker (https://wof-descender.hubgit-534.workers.dev), named in `wof-descender/descender.json`.
