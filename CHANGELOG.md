@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.9
+- Curbs page: driveways on a side of a block where everything else is red (or crosswalk) don't count as parking spaces (the west side of Tiffany Ave, alleys like Comerford St); thinner color underlines in the street hover.
+
 ## 2026.12.04.8
 - Curbs page: the legend's zone count is now **Spaces** (SFMTA's spaces for the part of each zone in view, on parking kinds and driveways); the street hover lists driveway spaces on their own. New `curbs/README.md` (what a zone is, the kinds, the legend, streets, how it loads) and `curbs/CHANGELOG.md`.
 

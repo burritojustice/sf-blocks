@@ -1,1 +1,0 @@
-- Curbs page: driveways on a side of a block where everything else is red (or crosswalk) don't count as parking spaces (the west side of Tiffany Ave, alleys like Comerford St); thinner color underlines in the street hover.
