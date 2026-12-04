@@ -56,6 +56,10 @@ The legend counts the curb zones **in the map view**. Each zone is clipped at th
 
 It sorts by length, longest first. Click a header to sort by that column, and again to flip it. The boxes turn kinds on and off; All and None turn them all on or off.
 
+## Address search
+
+The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
+
 ## Units
 
 Imperial by default: curb zones in feet, streets in feet and yards, totals in miles (feet under a tenth of a mile). The **ft · mi** button switches to meters and kilometers, and the choice is remembered in the browser.

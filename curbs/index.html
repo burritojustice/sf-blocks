@@ -19,6 +19,10 @@ h1 { font-size: 16px; margin: 0 0 4px; }
 button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid #c9cdd4; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .row .sp { flex: 1; }
+#find { display: flex; gap: 6px; margin: 10px 0 2px; }
+#find input { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid #c9cdd4; border-radius: 6px; }
+#find-msg { font-size: 12.5px; color: var(--soft); min-height: 1em; }
+.addr-pin { width: 14px; height: 14px; border-radius: 50%; background: #1b1f27; border: 3px solid #fff; box-shadow: 0 0 0 1px #1b1f27, 0 2px 6px #0005; }
 .leg { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr) 6ch 8ch 6.5ch; gap: 3px 7px; align-items: center; font-size: 13px; }
 .leg .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leg .hd { font-size: 11.5px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
@@ -54,6 +58,9 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
   <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
+  <form id="find" autocomplete="off"><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
+  <datalist id="find-streets"></datalist>
+  <div id="find-msg"></div>
   <div id="status">Loading the map…</div>
   <div id="visit" class="muted" hidden></div>
   <div class="row">
@@ -244,7 +251,8 @@ const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(
     for (let i = 0; i < g.length; i += 2) { if (i === 0) { x = g[0]; y = g[1]; } else { x += g[i]; y += g[i + 1]; } ll.push([x / 1e5, y / 1e5]); }
     if (ll.length < 2) continue;
     const cnn = r[F.cnn], m = ll.map(toM);
-    st.set(cnn, { cnn, name: S[r[F.streetname]] || '', from: S[r[F.f_st]] || '', to: S[r[F.t_st]] || '', ll, m, len: lenOf(ll) });
+    st.set(cnn, { cnn, name: S[r[F.streetname]] || '', from: S[r[F.f_st]] || '', to: S[r[F.t_st]] || '', ll, m, len: lenOf(ll),
+      lf: [r[F.lf_fadd], r[F.lf_toadd]], rt: [r[F.rt_fadd], r[F.rt_toadd]] });
     for (let i = 1; i < m.length; i++) {
       const [ax, ay] = m[i - 1], [bx, by] = m[i];
       for (let gx = Math.floor(Math.min(ax, bx) / G) - 1; gx <= Math.floor(Math.max(ax, bx) / G) + 1; gx++)
@@ -308,6 +316,68 @@ function streetHTML(cnn) {
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${fmtStreet(s.len)}<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
+}
+
+// --- address search --------------------------------------------------------
+// An address or a street name, matched to our streets (data/streets.json): the block whose address range on
+// the matching side (odd or even) holds the number, and the point that far along it; a street alone fits the
+// map to all of it.
+const SUFFIX = { STREET: 'ST', AVENUE: 'AVE', AV: 'AVE', BOULEVARD: 'BLVD', DRIVE: 'DR', PLACE: 'PL', COURT: 'CT', LANE: 'LN',
+  TERRACE: 'TER', ALLEY: 'ALY', ROAD: 'RD', CIRCLE: 'CIR', PLAZA: 'PLZ', HIGHWAY: 'HWY', EXPRESSWAY: 'EXPY' };
+function normStreet(q) {
+  return q.toUpperCase().replace(/[.,#']/g, ' ').split(/\s+/).filter(Boolean)
+    .map(w => SUFFIX[w] || w.replace(/^(\d)(ST|ND|RD|TH)$/, '0$1$2')).join(' ');
+}
+let streetNames = null;
+function namesIndex() {
+  if (streetNames || !streets) return streetNames;
+  streetNames = new Map();
+  for (const s of streets.values()) { if (!streetNames.has(s.name)) streetNames.set(s.name, []); streetNames.get(s.name).push(s); }
+  $('find-streets').innerHTML = [...streetNames.keys()].sort().map(n => `<option value="${esc(n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}">`).join('');
+  return streetNames;
+}
+function pointAlong(s, t) {
+  const total = s.len * Math.max(0, Math.min(1, t));
+  let run = 0;
+  for (let i = 1; i < s.ll.length; i++) {
+    const L = lenOf([s.ll[i - 1], s.ll[i]]);
+    if (run + L >= total) { const f = L ? (total - run) / L : 0; return [s.ll[i - 1][0] + f * (s.ll[i][0] - s.ll[i - 1][0]), s.ll[i - 1][1] + f * (s.ll[i][1] - s.ll[i - 1][1])]; }
+    run += L;
+  }
+  return s.ll[s.ll.length - 1];
+}
+let addrMarker = null;
+function findAddress(q) {
+  const idx = namesIndex();
+  if (!idx) { $('find-msg').textContent = 'The street list is still loading; try again in a moment.'; return; }
+  const m = /^\s*(\d+)[A-Z]?\s+(.+)$/i.exec(q), num = m ? +m[1] : null, name = normStreet(m ? m[2] : q);
+  // the street: exact, else without its suffix (Mission → MISSION ST), else the first that starts with it
+  let names = idx.has(name) ? [name] : [...idx.keys()].filter(n => n.replace(/ \S+$/, '') === name);
+  if (!names.length) names = [...idx.keys()].filter(n => n.startsWith(name + ' ') || n === name);
+  if (!names.length) { $('find-msg').textContent = `No street called "${q.trim()}".`; return; }
+  const title = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  if (num == null) {
+    const segs = names.flatMap(n => idx.get(n)), b = new maplibregl.LngLatBounds();
+    for (const s of segs) for (const p of s.ll) b.extend(p);
+    map.fitBounds(b, { padding: 60, maxZoom: 17.5 });
+    addrMarker?.remove();
+    $('find-msg').textContent = `${title(names[0])}${names.length > 1 ? ` (and ${names.length - 1} more with that name)` : ''}`;
+    return;
+  }
+  const odd = num % 2 === 1;
+  let hit = null;
+  for (const n of names) for (const s of idx.get(n)) for (const [side, r] of [['lf', s.lf], ['rt', s.rt]]) {
+    const [a, b] = r; if (!a && !b) continue;
+    if ((a % 2 === 1) !== odd && (b % 2 === 1) !== odd) continue;
+    if (num >= Math.min(a, b) && num <= Math.max(a, b)) { hit = { s, t: a === b ? 0.5 : (num - a) / (b - a), side }; break; }
+  }
+  if (!hit) { $('find-msg').textContent = `No ${num} on ${title(names[0])} in the city's address ranges.`; return; }
+  const ll = pointAlong(hit.s, hit.t);
+  map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 18) });
+  addrMarker?.remove();
+  const el = document.createElement('div'); el.className = 'addr-pin'; el.title = `${num} ${title(hit.s.name)}`;
+  addrMarker = new maplibregl.Marker({ element: el }).setLngLat(ll).addTo(map);
+  $('find-msg').textContent = `${num} ${title(hit.s.name)}, between ${title(hit.s.from)} and ${title(hit.s.to)} (where the block's address range puts it)`;
 }
 
 // --- drawing -------------------------------------------------------------
@@ -556,6 +626,8 @@ function refreshPopup() {
     $('all').onclick = () => { off.clear(); filt(); legend(); };
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
+    $('find').addEventListener('submit', e => { e.preventDefault(); const q = $('find-q').value.trim(); if (q) findAddress(q); });
+    streetsReady.then(namesIndex);
     $('rpp').onclick = () => { const on = $('rpp').getAttribute('aria-pressed') !== 'true'; ['rpp-dot', 'rpp-lab'].forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed('rpp', on); };
     $('grid').onclick = () => { const on = $('grid').getAttribute('aria-pressed') !== 'true'; ['streets', 'streets-hl', 'streets-hit'].forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed('grid', on); };
     streetsReady.then(redrawSoon);
