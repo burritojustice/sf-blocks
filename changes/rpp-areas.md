@@ -1,2 +1,3 @@
-- New boundary sets from DataSF's Residential Parking Permit Eligibility Parcels (i886-hxz9): **rpp_blocks** (2,039 shapes, one per permit area per assessor block, merged from the lots) and **rpp_areas** (the 32 permit areas, A to EE, merged from those). Both in the Other menu.
-- `get_layers.py`: `dissolveKeep` keeps other fields that are the same across each `dissolveBy` group (here the area letter and block number).
+- New boundary sets from DataSF's Residential Parking Permit Eligibility Parcels (i886-hxz9): **rpp_blocks** (2,039 shapes, one per permit area per assessor block, merged from the lots) and **rpp_areas** (the 32 permit areas, A to EE, with the streets between their blocks filled in, so each area is one shape to count things in). Both in the Other menu, and in `data/layers/index.json` so they show in Joiner's SF Layers.
+- `get_layers.py`: `dissolveKeep` keeps other fields that are the same across each `dissolveBy` group; `closeGaps` (with `dissolve`) fills the gaps between areas built from lots, up to about twice its `meters`.
+- `build_layers.py`: `data/layers/index.json` can list a boundary set (`path` to `data/boundaries/`).

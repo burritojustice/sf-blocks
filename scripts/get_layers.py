@@ -333,6 +333,137 @@ def dissolve(fc, prop):
     return {'type': 'FeatureCollection', 'features': features}
 
 
+def close_gaps(fc, prop, meters=30, cell=4):
+    """Fill the streets between a layer's areas ("closeGaps"; built from lots, an area is its blocks with the
+    streets left out). Draws every area on a grid of cell-meter squares, grows each one outward up to
+    `meters` (neighbors meet in the middle of the street; the first to arrive keeps a square), then shrinks
+    the growth back wherever it reached open ground, so outer edges stay where they were and only gaps
+    narrower than about twice `meters` fill. The original lots always stay in. Then traces each area's
+    outline and simplifies it. One feature per area, Polygon or MultiPolygon."""
+    feats = [f for f in fc['features'] if (f.get('properties') or {}).get(prop) not in (None, '')]
+    keys = sorted({js_str(f['properties'][prop]) for f in feats}, key=locale_key)
+    lab = {k: i + 1 for i, k in enumerate(keys)}
+    pts = [pt for f in feats for p in polys_of(f['geometry']) for pt in p[0]]
+    lon0, lat0 = min(x for x, _ in pts), min(y for _, y in pts)
+    lon1, lat1 = max(x for x, _ in pts), max(y for _, y in pts)
+    pad = meters + 3 * cell
+    ox, oy = lon0 - pad / M_PER_DEG_X, lat0 - pad / M_PER_DEG_Y
+    W = int(((lon1 - ox) * M_PER_DEG_X + pad) / cell) + 2
+    H = int(((lat1 - oy) * M_PER_DEG_Y + pad) / cell) + 2
+    N = W * H
+    g = bytearray(N)
+    # draw: each polygon's squares whose centers fall inside it (even-odd across its rings)
+    for f in feats:
+        L = lab[js_str(f['properties'][prop])]
+        for poly in polys_of(f['geometry']):
+            rings = [[((x - ox) * M_PER_DEG_X / cell, (y - oy) * M_PER_DEG_Y / cell) for x, y in r] for r in poly]
+            ys = [y for _, y in rings[0]]
+            for j in range(max(0, int(min(ys))), min(H, int(max(ys)) + 2)):
+                yc, xs = j + 0.5, []
+                for r in rings:
+                    for (x1, y1), (x2, y2) in zip(r, r[1:]):
+                        if (y1 > yc) != (y2 > yc):
+                            xs.append(x1 + (yc - y1) * (x2 - x1) / (y2 - y1))
+                xs.sort()
+                row = j * W
+                for a, b in zip(xs[::2], xs[1::2]):
+                    for i in range(max(0, math.ceil(a - 0.5)), min(W, math.floor(b - 0.5) + 1)):
+                        g[row + i] = L
+    orig = bytes(g)
+    k = max(1, round(meters / cell))
+
+    def around(c, diag=False):
+        i = c % W
+        if i: yield c - 1
+        if i < W - 1: yield c + 1
+        if c >= W: yield c - W
+        if c < N - W: yield c + W
+        if diag:    # every other step also the corners, for round-ish (octagonal) growth instead of diamonds
+            if c >= W and i: yield c - W - 1
+            if c >= W and i < W - 1: yield c - W + 1
+            if c < N - W and i: yield c + W - 1
+            if c < N - W and i < W - 1: yield c + W + 1
+
+    # grow: k steps (4 neighbors, then 8, in turn); the first area to reach a square keeps it
+    front = [c for c in range(N) if g[c] and any(not g[d] for d in around(c))]
+    for step in range(k):
+        nxt = []
+        for c in front:
+            L = g[c]
+            for d in around(c, step % 2 == 1):
+                if not g[d]:
+                    g[d] = L
+                    nxt.append(d)
+        front = nxt
+    # shrink back: grown squares within k steps of open ground go again
+    near = bytearray(N)
+    front = [c for c in range(N) if not g[c]]
+    for step in range(k):
+        nxt = []
+        for c in front:
+            for d in around(c, step % 2 == 1):
+                if g[d] and not near[d]:
+                    near[d] = 1
+                    nxt.append(d)
+        front = nxt
+    for c in range(N):
+        if near[c] and not orig[c]:
+            g[c] = 0
+    # trace: each square's sides that face another value, its area on the left, chained into rings
+    starts = {}
+    for j in range(H):
+        row = j * W
+        for i in range(W):
+            L = g[row + i]
+            if not L:
+                continue
+            s = starts.setdefault(L, {})
+            if j == 0 or g[row - W + i] != L: s.setdefault((i, j), []).append((i + 1, j))
+            if i == W - 1 or g[row + i + 1] != L: s.setdefault((i + 1, j), []).append((i + 1, j + 1))
+            if j == H - 1 or g[row + W + i] != L: s.setdefault((i + 1, j + 1), []).append((i, j + 1))
+            if i == 0 or g[row + i - 1] != L: s.setdefault((i, j + 1), []).append((i, j))
+    out = []
+    for L in sorted(starts):
+        s, rings = starts[L], []
+        while s:
+            a0 = next(iter(s))
+            ring, a, prev = [a0], a0, None
+            while True:
+                ends = s.get(a)
+                if not ends:
+                    break
+                if len(ends) > 1 and prev:
+                    # where two parts touch at a corner, turn left, so they come out as separate rings
+                    dx, dy = a[0] - prev[0], a[1] - prev[1]
+                    ends.sort(key=lambda b: -(dx * (b[1] - a[1]) - dy * (b[0] - a[0])))
+                b = ends.pop(0)
+                if not ends:
+                    del s[a]
+                prev, a = a, b
+                ring.append(b)
+                if b == a0:
+                    break
+            if len(ring) >= 4 and ring[0] == ring[-1]:
+                pts = [ring[i] for i in range(len(ring) - 1)    # drop the points along straight runs
+                       if (ring[i][0] - ring[i - 1][0]) * (ring[i + 1][1] - ring[i][1]) != (ring[i][1] - ring[i - 1][1]) * (ring[i + 1][0] - ring[i][0])]
+                if len(pts) >= 3:
+                    r = [[ox + x * cell / M_PER_DEG_X, oy + y * cell / M_PER_DEG_Y] for x, y in pts]
+                    rings.append(simplify_ring(r + [r[0]], cell * 0.75))
+        outers = [[r] for r in rings if signed_area(r) > 0 and area_m2(r) >= 400]
+        for h in (r for r in rings if signed_area(r) < 0 and area_m2(r) >= HOLE_M2):
+            homes = sorted((o for o in outers if ring_contains(o[0], h[0][0], h[0][1])), key=lambda o: abs(signed_area(o[0])))
+            if homes:
+                homes[0].append(h)
+        if not outers:
+            continue
+        key = keys[L - 1]
+        parts = sum(1 for f in feats if js_str(f['properties'][prop]) == key)
+        geom = {'type': 'Polygon', 'coordinates': outers[0]} if len(outers) == 1 else {'type': 'MultiPolygon', 'coordinates': outers}
+        out.append({'type': 'Feature', 'id': key, 'properties': {prop: key, 'name': key, 'parts': parts}, 'geometry': geom})
+    print(f'  closed gaps up to {meters} m on a {cell} m grid ({W} x {H}): {len(out)} areas')
+    return {'type': 'FeatureCollection', 'features': out}
+
+
 # ── one layer ───────────────────────────────────────────────────────────────────────────────────────
 def load(layer, cfg, files):
     if layer['id'] in files:
@@ -348,6 +479,10 @@ def load(layer, cfg, files):
         if not src.exists():
             raise RuntimeError(f'build "{src_id}" first (dissolve source)')
         print(f'  dissolving {src_id} by {by}')
+        if layer.get('closeGaps'):
+            cg = layer['closeGaps']
+            return close_gaps(json.loads(src.read_text(encoding='utf-8')), by, cg.get('meters', 30), cg.get('cell', 4)), \
+                f"{src_id} merged by {by}, gaps up to {cg.get('meters', 30)} m closed"
         return dissolve(json.loads(src.read_text(encoding='utf-8')), by), f'{src_id} dissolved by {by}'
     if layer.get('localFiles'):
         features = []
@@ -686,6 +821,7 @@ def manifest_entry(layer, fc, nbytes, source):
     if layer.get('match'): e['match'] = layer['match']
     if layer.get('regional'): e['regional'] = True
     if layer.get('dissolve'): e['dissolve'] = layer['dissolve']
+    if layer.get('closeGaps'): e['closeGaps'] = layer['closeGaps']
     if layer.get('dissolveBy'): e['dissolveBy'] = layer['dissolveBy']
     if layer.get('choropleth'): e['choropleth'] = layer['choropleth']
     e.update(count=len(fc['features']), bbox=fc['bbox'], extent=fc['extent'], bytes=nbytes)

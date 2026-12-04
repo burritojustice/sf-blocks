@@ -506,22 +506,26 @@
         "from": "rpp_blocks",
         "by": "rppeligib"
       },
+      "closeGaps": {
+        "meters": 30,
+        "cell": 4
+      },
       "count": 32,
       "bbox": [
-        -122.4867,
-        37.70805,
-        -122.3877,
+        -122.48668,
+        37.70806,
+        -122.38769,
         37.80667
       ],
       "extent": [
-        -122.4867,
-        37.70805,
-        -122.3877,
+        -122.48668,
+        37.70806,
+        -122.38769,
         37.80667
       ],
-      "bytes": 890231,
+      "bytes": 241987,
       "page": "https://data.sf.gov/d/i886-hxz9",
-      "source": "rpp_blocks dissolved by rppeligib",
+      "source": "rpp_blocks merged by rppeligib, gaps up to 30 m closed",
       "retrieved": "2026-12-04"
     },
     {

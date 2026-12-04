@@ -359,6 +359,52 @@
    "dataset": null,
    "page": "https://shoreline.noaa.gov/t-sheets.html",
    "data_as_of": null
+  },
+  {
+   "id": "rpp_areas",
+   "label": "Residential permit areas",
+   "file": "../boundaries/rpp_areas.geojson",
+   "format": "geojson",
+   "geometry": "Polygon",
+   "features": 32,
+   "bytes": 241987,
+   "fields": {
+    "rppeligib": "text",
+    "parts": "number"
+   },
+   "category": null,
+   "name": "rppeligib",
+   "categories": null,
+   "colors": null,
+   "draw": null,
+   "title": "Residential Parking Permit Eligibility Parcels (areas, streets filled)",
+   "dataset": "i886-hxz9",
+   "page": "https://data.sf.gov/d/i886-hxz9",
+   "data_as_of": null
+  },
+  {
+   "id": "rpp_blocks",
+   "label": "Residential permit areas by block",
+   "file": "../boundaries/rpp_blocks.geojson",
+   "format": "geojson",
+   "geometry": "Polygon",
+   "features": 2039,
+   "bytes": 1246078,
+   "fields": {
+    "rpp_block": "text",
+    "rppeligib": "text",
+    "block_num": "text",
+    "parts": "number"
+   },
+   "category": null,
+   "name": "rppeligib",
+   "categories": null,
+   "colors": null,
+   "draw": null,
+   "title": "Residential Parking Permit Eligibility Parcels (lots merged by area and block)",
+   "dataset": "i886-hxz9",
+   "page": "https://data.sf.gov/d/i886-hxz9",
+   "data_as_of": null
   }
  ]
 }
