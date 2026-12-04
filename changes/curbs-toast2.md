@@ -1,0 +1,1 @@
+- Curbs page: the zoom notice names level 16 and shows the current zoom; the loading toast is see-through and steps aside (count kept on the status line) when a few items are stuck; fixed the toast staying up after loading.
