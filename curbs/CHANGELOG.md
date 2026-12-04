@@ -1,0 +1,31 @@
+# Curbs page changelog
+
+Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
+
+## 2026-12-04 (#116)
+- Legend: **Spaces** replaces the zone count: SFMTA's `num_spaces` for the part of each zone in view, on parking kinds and driveways. Loading, bus, red and crosswalk show "–". Sorting by it works as before.
+- Street hover: driveway spaces are listed on their own ("across driveways"), and accessible spaces count as parking.
+- New README (what a zone is, the kinds, the legend, streets, how it loads) and this changelog.
+
+## 2026-12-04 (#115)
+- Curbs load from zoom 15 again.
+- Legend: a zone count, a total row, sorted by length by default, and click a header to sort by it (again to flip).
+
+## 2026-12-04 (#114)
+- Street hover: each kind's text is underlined in its curb color.
+- 🚗 favicon.
+
+## 2026-12-04 (#113)
+- Legend counts exactly the part of each zone inside the map view (clipped at the edges); before, it added the whole length of every zone whose first point was in view. Header, total row, fixed columns, shorter labels, "<1%".
+- Street hover: a whole-street bar above each side's.
+- Curbs load from zoom 16, with a "Zoom in" notice below that.
+
+## 2026-12-04 (#111)
+- Satellite view.
+- Legend: All / None buttons and each kind's share.
+- Street grid: zones matched to a CNN and a side (north, east, south, west); hovering a street shows each side's share of each kind and its parking spaces.
+- Rule popups say whether a rule is waiting, being retried or not found, and update as rules arrive.
+- `data/curbs/policies.json`: a saved copy of 5,589 rules, read first so far fewer are asked for live.
+
+## 2026-12-04 (#110)
+- First version, with the CORS gateway: zones loaded live as the map moves, cells split past the API's 500-zone cap, rules fetched two at a time with retries, zones colored by their main rule on a weekday at noon, rules on hover.
