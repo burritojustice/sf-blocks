@@ -18,7 +18,12 @@ h1 { font-size: 16px; margin: 0 0 4px; }
 button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid #c9cdd4; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .row .sp { flex: 1; }
-.leg { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 3px 8px; align-items: center; font-size: 13px; }
+.leg { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr) 7.5ch 4.5ch; gap: 3px 8px; align-items: center; font-size: 13px; }
+.leg .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leg .hd { font-size: 11.5px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
+.leg .tot { border-top: 1px solid var(--line); padding-top: 3px; font-weight: 600; }
+#zoomin { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 18px; font-size: 13.5px; box-shadow: 0 2px 8px #0003; }
+@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } }
 .leg label { display: contents; cursor: pointer; }
 .leg input { margin: 0; }
 .sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
@@ -33,6 +38,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 </head>
 <body>
 <div id="map"></div>
+<div id="zoomin" hidden>Zoom in to see curbs</div>
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
   <div class="muted">Zones from SFMTA's Digital Curb API, read through our CORS gateway as you move the map. Colored by the main rule on a weekday at noon. Hover a curb for its rules, or a street for its two sides.</div>
@@ -44,7 +50,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
     <button id="all">All</button><button id="none">None</button>
   </div>
   <div class="leg" id="leg"></div>
-  <p class="muted">Lengths and shares are for the curb zones in view. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
+  <p class="muted">Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
 </div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -53,14 +59,14 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const MIN_ZOOM = 15.5, CELL = 0.004, CAP = 500, PARALLEL = 3;
+const MIN_ZOOM = 16, CELL = 0.004, CAP = 500, PARALLEL = 3;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 
 const KINDS = [
   ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
-  ['crosswalk', 'Crosswalk', '#ADB5BD'], ['yellow', 'Yellow: commercial loading', '#F2B705'], ['white', 'White: passenger loading', '#CED4DA'],
-  ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit or permit', '#0CA678'],
-  ['motorcycle', 'Motorcycle', '#E8590C'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded yet', '#E9ECEF'],
+  ['crosswalk', 'Crosswalk', '#ADB5BD'], ['yellow', 'Yellow: loading', '#F2B705'], ['white', 'White: passengers', '#CED4DA'],
+  ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit / permit', '#0CA678'],
+  ['motorcycle', 'Motorcycle', '#E8590C'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
 ];
 const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -239,13 +245,19 @@ function streetHTML(cnn) {
     v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
     if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
   }
-  const body = Object.keys(sides).sort().map(k => {
-    const v = sides[k], used = Object.values(v.kinds).reduce((a, b) => a + b, 0), T = Math.max(s.len, used), rest = T - used;
+  const bar = (title, v, T) => {
+    const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
-    return `<div class="side"><b>${k[0].toUpperCase() + k.slice(1)} side</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces</span>
+    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces</span>
       <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
-      <div class="muted">${parts.map(([c, m]) => `${esc(c === 'none' ? 'no zone' : NAME[c])} ${Math.round(m / T * 100)}%`).join(' · ')}</div></div>`;
-  }).join('');
+      <div class="muted">${parts.map(([c, m]) => `${esc(c === 'none' ? 'no zone' : NAME[c])} ${pct(m / T * 100)}`).join(' · ')}</div></div>`;
+  };
+  const names = Object.keys(sides).sort();
+  // each side's curb is about the street's length; the whole street is both sides together
+  const sideT = k => Math.max(s.len, Object.values(sides[k].kinds).reduce((a, b) => a + b, 0));
+  const all = { kinds: {}, spaces: 0, n: 0 };
+  for (const k of names) { const v = sides[k]; all.spaces += v.spaces; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
+  const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${Math.round(s.len)} m<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
 }
@@ -268,18 +280,39 @@ function redraw() {
   }
   legend(); status(); refreshPopup();
 }
+// Length of a line inside the box [w, s, e, n], in meters (each segment clipped, Liang-Barsky).
+function clippedLen(c, w, so, e, n) {
+  let L = 0;
+  for (let i = 1; i < c.length; i++) {
+    let [x0, y0] = c[i - 1], [x1, y1] = c[i], t0 = 0, t1 = 1;
+    const dx = x1 - x0, dy = y1 - y0;
+    const clip = (p, q) => { if (p === 0) return q >= 0; const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
+    if (clip(-dx, x0 - w) && clip(dx, e - x0) && clip(-dy, y0 - so) && clip(dy, n - y0) && t1 > t0)
+      L += (t1 - t0) * Math.hypot(dx * KX, dy * KY);
+  }
+  return L;
+}
+const pct = v => v > 0 && v < 1 ? '<1%' : Math.round(v) + '%';
 function legend() {
-  const b = map.getBounds(), n = {};
-  for (const f of lastFeats) if (b.contains(f.geometry.coordinates[0])) n[f.properties.kind] = (n[f.properties.kind] || 0) + f.properties.len;
-  const total = Object.values(n).reduce((a, x) => a + x, 0) || 1;
-  $('leg').innerHTML = KINDS.filter(k => n[k[0]]).map(([k, l, c]) => { const sh = n[k] / total * 100;
-    return `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span>${esc(l)}</span><span class="num">${Math.round(n[k]).toLocaleString()} m</span><span class="num">${sh < 1 ? sh.toFixed(1) : Math.round(sh)}%</span></label>`; }).join('');
+  if (map.getZoom() < MIN_ZOOM) { $('leg').innerHTML = '<span></span><span></span><span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
+  const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {};
+  for (const f of lastFeats) {
+    const c = f.geometry.coordinates, L = clippedLen(c, w, so, e, n);
+    if (L > 0) m[f.properties.kind] = (m[f.properties.kind] || 0) + L;
+  }
+  const total = Object.values(m).reduce((a, x) => a + x, 0);
+  const fmt = v => v >= 10000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v).toLocaleString() + ' m';
+  $('leg').innerHTML = (total ? '<span></span><span></span><span class="hd">Curbs in view</span><span class="hd num">Length</span><span class="hd num">Share</span>' : '') +
+    KINDS.filter(k => m[k[0]]).map(([k, l, c]) =>
+      `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="num">${fmt(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
+    (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot">${fmt(total)}</span><span class="num tot">100%</span>` : '');
 }
 function status() {
   if (!map) return;
   const z = map.getZoom();
+  $('zoomin').hidden = z >= MIN_ZOOM;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
-  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs (zoom ${z.toFixed(1)}, need ${MIN_ZOOM}).`
+  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs: zoom ${z.toFixed(1)} now, ${MIN_ZOOM} or closer needed.`
     : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rules loading` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
 }
 function filt() {
@@ -343,6 +376,7 @@ function refreshPopup() {
     });
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); });
     map.on('moveend', () => { loadView(); legend(); });
+    map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
     $('all').onclick = () => { off.clear(); filt(); legend(); };
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
