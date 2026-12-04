@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.04.3
+- New CORS gateway (`gateway/`), a Cloudflare Worker at https://cors.hubgit-534.workers.dev that lets our pages read listed APIs that don't send CORS headers: SFMTA's Digital Curb and the WOF Spelunker for now.
+- New test page `curbs/`: SFMTA's curb zones loaded live through the gateway as you move the map, colored by their main rule, with the rules on hover.
+
 ## 2026.12.04.2
 - Descender's hosted page now works: its Spelunker proxy is deployed as a Cloudflare Worker (https://wof-descender.hubgit-534.workers.dev), named in `wof-descender/descender.json`.
 
