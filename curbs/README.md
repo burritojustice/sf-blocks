@@ -44,7 +44,7 @@ Every driveway in the city has the same rule (no parking, all day, purpose "driv
 
 SFMTA's data has no colors; the page picks them, following the city's curb paint where there is one (red, yellow, white, blue).
 
-A zone's popup, and each side in the street hover, names the **residential permit (RPP) areas** its rules name ("residential permit z" is area Z).
+A zone's popup, and each side in the street hover, names the **residential permit (RPP) areas** its rules name ("residential permit z" is area Z). The **RPP areas** button letters each block with its area, in the color SFMTA's RPP map uses (from sf-blocks' `data/layers/rpp_labels.geojson`, built from DataSF's RPP parcels), from zoom 13.
 
 ## The legend
 

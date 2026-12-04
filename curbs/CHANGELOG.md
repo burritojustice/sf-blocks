@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#125)
+- RPP areas button (on by default): each block lettered with its residential permit area, in SFMTA's color.
+
 ## 2026-12-04 (#124)
 - The zoom notice names level 16 and shows the current zoom.
 - The loading toast is see-through, and it goes away when a few items have been stuck for 8 seconds; the status line keeps the count ("waiting on SFMTA").
