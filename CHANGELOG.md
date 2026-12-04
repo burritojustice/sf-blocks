@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.5
+- Curbs page: the legend now counts exactly the part of each curb zone inside the map view (clipped at its edges), with a total row and aligned columns; hovering a street shows the whole street as well as each side; curbs load from zoom 16, with a "Zoom in" notice over the map below that.
+
 ## 2026.12.04.4
 - Curbs page: satellite view, All / None buttons and shares in the legend, and our street grid: each zone is matched to a CNN and side (north, south, east or west), and hovering a street shows each side's share of each kind and its parking spaces. Rule popups now say whether a rule is waiting, being retried or not found, and update as rules arrive.
 - New `data/curbs/policies.json`: a saved copy of 5,589 SFMTA curb rules (of about 17,000), trimmed to priority, rules and times, so the curbs page only asks SFMTA for the rest. Replaced by the weekly curb pull (#108).

@@ -1,1 +1,0 @@
-- Curbs page: the legend now counts exactly the part of each curb zone inside the map view (clipped at its edges), with a total row and aligned columns; hovering a street shows the whole street as well as each side; curbs load from zoom 16, with a "Zoom in" notice over the map below that.
