@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#130)
+- Driveways are counted as curb cuts (touching pieces joined, a wide one as two) instead of SFMTA's space count on them, which is 0 for most: "11 driveways" in the street hover and the legend.
+- Address search asks which street when the number is on both ("383 27th": 27th St or 27th Ave).
+
 ## 2026-12-04 (#129)
 - Street hover: "about N parking spaces", "+N across driveways" (with a tooltip saying what it is), and each figure kept on one line.
 - README: a section on how zones and spaces are counted.
