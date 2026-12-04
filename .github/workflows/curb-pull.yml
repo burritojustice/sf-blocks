@@ -1,0 +1,64 @@
+# Curb pull: SFMTA's Digital Curb zones and rules for the whole city, plus DataSF's parking meters, as
+# published, into the R2 bucket sf-blocks-raw (curbs/<date>/ and curbs/latest/), and a pull request that
+# refreshes data/curbs/policies.json (the trimmed rules the curbs page starts from). See #108.
+# Takes about 1 to 2 hours: SFMTA rate-limits, and rules are one request each.
+# Needs repository secrets R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read &
+# Write on sf-blocks-raw), and the repository variable R2_ACCOUNT_ID.
+name: Curb pull
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 10 * * 1'   # Mondays, 02:17 in San Francisco (03:17 in summer)
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: { group: curb-pull, cancel-in-progress: false }
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: s3://sf-blocks-raw
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the R2 settings
+        run: |
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "${{ vars.R2_ACCOUNT_ID }}" ]; then
+            echo "::error::Add the secrets R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and the variable R2_ACCOUNT_ID (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          aws s3 ls "$BUCKET/" --endpoint-url "$R2" > /dev/null
+      - name: Last week's rules, to reuse
+        run: aws s3 cp "$BUCKET/curbs/latest/policies.json.gz" /tmp/seed.json.gz --endpoint-url "$R2" || echo "No earlier pull; asking for every rule."
+      - name: Pull
+        run: python3 scripts/pull_curbs.py --out /tmp/curbs --seed /tmp/seed.json.gz --trimmed data/curbs/policies.json
+      - name: Upload to R2
+        run: |
+          day=$(python3 -c "import json;print(json.load(open('/tmp/curbs/manifest.json'))['pulled'])")
+          aws s3 cp /tmp/curbs "$BUCKET/curbs/$day/" --recursive --endpoint-url "$R2"
+          aws s3 cp /tmp/curbs "$BUCKET/curbs/latest/" --recursive --endpoint-url "$R2"
+          echo "DAY=$day" >> "$GITHUB_ENV"
+      - name: Pull request for the trimmed rules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/curbs/policies.json; then echo "Rules unchanged."; exit 0; fi
+          b="curb-pull-$DAY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$b"
+          python3 - <<'PY'
+          import json, os
+          m = json.load(open('/tmp/curbs/manifest.json'))
+          open(f"changes/curb-pull-{m['pulled']}.md", 'w').write(
+              f"- Curb rules refreshed from SFMTA's Digital Curb ({m['pulled']}): {m['policies'] - m['policies_missing']:,} of {m['policies']:,} rules in `data/curbs/policies.json`, for {m['zones']:,} zones. The full pull is in R2 (`sf-blocks-raw/curbs/{m['pulled']}/`).\n")
+          PY
+          git add data/curbs/policies.json changes/
+          git commit -m "Curb rules from SFMTA, $DAY"
+          git push -u origin "$b"
+          body=$(python3 -c "import json;m=json.load(open('/tmp/curbs/manifest.json'));m.pop('policies_missing_ids');print('Weekly curb pull (#108). Full files in R2: \`sf-blocks-raw/curbs/'+m['pulled']+'/\`.\n\n\`\`\`json\n'+json.dumps(m,indent=1)+'\n\`\`\`')")
+          gh pr create --base main --head "$b" --title "Curb rules from SFMTA, $DAY" --body "$body"
