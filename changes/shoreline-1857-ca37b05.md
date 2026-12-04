@@ -1,1 +1,0 @@
-- Shoreline: a fourth NOAA survey, CA37B05 (sheet T-00663, 1857): the north and ocean shore from Lands End to Fort Mason, the Crissy Field lagoon and Marin, drawn with the 1857 survey. It lines up with the other surveys within a few meters, so it isn't moved. It isn't used for the water areas.

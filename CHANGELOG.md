@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04
+- Shoreline: a fourth NOAA survey, CA37B05 (sheet T-00663, 1857): the north and ocean shore from Lands End to Fort Mason, the Crissy Field lagoon and Marin, drawn with the 1857 survey. It lines up with the other surveys within a few meters, so it isn't moved. It isn't used for the water areas.
+
 ## 2026.12.03.3
 - Matcher: opening an Airtable table that has a geo table says where it stands (how many records are matched, when they were last saved, how many rows are checked or still to check, how many records are new or were edited since); a table with none says it's new data.
 - Matcher: Confirmed Location is picked as the column to match whenever a table has it.
