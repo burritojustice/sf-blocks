@@ -1,1 +1,0 @@
-- Curbs page: an RPP areas button (on by default) letters each block with its residential permit area, in SFMTA's color, from `data/layers/rpp_labels.geojson`.

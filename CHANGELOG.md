@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.15
+- Curbs page: an RPP areas button (on by default) letters each block with its residential permit area, in SFMTA's color, from `data/layers/rpp_labels.geojson`.
+
 ## 2026.12.04.14
 - Curbs page: the zoom notice names level 16 and shows the current zoom; the loading toast is see-through and steps aside (count kept on the status line) when a few items are stuck; fixed the toast staying up after loading.
 
