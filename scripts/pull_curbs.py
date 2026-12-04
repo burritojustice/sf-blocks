@@ -146,6 +146,7 @@ def main():
         keep = {k: {'priority': v.get('priority'), 'rules': v.get('rules'),
                     'time_spans': [{x: t.get(x) for x in ('days_of_week', 'time_of_day_start', 'time_of_day_end') if t.get(x)} for t in v.get('time_spans') or []]}
                 for k, v in sorted(policies.items()) if v}
+        os.makedirs(os.path.dirname(a.trimmed) or '.', exist_ok=True)
         with open(a.trimmed, 'w') as f:
             json.dump({'source': API + '/policies/{id}', 'fetched': manifest['pulled'],
                        'note': 'SFMTA curb rules, trimmed to priority, rules and time spans, for the curbs page. Written by scripts/pull_curbs.py.',
