@@ -10,28 +10,41 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); }
 #map { position: absolute; inset: 0; }
-.panel { position: absolute; left: 12px; top: 12px; z-index: 2; width: 300px; max-height: calc(100% - 24px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 10px #0002; }
+.panel { position: absolute; left: 12px; top: 12px; z-index: 2; width: 320px; max-height: calc(100% - 24px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 10px #0002; }
 h1 { font-size: 16px; margin: 0 0 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
 #status { margin: 8px 0; font-size: 13px; }
-.leg { display: grid; grid-template-columns: auto auto 1fr auto; gap: 3px 8px; align-items: center; font-size: 13px; margin-top: 6px; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
+button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid #c9cdd4; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
+button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.row .sp { flex: 1; }
+.leg { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 3px 8px; align-items: center; font-size: 13px; }
 .leg label { display: contents; cursor: pointer; }
 .leg input { margin: 0; }
 .sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
 .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
-.maplibregl-popup-content { font-size: 13px; max-width: 320px; }
+.maplibregl-popup-content { font-size: 13px; max-width: 340px; }
 .rule { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
-@media (max-width: 600px) { .panel { width: auto; right: 12px; max-height: 40%; } }
+.side { margin-top: 6px; }
+.bar { display: flex; height: 12px; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin: 2px 0; }
+.bar i { display: block; height: 100%; }
+@media (max-width: 600px) { .panel { width: auto; right: 12px; max-height: 45%; } }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div class="panel">
   <h1>Curbs, live from SFMTA</h1>
-  <div class="muted">Zones from SFMTA's Digital Curb API, read through our CORS gateway as you move the map. Colored by the main rule on a weekday at noon. Hover a zone for its rules.</div>
+  <div class="muted">Zones from SFMTA's Digital Curb API, read through our CORS gateway as you move the map. Colored by the main rule on a weekday at noon. Hover a curb for its rules, or a street for its two sides.</div>
   <div id="status">Loading the map…</div>
+  <div class="row">
+    <button id="sat" aria-pressed="false">Satellite</button>
+    <button id="grid" aria-pressed="true">Street grid</button>
+    <span class="sp"></span>
+    <button id="all">All</button><button id="none">None</button>
+  </div>
   <div class="leg" id="leg"></div>
-  <p class="muted">Data: SFMTA Digital Curb (CDS 1.1). Basemap © OpenStreetMap contributors, Protomaps.</p>
+  <p class="muted">Lengths and shares are for the curb zones in view. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</p>
 </div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script>
@@ -40,7 +53,8 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const MIN_ZOOM = 15.5, CELL = 0.004, CAP = 500, PARALLEL = 4;
+const MIN_ZOOM = 15.5, CELL = 0.004, CAP = 500, PARALLEL = 3;
+const BASE_POLICY = '50396405';   // on almost every zone, never loads
 
 const KINDS = [
   ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
@@ -48,14 +62,17 @@ const KINDS = [
   ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit or permit', '#0CA678'],
   ['motorcycle', 'Motorcycle', '#E8590C'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded yet', '#E9ECEF'],
 ];
-const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]]));
+const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
+const KX = 111320 * Math.cos(37.76 * Math.PI / 180), KY = 110950;
+const toM = p => [p[0] * KX, p[1] * KY];
+const lenOf = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
 
-const zones = new Map(), policies = new Map(), cells = new Map(), off = new Set();
-let pending = 0, failed = 0;
+const zones = new Map(), policies = new Map(), ruleState = new Map(), cells = new Map(), off = new Set();
+let failed = 0;
 
-// --- fetching ------------------------------------------------------------
+// --- zones ---------------------------------------------------------------
 const queue = []; let running = 0;
 function job(fn) { return new Promise((ok, no) => { queue.push([fn, ok, no]); pump(); }); }
 function pump() {
@@ -66,34 +83,21 @@ function pump() {
 }
 async function getJSON(url) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(r.status + ' ' + url);
+  if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { status: r.status });
   const j = await r.json();
   return j.data ?? j;
 }
-async function loadBox(s, n, w, e) {
-  const d = await job(() => getJSON(`${API}/zones?min_lat=${s.toFixed(5)}&max_lat=${n.toFixed(5)}&min_lng=${w.toFixed(5)}&max_lng=${e.toFixed(5)}`));
+async function loadBox(s, n, w, e, tries = 0) {
+  let d;
+  try { d = await job(() => getJSON(`${API}/zones?min_lat=${s.toFixed(5)}&max_lat=${n.toFixed(5)}&min_lng=${w.toFixed(5)}&max_lng=${e.toFixed(5)}`)); }
+  catch (err) { if (tries < 4) { await new Promise(r => setTimeout(r, 2500 * (tries + 1))); return loadBox(s, n, w, e, tries + 1); } throw err; }
   const list = d.zones || d;
   if (list.length >= CAP) {           // the API stops at 500: split and ask again
     const ms = (s + n) / 2, mw = (w + e) / 2;
     await Promise.all([loadBox(s, ms, w, mw), loadBox(s, ms, mw, e), loadBox(ms, n, w, mw), loadBox(ms, n, mw, e)]);
     return;
   }
-  for (const z of list) if (!zones.has(z.curb_zone_id)) { zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); }
-}
-// Rules: one request each. SFMTA rate-limits and sometimes answers "not found", so ask slowly and try again later.
-const ruleQueue = []; let ruleRunning = 0;
-function needPolicy(id) {
-  if (policies.has(id) || id.startsWith('50396405')) return;   // 50396405-… is on almost every zone and never loads
-  policies.set(id, null); pending++; ruleQueue.push([id, 0]); pumpRules();
-}
-function pumpRules() {
-  while (ruleRunning < 2 && ruleQueue.length) {
-    const [id, tries] = ruleQueue.shift(); ruleRunning++;
-    getJSON(`${API}/policies/${id}`).then(p => { policies.set(id, p); pending--; redrawSoon(); }, () => {
-      if (tries < 5) setTimeout(() => { ruleQueue.push([id, tries + 1]); pumpRules(); }, 3000 * (tries + 1));
-      else { pending--; failed++; status(); }
-    }).finally(() => { ruleRunning--; pumpRules(); status(); });
-  }
+  for (const z of list) if (!zones.has(z.curb_zone_id)) { zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); placeZone(z); }
 }
 function loadView() {
   if (map.getZoom() < MIN_ZOOM) { status(); return; }
@@ -102,18 +106,38 @@ function loadView() {
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
     const k = x + ',' + y;
     if (cells.has(k)) continue;
-    cells.set(k, loadBox(y * CELL, (y + 1) * CELL, x * CELL, (x + 1) * CELL).then(redrawSoon, err => { console.warn(err); cells.delete(k); failed++; }));
+    cells.set(k, loadBox(y * CELL, (y + 1) * CELL, x * CELL, (x + 1) * CELL).then(redrawSoon, err => { console.warn(err); cells.delete(k); failed++; status(); }));
   }
   status();
 }
 
 // --- rules ---------------------------------------------------------------
+// Seeded from a saved copy (data/curbs/policies.json), then asked for live, two at a time, with retries:
+// SFMTA rate-limits (429) and sometimes answers "not found".
+const ruleQueue = []; let ruleRunning = 0;
+const seed = fetch(BASE + 'data/curbs/policies.json').then(r => r.ok ? r.json() : {}).then(P => {
+  for (const [id, p] of Object.entries(P.policies || {})) if (!policies.get(id)) { policies.set(id, p); ruleState.set(id, 'saved'); }
+}).catch(() => {});
+function needPolicy(id) {
+  if (ruleState.has(id) || id.startsWith(BASE_POLICY)) return;
+  ruleState.set(id, 'waiting');
+  seed.then(() => { if (ruleState.get(id) === 'waiting') { ruleQueue.push([id, 0]); pumpRules(); } });
+}
+function pumpRules() {
+  while (ruleRunning < 2 && ruleQueue.length) {
+    const [id, tries] = ruleQueue.shift(); ruleRunning++;
+    getJSON(`${API}/policies/${id}`).then(p => { policies.set(id, p); ruleState.set(id, 'live'); redrawSoon(); }, () => {
+      if (tries < 6) { ruleState.set(id, 'retrying'); setTimeout(() => { ruleQueue.push([id, tries + 1]); pumpRules(); }, 3000 * (tries + 1)); }
+      else { ruleState.set(id, 'failed'); failed++; redrawSoon(); }
+    }).finally(() => { ruleRunning--; pumpRules(); status(); });
+  }
+}
 const allDay = ts => ts.some(t => t.time_of_day_start === '00:00' && ['23:59', '24:00'].includes(t.time_of_day_end) && (t.days_of_week || []).length === 7);
 const weekdayNoon = ts => ts.some(t => ['tue', 'wed', 'thu'].every(d => (t.days_of_week || []).includes(d)) && t.time_of_day_start <= '12:00' && '12:00' <= t.time_of_day_end);
 function kindOf(z) {
   const got = new Set(); let sweep = false, any = false, waiting = false;
   for (const id of z.curb_policy_ids) {
-    if (id.startsWith('50396405')) continue;
+    if (id.startsWith(BASE_POLICY)) continue;
     const p = policies.get(id);
     if (!p) { waiting = true; continue; }
     any = true;
@@ -131,7 +155,7 @@ function kindOf(z) {
         else got.add('yellow');
       } else if (a === 'parking') {
         if (uc.some(u => u.includes('disab') || u.includes('accessible')) || pu.some(x => x.includes('accessible'))) got.add('blue');
-        else if (r.rate && weekdayNoon(ts)) got.add('metered');
+        else if (r.rate && r.rate.length && weekdayNoon(ts)) got.add('metered');
         else if (uc.includes('motorcycle')) got.add('motorcycle');
         else if (r.max_stay || uc.some(u => u.includes('permit'))) got.add('limited');
         else got.add('parking');
@@ -141,16 +165,17 @@ function kindOf(z) {
   const k = ORDER.find(c => got.has(c));
   return { kind: k || (waiting && !any ? 'unknown' : 'parking'), sweep };
 }
+const STATE_TEXT = { waiting: 'waiting its turn', retrying: 'SFMTA was busy, trying again', failed: 'SFMTA answered "not found" 7 times' };
 function rulesHTML(z) {
   const out = [];
   for (const id of z.curb_policy_ids) {
+    if (id.startsWith(BASE_POLICY)) continue;
     const p = policies.get(id);
-    if (id.startsWith('50396405')) continue;
-    if (!p) { out.push(`<div class="rule muted">Rule ${esc(id.slice(0, 8))}: ${policies.has(id) ? 'loading or not found' : 'not asked'}</div>`); continue; }
+    if (!p) { out.push(`<div class="rule muted">Rule ${esc(id.slice(0, 8))}: ${esc(STATE_TEXT[ruleState.get(id)] || 'not asked yet')}</div>`); continue; }
     const when = (p.time_spans || []).map(t => `${(t.days_of_week || []).join(' ')} ${t.time_of_day_start || ''}–${t.time_of_day_end || ''}`).join('; ') || 'any time';
     for (const r of p.rules || []) {
       const bits = [r.activity, (r.purposes || []).join(', '), (r.user_classes || []).join(', ')].filter(Boolean).join(' · ');
-      const rate = r.rate ? ' · ' + r.rate.map(x => '$' + (x.rate / 100).toFixed(2) + '/' + (x.rate_unit || 'hour')).join(', ') : '';
+      const rate = r.rate && r.rate.length ? ' · ' + r.rate.map(x => '$' + (x.rate / 100).toFixed(2) + '/' + (x.rate_unit || 'hour')).join(', ') : '';
       const stay = r.max_stay ? ` · max ${r.max_stay} ${r.max_stay_unit || 'min'}` : '';
       out.push(`<div class="rule"><b>${esc(bits)}</b>${esc(rate + stay)}<br><span class="muted">${esc(when)} · priority ${esc(p.priority)}</span></div>`);
     }
@@ -158,43 +183,110 @@ function rulesHTML(z) {
   return out.join('');
 }
 
+// --- street grid (sf-blocks streets.json) --------------------------------
+// Each zone is matched to the nearest street within 25 m running the same way (within 30°), and to a side,
+// named by compass from the street toward the curb.
+let streets = null, sIndex = null;
+const G = 60;
+const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(raw => {
+  const S = raw.strings, F = Object.fromEntries(raw.seg_fields.map((f, i) => [f, i]));
+  const st = new Map(), idx = new Map();
+  for (const r of raw.segs) {
+    const g = r[F.geom], ll = []; let x = 0, y = 0;
+    for (let i = 0; i < g.length; i += 2) { if (i === 0) { x = g[0]; y = g[1]; } else { x += g[i]; y += g[i + 1]; } ll.push([x / 1e5, y / 1e5]); }
+    if (ll.length < 2) continue;
+    const cnn = r[F.cnn], m = ll.map(toM);
+    st.set(cnn, { cnn, name: S[r[F.streetname]] || '', from: S[r[F.f_st]] || '', to: S[r[F.t_st]] || '', ll, m, len: lenOf(ll) });
+    for (let i = 1; i < m.length; i++) {
+      const [ax, ay] = m[i - 1], [bx, by] = m[i];
+      for (let gx = Math.floor(Math.min(ax, bx) / G) - 1; gx <= Math.floor(Math.max(ax, bx) / G) + 1; gx++)
+        for (let gy = Math.floor(Math.min(ay, by) / G) - 1; gy <= Math.floor(Math.max(ay, by) / G) + 1; gy++) {
+          const k = gx + ',' + gy; if (!idx.has(k)) idx.set(k, []); idx.get(k).push([cnn, i]);
+        }
+    }
+  }
+  streets = st; sIndex = idx;
+  for (const z of zones.values()) placeZone(z);
+  redrawSoon();
+}).catch(e => console.warn('[streets]', e));
+function placeZone(z) {
+  if (!streets || z._placed) return;
+  const c = z.geometry?.coordinates; if (!c || c.length < 2) return;
+  const a = toM(c[0]), b = toM(c[c.length - 1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], hd = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  let best = null;
+  for (const [cnn, i] of sIndex.get(Math.floor(mid[0] / G) + ',' + Math.floor(mid[1] / G)) || []) {
+    const s = streets.get(cnn), [ax, ay] = s.m[i - 1], [bx, by] = s.m[i];
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((mid[0] - ax) * dx + (mid[1] - ay) * dy) / L)) : 0;
+    const d = Math.hypot(ax + t * dx - mid[0], ay + t * dy - mid[1]);
+    if (d > 25) continue;
+    let ang = Math.abs(hd - Math.atan2(dy, dx)) % Math.PI; ang = Math.min(ang, Math.PI - ang);
+    const score = d + (ang > Math.PI / 6 ? 50 : 0);
+    if (!best || score < best.score) best = { score, cnn, left: dx * (mid[1] - ay) - dy * (mid[0] - ax) > 0, nx: -dy, ny: dx };
+  }
+  z._placed = true;
+  if (!best || best.score >= 50) return;
+  const nx = best.left ? best.nx : -best.nx, ny = best.left ? best.ny : -best.ny;
+  const deg = (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360;
+  z._cnn = best.cnn; z._side = ['north', 'east', 'south', 'west'][Math.round(deg / 90) % 4];
+}
+const PARKING = new Set(['metered', 'limited', 'parking', 'motorcycle']);
+function streetHTML(cnn) {
+  const s = streets.get(cnn), sides = {};
+  for (const z of zones.values()) {
+    if (z._cnn !== cnn) continue;
+    const { kind } = kindOf(z), L = lenOf(z.geometry.coordinates);
+    const v = sides[z._side] ||= { kinds: {}, spaces: 0, n: 0 };
+    v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
+    if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
+  }
+  const body = Object.keys(sides).sort().map(k => {
+    const v = sides[k], used = Object.values(v.kinds).reduce((a, b) => a + b, 0), T = Math.max(s.len, used), rest = T - used;
+    const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
+    return `<div class="side"><b>${k[0].toUpperCase() + k.slice(1)} side</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces</span>
+      <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
+      <div class="muted">${parts.map(([c, m]) => `${esc(c === 'none' ? 'no zone' : NAME[c])} ${Math.round(m / T * 100)}%`).join(' · ')}</div></div>`;
+  }).join('');
+  return `<b>${esc(s.name)}</b> · ${Math.round(s.len)} m<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
+    (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
+}
+
 // --- drawing -------------------------------------------------------------
-let redrawTimer = 0, lastFeats = [];
-function redrawSoon() { clearTimeout(redrawTimer); redrawTimer = setTimeout(redraw, 150); }
-const KX = 111320 * Math.cos(37.76 * Math.PI / 180), KY = 110950;
-const glen = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
+let redrawTimer = 0, lastFeats = [], popWhat = null, map, pop;
+function redrawSoon() { clearTimeout(redrawTimer); redrawTimer = setTimeout(redraw, 200); }
 function redraw() {
   const feats = [];
   for (const z of zones.values()) {
     const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
     if (!c || c.length < 2) continue;
-    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: Math.round(glen(c)) } });
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: Math.round(lenOf(c)) } });
   }
   lastFeats = feats;
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
-  legend(feats);
-  status();
-}
-function legend(feats) {
-  const b = map.getBounds(), n = {};
-  for (const f of feats) {
-    const p = f.geometry.coordinates[0];
-    if (b.contains(p)) n[f.properties.kind] = (n[f.properties.kind] || 0) + f.properties.len;
+  if (streets && map.getSource('streets') && !map._streetsSet) {
+    map._streetsSet = true;
+    map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn }, geometry: { type: 'LineString', coordinates: s.ll } })) });
   }
-  $('leg').innerHTML = KINDS.filter(k => n[k[0]]).map(([k, l, c]) =>
-    `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span>${esc(l)}</span><span class="num">${Math.round(n[k])} m</span></label>`).join('');
+  legend(); status(); refreshPopup();
+}
+function legend() {
+  const b = map.getBounds(), n = {};
+  for (const f of lastFeats) if (b.contains(f.geometry.coordinates[0])) n[f.properties.kind] = (n[f.properties.kind] || 0) + f.properties.len;
+  const total = Object.values(n).reduce((a, x) => a + x, 0) || 1;
+  $('leg').innerHTML = KINDS.filter(k => n[k[0]]).map(([k, l, c]) => { const sh = n[k] / total * 100;
+    return `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span>${esc(l)}</span><span class="num">${Math.round(n[k]).toLocaleString()} m</span><span class="num">${sh < 1 ? sh.toFixed(1) : Math.round(sh)}%</span></label>`; }).join('');
 }
 function status() {
-  if (!window.map) return;
+  if (!map) return;
   const z = map.getZoom();
+  let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs (zoom ${z.toFixed(1)}, need ${MIN_ZOOM}).`
-    : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} requests waiting` : '') + (pending ? ` · ${pending} rules loading` : '') + (failed ? ` · ${failed} failed` : '');
+    : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rules loading` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
 }
 function filt() {
   const f = ['!', ['in', ['get', 'kind'], ['literal', [...off]]]];
   map.setFilter('curbs', f); map.setFilter('curbs-case', f);
 }
-function fixCreeks() {
+function fixBasemap() {
   try {
     if (map.getLayer('water_stream')) map.setLayoutProperty('water_stream', 'visibility', 'none');
     if (map.getLayer('water_river')) map.setFilter('water_river', ['all', ['!', ['in', 'Creek', ['coalesce', ['get', 'name'], '']]], ['!', ['in', 'Arroyo', ['coalesce', ['get', 'name'], '']]]]);
@@ -202,8 +294,20 @@ function fixCreeks() {
     for (const l of map.getStyle().layers) if (l.id.includes('shield')) map.setLayoutProperty(l.id, 'visibility', 'none');
   } catch (e) { console.warn('[basemap fixes]', e); }
 }
-
-let map;
+const setPressed = (id, on) => $(id).setAttribute('aria-pressed', String(on));
+function zoneHTML(id) {
+  const z = zones.get(id); if (!z) return '';
+  const { kind, sweep } = kindOf(z), len = Math.round(lenOf(z.geometry.coordinates));
+  const s = streets && z._cnn != null && streets.get(z._cnn);
+  return `<b>${esc(NAME[kind])}</b> · ${len} m` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') +
+    `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + '</span>' + rulesHTML(z);
+}
+function refreshPopup() {
+  if (!popWhat || !pop.isOpen()) return;
+  if (popWhat.zone) pop.setHTML(zoneHTML(popWhat.zone));
+  else if (popWhat.cnn != null && streets) pop.setHTML(streetHTML(popWhat.cnn));
+}
 (async () => {
   let region = {};
   try { region = await (await fetch(BASE + 'region.json')).json(); } catch (e) { console.warn('[region]', e); }
@@ -214,24 +318,37 @@ let map;
     center: h ? [+h[3], +h[2]] : [-122.4185, 37.7614], zoom: h ? +h[1] : 17, hash: true, attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  const pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
+  pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
   map.on('load', () => {
-    fixCreeks();
+    fixBasemap();
+    const firstSymbol = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    map.addSource('satellite', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
+    map.addLayer({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } }, firstSymbol);
+    map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'streets-hl', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.5, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 6] } });
+    map.addLayer({ id: 'streets-hit', type: 'line', source: 'streets', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 30] } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
-    map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'butt' }, paint: {
-      'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'],
-      'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
-    map.on('mousemove', 'curbs', e => {
-      const f = e.features[0], z = zones.get(f.properties.id);
-      map.getCanvas().style.cursor = 'pointer';
-      pop.setLngLat(e.lngLat).setHTML(`<b>${esc(NAME[f.properties.kind])}</b> · ${f.properties.len} m` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') +
-        (f.properties.sweep ? '<br>Street sweeping too' : '') +
-        `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}</span>` + rulesHTML(z)).addTo(map);
+    map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
+    map.on('mousemove', e => {
+      const z = map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
+      const st = !z && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
+      map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
+      if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
+      else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
+      else { popWhat = null; pop.remove(); }
+      map.getCanvas().style.cursor = z || st ? 'pointer' : '';
     });
-    map.on('mouseleave', 'curbs', () => { map.getCanvas().style.cursor = ''; pop.remove(); });
-    map.on('moveend', () => { loadView(); legend(lastFeats); });
+    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); });
+    map.on('moveend', () => { loadView(); legend(); });
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
+    $('all').onclick = () => { off.clear(); filt(); legend(); };
+    $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
+    $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
+    $('grid').onclick = () => { const on = $('grid').getAttribute('aria-pressed') !== 'true'; ['streets', 'streets-hl', 'streets-hit'].forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed('grid', on); };
+    streetsReady.then(redrawSoon);
     loadView();
   });
 })();
