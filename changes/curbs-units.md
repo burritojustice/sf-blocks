@@ -1,1 +1,0 @@
-- Curbs page: imperial units by default with a metric switch; a wider highlight on the curb under the pointer, with curb hover from zoom 16; bikeshare as its own kind; residential permit (RPP) areas in popups and the street hover; rounded line ends.

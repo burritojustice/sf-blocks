@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.04.10
+- Curbs page: imperial units by default with a metric switch; a wider highlight on the curb under the pointer, with curb hover from zoom 16; bikeshare as its own kind; residential permit (RPP) areas in popups and the street hover; rounded line ends.
+
 ## 2026.12.04.9
 - Curbs page: driveways on a side of a block where everything else is red (or crosswalk) don't count as parking spaces (the west side of Tiffany Ave, alleys like Comerford St); thinner color underlines in the street hover.
 
