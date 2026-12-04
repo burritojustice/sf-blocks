@@ -37,7 +37,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 .side { margin-top: 6px; }
 .bar { display: flex; height: 12px; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin: 2px 0; }
 .bar i { display: block; height: 100%; }
-.ul { white-space: nowrap; text-decoration-line: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.ul { white-space: nowrap; text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 @media (max-width: 600px) { .panel { width: auto; right: 12px; max-height: 45%; } }
 </style>
 </head>
@@ -250,14 +250,15 @@ function streetHTML(cnn) {
     if (z._cnn !== cnn) continue;
     const { kind } = kindOf(z), L = lenOf(z.geometry.coordinates);
     const v = sides[z._side] ||= { kinds: {}, spaces: 0, drive: 0, n: 0 };
+    v.nopark = noParkSides.has(cnn + ':' + z._side);
     v.kinds[kind] = (v.kinds[kind] || 0) + L; v.n++;
     if (PARKING.has(kind)) v.spaces += z.num_spaces || 0;
-    else if (kind === 'driveway') v.drive += z.num_spaces || 0;
+    else if (kind === 'driveway' && drivewayCounts(z)) v.drive += z.num_spaces || 0;
   }
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
-    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}</span>
+    return `<div class="side"><b>${title}</b> <span class="muted">· ${v.n} zones · ${v.spaces} parking spaces${v.drive ? ` · ${v.drive} across driveways` : ''}${v.nopark ? ' · driveways not counted: the rest of this side is red' : ''}</span>
       <div class="bar">${parts.map(([c, m]) => `<i style="width:${(m / T * 100).toFixed(1)}%;background:${c === 'none' ? 'transparent' : COLOR[c]}"></i>`).join('')}</div>
       <div class="muted">${parts.map(([c, m]) => `<span class="ul" style="text-decoration-color:${c === 'none' ? '#c9cdd4' : COLOR[c]}">${esc(c === 'none' ? 'no zone' : NAME[c])} ${pct(m / T * 100)}</span>`).join(' · ')}</div></div>`;
   };
@@ -274,12 +275,27 @@ function streetHTML(cnn) {
 // --- drawing -------------------------------------------------------------
 let redrawTimer = 0, lastFeats = [], popWhat = null, map, pop;
 function redrawSoon() { clearTimeout(redrawTimer); redrawTimer = setTimeout(redraw, 200); }
+// Driveways on a side of a street where everything else is red (or crosswalk) aren't parking: the west side of
+// Tiffany Ave, alleys like Comerford St. Their spaces aren't counted.
+let noParkSides = new Set();
+function findNoParkSides() {
+  const sides = new Map();
+  for (const z of zones.values()) {
+    if (z._cnn == null) continue;
+    const k = z._cnn + ':' + z._side, kind = kindOf(z).kind;
+    if (!sides.has(k)) sides.set(k, new Set());
+    sides.get(k).add(kind);
+  }
+  noParkSides = new Set([...sides].filter(([, ks]) => ks.has('driveway') && ks.has('red') && [...ks].every(x => x === 'driveway' || x === 'red' || x === 'crosswalk')).map(([k]) => k));
+}
+const drivewayCounts = z => z._cnn == null || !noParkSides.has(z._cnn + ':' + z._side);
 function redraw() {
+  findNoParkSides();
   const feats = [];
   for (const z of zones.values()) {
     const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
     if (!c || c.length < 2) continue;
-    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: z.num_spaces || 0 } });
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0 } });
   }
   lastFeats = feats;
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
