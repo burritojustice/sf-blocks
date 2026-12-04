@@ -17,7 +17,7 @@ Each layer in sources.json comes from one of:
 
 With a dataset, "select" and "where" (SoQL) narrow the download, which then comes in pages of 50,000
 (active parcels: 228k), and "dissolveBy" merges the downloaded features by one of their own fields before
-cleaning (parcels into assessor blocks). --file can stand in for the download (one file, or several
+cleaning (parcels into assessor blocks), keeping any "dissolveKeep" fields from the first feature of each group. --file can stand in for the download (one file, or several
 joined with commas).
 
 Cleaning: keeps only the configured properties, sets feature.id to the join key, rounds coordinates
@@ -556,7 +556,10 @@ def self_dissolve(layer, gj, paged=False):
             geom = {'type': 'MultiPolygon', 'coordinates': polys} if polys else None
             fallback.append(k)
         if geom:
-            out['features'].append({'type': 'Feature', 'id': k, 'properties': {by: k, 'name': k, 'parts': len(fs)}, 'geometry': geom})
+            props = {by: k, 'name': k, 'parts': len(fs)}
+            for extra in layer.get('dissolveKeep') or []:      # fields that are the same across the group
+                props[extra] = (fs[0].get('properties') or {}).get(extra)
+            out['features'].append({'type': 'Feature', 'id': k, 'properties': props, 'geometry': geom})
     out['_paged'] = True
     if fallback:
         print(f"  ! {len(fallback)} kept as their lots (gaps too wide to join): {' '.join(fallback[:12])}{' …' if len(fallback) > 12 else ''}")

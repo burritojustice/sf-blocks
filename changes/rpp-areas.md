@@ -1,0 +1,2 @@
+- New boundary sets from DataSF's Residential Parking Permit Eligibility Parcels (i886-hxz9): **rpp_blocks** (2,039 shapes, one per permit area per assessor block, merged from the lots) and **rpp_areas** (the 32 permit areas, A to EE, merged from those). Both in the Other menu.
+- `get_layers.py`: `dissolveKeep` keeps other fields that are the same across each `dissolveBy` group (here the area letter and block number).
