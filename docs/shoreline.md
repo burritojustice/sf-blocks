@@ -19,6 +19,9 @@ How the 1850s shoreline layers are made: where the lines come from, what we chan
 | 1850–52 | CA37A02 | [InPort 62009](https://www.fisheries.noaa.gov/inport/item/62009) | seven: T-00352 (the bay shore), T-00314, T-00321, T-00334-1, T-00334-2, T-00361, T-00382 | the whole city shore and Marin |
 | 1853 | CA37B07 | [InPort 62017](https://www.fisheries.noaa.gov/inport/item/62017) | one, T-00398 | the northeast waterfront, North Beach to Mission Creek |
 | 1857 | CA37B08 | [InPort 62018](https://www.fisheries.noaa.gov/inport/item/62018) | one, T-00687 | North Beach and the Presidio to Islais Creek |
+| 1857 | CA37B05 | [InPort 62015](https://www.fisheries.noaa.gov/inport/item/62015) ("Revisionary Survey of the Harbor of San Francisco") | one, T-00663 | the north and ocean shore from Lands End to Fort Mason, the Crissy Field lagoon, and Marin across the strait |
+
+CA37B05 came straight from NOAA (`https://nsde.ngs.noaa.gov/downloads/CA37B05.zip`, kept as published in `data/uploads/shoreline/noaa/`) and was converted to GeoJSON with every field as it is, not through Selecter. It's drawn with the 1857 survey but left out of the water areas (`WATER_SKIP`): it doesn't reach the 1857 waterfront's box, so it would only add its rocks as specks of water.
 
 **What NOAA's records say** about how the lines were made (the same for all three):
 - They are a vector conversion of the Coast Survey's shoreline manuscripts (the T-sheets). Contractors traced georeferenced scans in ArcScan and edge-matched the sheets of each project, under NOAA's Environmental Data Rescue Program. The tracing is dated 2004 (July, August and September for the three).
@@ -52,6 +55,11 @@ The 1850–52 bay sheet, **T-00352** (North Beach to Hunters Point), sat about 6
 **How it was measured:** we tried shifts on a grid and kept the one that puts the most 1850–52 points within 6 m of another survey's line.
 - Against 1853, Rincon Point gave 6 m east and 64 m north, with 88% of points matching (19% before the move). The piers gave 59 m north.
 - Against 1857, Potrero and Islais gave about 60 m north.
+
+**T-00663 (1857, CA37B05) needs no move.** Matched the same way, its mean high water line sits within a few meters of the other surveys wherever they share a shore (median shift to them, east and north):
+- the 1850–52 sheets: Lands End and Point Lobos +3, −5 m; Baker Beach to Fort Point +1, −4 m; Crissy Field to Fort Mason +1, +2 m;
+- T-00687 (1857), Crissy Field to Fort Mason: +2, +3 m;
+- today's shore (the county outline, simplified to about 20 m) on the rocky stretches: Lands End 0, +2 m; Baker Beach to Fort Point +1, −2 m. (At Crissy Field today's shore is 32 m north: the fill.)
 
 **Checked against the streets:** the 1853 printed chart, fitted to today's street intersections (below), puts its wharves and its Rincon Point shore within about 5–15 m of both the 1853 line and the moved 1850–52 line.
 

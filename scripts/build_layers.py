@@ -424,7 +424,10 @@ SHORE_KIND = {'Natural.Mean High Water': 'Mean high water', 'Natural.Apparent.Ma
               'Man-made': 'Man-made', 'Man-made.Wharf Or Quay': 'Wharf or quay', 'Undetermined Alongshore Feature': 'Alongshore feature',
               'Shoreline/Alongshore Feature Boundary': 'Shoreline / alongshore boundary', 'Undetermined.Approximate': 'Approximate'}
 # each survey file's register number → the survey's name on the map
-SHORE_SURVEY = {'CA37A02': '1850–52', 'CA37B07': '1853', 'CA37B08': '1857'}
+SHORE_SURVEY = {'CA37A02': '1850–52', 'CA37B07': '1853', 'CA37B08': '1857', 'CA37B05': '1857'}
+# surveys drawn as lines only, not part of the water areas: CA37B05 (T-00663, 1857: Lands End to Fort Mason and
+# Marin) doesn't reach the 1857 waterfront's box, so it would only add its rocks as specks of water
+WATER_SKIP = {'CA37B05'}
 
 
 JOIN_MAX_M, JOIN_TOUCH_M = 150, 1
@@ -637,7 +640,7 @@ def build_shoreline(folder):
                                   'note': note or None}))
         print(f'  shoreline {SHORE_SURVEY[reg]}: {joins} joining lines kept, {edges} sheet edges left out', flush=True)
     if files:
-        water = shoreline_water(feats)
+        water = shoreline_water([f for f in feats if f['properties'].get('register') not in WATER_SKIP])
         tag_marsh_lines(feats)
         write('shoreline', feats, files[-1], None)
         write('shoreline_water', water, files[-1], None)

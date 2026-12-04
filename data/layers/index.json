@@ -224,8 +224,8 @@
    "file": "shoreline.geojson",
    "format": "geojson",
    "geometry": "LineString",
-   "features": 460,
-   "bytes": 655259,
+   "features": 534,
+   "bytes": 796732,
    "fields": {
     "id": "number",
     "survey": "text",
@@ -243,7 +243,7 @@
    "category": "survey",
    "name": "kind",
    "categories": {
-    "1857": 177,
+    "1857": 251,
     "1850\u201352": 171,
     "1853": 112
    },
