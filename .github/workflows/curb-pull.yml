@@ -1,7 +1,9 @@
 # Curb pull: SFMTA's Digital Curb zones and rules for the whole city, plus DataSF's parking meters, as
 # published, into the R2 bucket sf-blocks-raw (curbs/<date>/ and curbs/latest/), and a pull request that
 # refreshes data/curbs/policies.json (the trimmed rules the curbs page starts from). See #108.
-# Takes about 1 to 2 hours: SFMTA rate-limits, and rules are one request each.
+# Rules are one request each and SFMTA rate-limits (about 40 a minute), so the first pull of all ~17,600 rules
+# takes more than one run: each run stops asking at --budget, saves what it has, and starts the next run, which
+# carries on from it. Later weeks reuse the saved rules and re-ask a slice of them, in about an hour.
 # Needs repository secrets R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read &
 # Write on sf-blocks-raw), and the repository variable R2_ACCOUNT_ID.
 name: Curb pull
@@ -12,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 concurrency: { group: curb-pull, cancel-in-progress: false }
 jobs:
   pull:
@@ -33,29 +36,45 @@ jobs:
           fi
           aws s3 ls "$BUCKET/" --endpoint-url "$R2" > /dev/null
       - name: Last week's rules, to reuse
-        run: aws s3 cp "$BUCKET/curbs/latest/policies.json.gz" /tmp/seed.json.gz --endpoint-url "$R2" || echo "No earlier pull; asking for every rule."
+        run: |
+          if aws s3 cp "$BUCKET/curbs/latest/policies.json.gz" /tmp/seed.json.gz --endpoint-url "$R2"; then echo "SEED=/tmp/seed.json.gz" >> "$GITHUB_ENV"
+          else cp data/curbs/policies.json /tmp/seed.json; echo "SEED=/tmp/seed.json" >> "$GITHUB_ENV"; echo "No earlier pull in R2; starting from the repo's rules."; fi
       - name: Pull
-        run: python3 scripts/pull_curbs.py --out /tmp/curbs --seed /tmp/seed.json.gz --trimmed data/curbs/policies.json
+        run: python3 scripts/pull_curbs.py --out /tmp/curbs --seed "$SEED" --budget 270 --trimmed data/curbs/policies.json
       - name: Upload to R2
         run: |
           day=$(python3 -c "import json;print(json.load(open('/tmp/curbs/manifest.json'))['pulled'])")
           aws s3 cp /tmp/curbs "$BUCKET/curbs/$day/" --recursive --endpoint-url "$R2"
           aws s3 cp /tmp/curbs "$BUCKET/curbs/latest/" --recursive --endpoint-url "$R2"
           echo "DAY=$day" >> "$GITHUB_ENV"
+      - name: Carry on in a new run if rules were left
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY' && gh workflow run curb-pull.yml --ref "$GITHUB_REF_NAME" || true
+          import json, sys
+          m = json.load(open('/tmp/curbs/manifest.json'))
+          left = m.get('policies_unasked', 0)
+          print(f"{left:,} rules not asked yet" if left else "Every rule asked.")
+          # only carry on when this run got somewhere, so a broken API doesn't loop
+          sys.exit(0 if left and m['policies'] - m['policies_reused'] > 0 else 1)
+          PY
       - name: Pull request for the trimmed rules
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if python3 -c "import json,sys;sys.exit(0 if json.load(open('/tmp/curbs/manifest.json')).get('partial') else 1)"; then echo "Partial pull; the run that finishes opens the pull request."; exit 0; fi
           if git diff --quiet -- data/curbs/policies.json; then echo "Rules unchanged."; exit 0; fi
-          b="curb-pull-$DAY"
+          b="curb-pull-$DAY-$GITHUB_RUN_NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$b"
           python3 - <<'PY'
           import json, os
           m = json.load(open('/tmp/curbs/manifest.json'))
+          left = f" ({m['policies_unasked']:,} not asked yet; the next run carries on)" if m.get('partial') else ''
           open(f"changes/curb-pull-{m['pulled']}.md", 'w').write(
-              f"- Curb rules refreshed from SFMTA's Digital Curb ({m['pulled']}): {m['policies'] - m['policies_missing']:,} of {m['policies']:,} rules in `data/curbs/policies.json`, for {m['zones']:,} zones. The full pull is in R2 (`sf-blocks-raw/curbs/{m['pulled']}/`).\n")
+              f"- Curb rules refreshed from SFMTA's Digital Curb ({m['pulled']}): {m['policies'] - m['policies_missing']:,} of {m['policies_named']:,} rules in `data/curbs/policies.json`, for {m['zones']:,} zones{left}. The full pull is in R2 (`sf-blocks-raw/curbs/{m['pulled']}/`).\n")
           PY
           git add data/curbs/policies.json changes/
           git commit -m "Curb rules from SFMTA, $DAY"
