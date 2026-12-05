@@ -102,6 +102,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div class="row">
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street grid</button>
+    <button id="curbs-on" aria-pressed="true" title="Show or hide the curb lines; the counts and street stats stay">Curbs</button>
   </div>
   <div class="row">
     <span class="muted">RPP</span>
@@ -798,6 +799,8 @@ function refreshPopup() {
     $('find').addEventListener('submit', e => { e.preventDefault(); const q = $('find-q').value.trim(); if (q) findAddress(q); });
     streetsReady.then(namesIndex);
     const toggle = (id, layers) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed(id, on); }; };
+    // the curb lines (and their hover and pin highlights); loading, counts and the strip carry on
+    toggle('curbs-on', map.getStyle().layers.filter(l => l.source === 'curbs').map(l => l.id));
     toggle('rpp', ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']);
     toggle('rpp-blocks', ['rpp-blocks-fill', 'rpp-blocks-line']);
     toggle('rpp-areas', ['rpp-areas-fill', 'rpp-areas-line']);
