@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05
+- Curbs page: click a curb or a street to pin its card (kept in the link as ?zone= or ?cnn=); pick kinds by clicking their names, as in Block Party; RPP areas and blocks in SFMTA's colors at city and neighborhood zooms; see-through hover card; request counts behind an i button; About fold; tidier button rows.
+
 ## 2026.12.04.20
 - Curbs page: driveways are counted as curb cuts (one per driveway, a wide one as two) in the street hover and legend, and left out of the legend's parking total; address search asks which street when the number is on both (27th St or 27th Ave).
 
