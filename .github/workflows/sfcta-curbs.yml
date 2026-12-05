@@ -1,0 +1,40 @@
+# SFCTA's curb tracing (data/uploads/SFCTA curbs 2026 partial.geojson) is updated often while it's in
+# progress. Whenever a new copy is uploaded, rebuild data/layers/sfcta_curbs.geojson (and the layer index)
+# with build_layers.py and add the result as a commit: to the pull request's branch, or to main when the
+# file was uploaded straight to main. Can also be run by hand from Actions.
+name: Rebuild SFCTA curbs
+on:
+  push:
+    branches: [main]
+    paths: ['data/uploads/SFCTA curbs 2026 partial.geojson']
+  pull_request:
+    paths: ['data/uploads/SFCTA curbs 2026 partial.geojson']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: { group: "sfcta-curbs-${{ github.head_ref || github.ref_name }}", cancel-in-progress: true }
+jobs:
+  build:
+    # a fork's pull request can't be written to
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Build the layer
+        run: python3 scripts/build_layers.py sfcta_curbs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Commit it
+        run: |
+          if git diff --quiet -- data/layers/; then echo "Layer unchanged." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/layers/sfcta_curbs.geojson data/layers/index.json
+          git commit -m "Rebuild SFCTA curbs layer from the new upload"
+          git push origin "HEAD:$BRANCH"
+          # an action's push doesn't start other workflows, so run the PR checks by hand
+          if [ "${{ github.event_name }}" = "pull_request" ]; then gh workflow run check.yml --ref "$BRANCH" || true; fi

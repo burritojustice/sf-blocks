@@ -83,7 +83,7 @@ The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave",
 Two buttons under **Compare** draw other curb lines over SFMTA's zones, loaded the first time they're turned on:
 
 - **2016 curbs** (black, dashed): SFMTA's Curbs and Islands on DataSF ([emxt-b6yg](https://data.sf.gov/d/emxt-b6yg)), from sf-blocks' `data/tiles/curbs.pmtiles`.
-- **SFCTA 2026** (magenta): SFCTA's curb tracing, partial and in progress, unofficial (the northwest of the city so far), from sf-blocks' `data/layers/sfcta_curbs.geojson`. It's built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs`: each traced block outline becomes a line, straight runs are thinned to within 5 cm, and the "outside" shape keeps only its curb stretches.
+- **SFCTA 2026** (magenta): SFCTA's curb tracing, partial and in progress, unofficial (the northwest of the city so far), from sf-blocks' `data/layers/sfcta_curbs.geojson`. It's built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs`: each traced block outline becomes a line, straight runs are thinned to within 5 cm, and the "outside" shape keeps only its curb stretches. SFCTA updates it often, so it stays GeoJSON for now, and the **Rebuild SFCTA curbs** Action rebuilds the layer whenever a new copy of the file is uploaded (to a pull request or straight to `main`, same file name). It can be tiled once it settles.
 
 In a first check in the inner Richmond (Clement St around 6th Ave, 427 zones), SFMTA's zone lines were a median 0.11 m from SFCTA's tracing (90% within 0.28 m) and 0.13 m from the 2016 curbs (90% within 0.71 m), none more than 3 m from either.
 
