@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.5
+- Curbs page: emoji under the folded panel's color bar (🅿️ ⏳ 🔠 🏠 🚫 💲 🚌 🦓), with permit-area curb split from plain time limits.
+
 ## 2026.12.05.4
 - New **Curb pull** Action (weekly, and by hand): `scripts/pull_curbs.py` pulls every SFMTA Digital Curb zone and rule in the city and DataSF's parking meters, as published, into the R2 bucket `sf-blocks-raw` (`curbs/<date>/` and `curbs/latest/`), and opens a pull request refreshing `data/curbs/policies.json`. Needs the R2 secrets and variable described in the workflow.
 

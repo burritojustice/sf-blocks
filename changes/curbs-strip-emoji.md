@@ -1,1 +1,0 @@
-- Curbs page: emoji under the folded panel's color bar (🅿️ ⏳ 🔠 🏠 🚫 💲 🚌 🦓), with permit-area curb split from plain time limits.
