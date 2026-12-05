@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.8
+- Curbs page: permit letters per area to zoom 15, per block to 16.5, circled from 16.5, a little bigger at each level; filled blocks run to 16.5.
+
 ## 2026.12.05.7
 - Curbs page: permit-area letters per area to zoom 14, per block without circles from 14 to 16, in circles from 16.
 
