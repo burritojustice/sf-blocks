@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.9
+- Curbs page: a Curbs button hides or shows the curb lines, keeping the counts and stats.
+
 ## 2026.12.05.8
 - Curbs page: permit letters per area to zoom 15, per block to 16.5, circled from 16.5, a little bigger at each level; filled blocks run to 16.5.
 
