@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#133)
+- The loading toast is one line ("SFMTA busy, retrying" when it is); the error counts are behind the i button, with "not found" and network errors counted on their own.
+- The panel folds to one line with a bar of the curb colors in view; phones start folded.
+
 ## 2026-12-04 (#132)
 - Compare: SFMTA's 2016 Curbs and Islands (black, dashed) and SFCTA's 2026 curb tracing (magenta, partial) over the zones.
 
