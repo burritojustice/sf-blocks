@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.13
+- Curbs page: titled SF Curbs, "Zoom in to 16.5 to draw curbs", bigger fold arrow.
+
 ## 2026.12.05.12
 - Curbs page: the status line stays on one line, so the buttons under it don't jump.
 
