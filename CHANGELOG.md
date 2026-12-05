@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.05.2
+- New layer **sfcta_curbs**: SFCTA's 2026 curb tracing (partial, in progress, unofficial) as lines, built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs` (2.1 MB; stays GeoJSON while it changes). In `data/layers/index.json`, so it shows in Joiner's SF Layers.
+- Curbs page: a Compare row draws SFMTA's 2016 Curbs and Islands and SFCTA's 2026 tracing over the curb zones.
+- New **Rebuild SFCTA curbs** Action: when a new copy of `data/uploads/SFCTA curbs 2026 partial.geojson` is uploaded (to a pull request or to main), it rebuilds `data/layers/sfcta_curbs.geojson` and commits it.
+
 ## 2026.12.05
 - Curbs page: click a curb or a street to pin its card (kept in the link as ?zone= or ?cnn=); pick kinds by clicking their names, as in Block Party; RPP areas and blocks in SFMTA's colors at city and neighborhood zooms; see-through hover card; request counts behind an i button; About fold; tidier button rows.
 
