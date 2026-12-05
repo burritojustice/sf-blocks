@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#140)
+- The status line stays on one line ("7,258 zones · 16 areas · 793 rules loading"), so the buttons under it don't jump as the counts change. Hover it for the full text if it's cut off.
+
 ## 2026-12-04 (#139)
 - The street grid shows only main streets (freeways, highways, arterials, collectors) below zoom 12; side streets join from 12.
 - Streets hover and pin from zoom 14, not at every zoom.

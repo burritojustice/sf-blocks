@@ -1,0 +1,1 @@
+- Curbs page: the status line stays on one line, so the buttons under it don't jump.
