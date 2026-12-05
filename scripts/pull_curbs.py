@@ -40,7 +40,9 @@ def get(url, tries=6, missing_ok=False):
             if e.code == 429:
                 stats['rate_limited'] += 1
                 wait = float(e.headers.get('Retry-After') or 0) or 5 * (t + 1)
-            elif e.code == 404 and missing_ok and t >= min(3, tries - 1):
+            # a rule SFMTA doesn't have: one retry (its 404s are partly random), then call it missing. Most of
+            # the rules left after the first runs 404 every time, and four tries each with waits took a whole run
+            elif e.code == 404 and missing_ok and t >= min(1, tries - 1):
                 return None
             else:
                 wait = 2 * (t + 1)
