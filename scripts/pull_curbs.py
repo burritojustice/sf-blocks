@@ -11,6 +11,12 @@ The zones endpoint needs a bounding box and stops at 500 zones with no paging, s
 0.01° squares and any square that comes back full is split in four until each answer is under 500. Rules
 are one request each. SFMTA rate-limits (429) and sometimes answers "not found" at random, so every request
 is retried with a growing wait. Run by the "Curb pull" Action; see #108.
+
+Rules rarely change, so --seed reuses an earlier pull's (or the repo's trimmed data/curbs/policies.json) and
+only asks for new ones. --budget stops asking at that many minutes from the start and writes what it has:
+rules not yet asked are left out (counted as `policies_unasked`, and `partial` is true), so the next run,
+seeded from this one, carries on. With time to spare, it re-asks reused rules, a different slice each week,
+so changed rules are picked up over a few weeks.
 """
 import argparse, concurrent.futures as cf, csv, gzip, io, json, os, sys, time, urllib.error, urllib.request
 
@@ -88,19 +94,51 @@ def pull_zones(workers):
     return list(zones.values()), failed, boxes
 
 
-def pull_policies(ids, workers, seed):
-    out = {i: seed[i] for i in ids if seed.get(i)}
-    todo = [i for i in ids if i not in out]
-    print(f'policies: {len(ids):,} named, {len(out):,} reused, {len(todo):,} to ask', flush=True)
+def ask_until(ids, workers, deadline, label):
+    """Ask for each rule until the deadline (time.time()); returns {id: data or None} for the ones asked."""
     def one(pid):
         body = get(f'{API}/policies/{pid}', tries=6, missing_ok=True)
         return pid, (json.loads(body).get('data') if body else None)
+    got, it = {}, iter(ids)
     with cf.ThreadPoolExecutor(workers) as ex:
-        for k, (pid, d) in enumerate(ex.map(one, todo), 1):
-            out[pid] = d
-            if k % 1000 == 0:
-                print(f'policies: {k:,} of {len(todo):,}', flush=True)
-    return out
+        running = set()
+        while True:
+            while len(running) < workers * 2 and time.time() < deadline:
+                pid = next(it, None)
+                if pid is None:
+                    break
+                running.add(ex.submit(one, pid))
+            if not running:
+                break
+            done, running = cf.wait(running, return_when=cf.FIRST_COMPLETED)
+            for f in done:
+                pid, d = f.result()
+                got[pid] = d
+                if len(got) % 1000 == 0:
+                    print(f'{label}: {len(got):,} of {len(ids):,}', flush=True)
+    return got
+
+
+def pull_policies(ids, workers, seed, deadline):
+    reused = [i for i in ids if seed.get(i)]
+    out = {i: seed[i] for i in reused}
+    todo = [i for i in ids if i not in out]
+    print(f'policies: {len(ids):,} named, {len(out):,} reused, {len(todo):,} to ask', flush=True)
+    out.update(ask_until(todo, workers, deadline, 'policies'))
+    unasked = len(todo) - sum(1 for i in todo if i in out)
+    if unasked:
+        print(f'policies: out of time with {unasked:,} not asked; the next run carries on', flush=True)
+    # time left: re-ask reused rules, starting at a different place each week, keeping the old copy if not found
+    refreshed = 0
+    if reused and time.time() < deadline:
+        k = int(time.time() // (7 * 86400)) * 997 % len(reused)
+        again = ask_until(reused[k:] + reused[:k], workers, deadline, 'refresh')
+        for i, d in again.items():
+            if d:
+                out[i] = d
+                refreshed += 1
+        print(f'refresh: re-asked {len(again):,} reused rules, {refreshed:,} answered', flush=True)
+    return out, unasked, refreshed
 
 
 def main():
@@ -109,6 +147,7 @@ def main():
     ap.add_argument('--workers', type=int, default=2)
     ap.add_argument('--seed', help='an earlier policies.json(.gz) to reuse rules from (rules rarely change)')
     ap.add_argument('--trimmed', help='also write a trimmed rules file for the curbs page here')
+    ap.add_argument('--budget', type=float, default=0, help='minutes from the start after which no new rule is asked (0: no limit)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     started = time.time()
@@ -120,7 +159,8 @@ def main():
         with op(a.seed, 'rt') as f:
             seed = json.load(f)
         seed = seed.get('policies', seed)
-    policies = pull_policies(ids, a.workers, seed)
+    deadline = started + a.budget * 60 if a.budget else float('inf')
+    policies, unasked, refreshed = pull_policies(ids, a.workers, seed, deadline)
     meters = get(METERS) or b''
     def gz(name, data):
         with gzip.open(os.path.join(a.out, name), 'wb', compresslevel=9) as f:
@@ -135,8 +175,9 @@ def main():
         'pulled_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(started)),
         'minutes': round((time.time() - started) / 60, 1),
         'zones': len(zones), 'boxes_asked': boxes, 'boxes_failed': failed_boxes,
-        'policies': len(policies), 'policies_missing': len(missing), 'policies_missing_ids': missing,
-        'policies_reused': sum(1 for i in ids if seed.get(i)),
+        'policies_named': len(ids), 'policies': len(policies), 'policies_missing': len(missing), 'policies_missing_ids': missing,
+        'policies_reused': sum(1 for i in ids if seed.get(i)), 'policies_refreshed': refreshed,
+        'policies_unasked': unasked, 'partial': unasked > 0,
         'meters_rows': max(0, meters.count(b'\n') - 1),
         **stats,
     }
