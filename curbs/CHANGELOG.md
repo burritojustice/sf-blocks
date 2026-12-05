@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#139)
+- The street grid shows only main streets (freeways, highways, arterials, collectors) below zoom 12; side streets join from 12.
+- Streets hover and pin from zoom 14, not at every zoom.
+- About is up to date on the zoom levels.
+
 ## 2026-12-04 (#138)
 - A **Curbs** button (next to Street grid) hides or shows the curb lines. The counts, the color bar and the street stats stay.
 
