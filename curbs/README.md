@@ -44,7 +44,7 @@ Every driveway in the city has the same rule (no parking, all day, purpose "driv
 
 SFMTA's data has no colors; the page picks them, following the city's curb paint where there is one (red, yellow, white, blue).
 
-A zone's popup, and each side in the street hover, names the **residential permit (RPP) areas** its rules name ("residential permit z" is area Z). The **RPP areas** button letters each block with its area, in the color SFMTA's RPP map uses (from sf-blocks' `data/layers/rpp_labels.geojson`, built from DataSF's RPP parcels), from zoom 13.
+A zone's popup, and each side in the street hover, names the **residential permit (RPP) areas** its rules name ("residential permit z" is area Z). Three **RPP** buttons: **Areas** draws the whole permit areas (streets filled in, from sf-blocks' `rpp_areas`) in SFMTA's colors below zoom 13; **Blocks** draws them block by block (`rpp_blocks`) from zoom 13 to 16; **Letters** letters each block with its area, in the color SFMTA's RPP map uses (from sf-blocks' `data/layers/rpp_labels.geojson`, built from DataSF's RPP parcels), from zoom 13.
 
 ## Zones and spaces: what's counted
 
@@ -72,11 +72,15 @@ The legend counts the curb zones **in the map view**. Each zone is clipped at th
 - **Length:** meters of curb in view.
 - **Share:** that kind's part of all the zone length in view.
 
-It sorts by length, longest first. Click a header to sort by that column, and again to flip it. The boxes turn kinds on and off; All and None turn them all on or off.
+It sorts by length, longest first. Click a header to sort by that column, and again to flip it. The boxes turn kinds on and off; All and None turn them all on or off. Clicking a kind's **name** works like Block Party's map key: the first click shows only that kind, the same one again shows all but it, and clicking another toggles that one.
 
 ## Address search
 
 The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. When the number is on more than one street with that name and no St or Ave was typed ("383 27th": 27th St and 27th Ave), it asks which. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
+
+## Pinning and links
+
+A click on a curb or a street pins its card on the right (the curb or street is outlined in blue), and puts it in the link: `?zone=<SFMTA zone id>` or `?cnn=<CNN>`. Opening such a link pins it again and goes there. Click somewhere else on the map, or ×, to unpin. The hover card is a little see-through, so you can see what's under it.
 
 ## Units
 
@@ -95,14 +99,16 @@ Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with 
 
   | Zoom | What happens |
   |---|---|
-  | any | Streets hover with their stats (for the zones loaded so far) |
+  | any | Streets hover with their stats (for the zones loaded so far); click a street to pin it |
+  | under 13 | Whole RPP areas, in SFMTA's colors |
+  | 13 to 16 | RPP areas block by block |
   | 13 and in | RPP area letters on each block |
   | under 16.5 | Curbs already loaded stay drawn; a notice asks to zoom in to 16.5, with the current zoom; the legend says to zoom in |
   | 16.5 and in | Curbs in view load, and the legend counts them. On a laptop screen that's about 1.6 × 1.1 km |
-  | 17 and in | Hovering a curb shows its rules (the curb gets wider) |
+  | 17 and in | Hovering a curb shows its rules (the curb gets wider); click it to pin it |
 
   Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
-- **Counts:** under the status line, this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
+- **Counts:** the **i** button next to the status line shows this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
 - **Loading toast:** while areas or rules are on their way (the first load, or after moving somewhere new), a see-through toast at the bottom says how many are left, and how many times SFMTA asked us to slow down (429) or answered with another error since the toast appeared. When only a few are left and nothing has arrived for 8 seconds (SFMTA can hold one rule for a long time), the toast goes and the status line keeps the count, marked "waiting on SFMTA". Zones are asked for two at a time.
 - **Zoom notice:** below zoom 16.5 a notice says to zoom in to level 16.5, with the current zoom.
 - **Rules:** `data/curbs/policies.json`, a saved copy, is read first, and only rules not in it are asked for live, two at a time, retried up to 7 times with a growing wait, since SFMTA rate-limits (429) and sometimes answers "not found". Popups say whether a rule is waiting, being retried or not found, and fill in as rules arrive. One rule, `50396405-…`, is on almost every zone and never loads, so it's skipped.

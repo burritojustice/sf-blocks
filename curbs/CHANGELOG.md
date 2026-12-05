@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#131)
+- Click a curb or a street to pin its card on the right; the link keeps it (`?zone=` / `?cnn=`).
+- Legend: clicking a kind's name shows only it, again all but it, as in Block Party's map key.
+- RPP areas (below zoom 13) and RPP blocks (13 to 16) in SFMTA's colors, with Letters, Blocks and Areas buttons.
+- The hover card is a little see-through; the visit's request counts moved behind an **i** button; the footnote is folded into About; ft · mi, All and None are on their own row.
+
 ## 2026-12-04 (#130)
 - Driveways are counted as curb cuts (touching pieces joined, a wide one as two) instead of SFMTA's space count on them, which is 0 for most: "11 driveways" in the street hover and the legend.
 - Address search asks which street when the number is on both ("383 27th": 27th St or 27th Ave).

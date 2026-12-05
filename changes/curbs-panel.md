@@ -1,0 +1,1 @@
+- Curbs page: click a curb or a street to pin its card (kept in the link as ?zone= or ?cnn=); pick kinds by clicking their names, as in Block Party; RPP areas and blocks in SFMTA's colors at city and neighborhood zooms; see-through hover card; request counts behind an i button; About fold; tidier button rows.
