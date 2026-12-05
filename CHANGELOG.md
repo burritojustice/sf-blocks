@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.10
+- Curbs page: side streets draw from zoom 12 (main streets always); street hover and pin from zoom 14.
+
 ## 2026.12.05.9
 - Curbs page: a Curbs button hides or shows the curb lines, keeping the counts and stats.
 
