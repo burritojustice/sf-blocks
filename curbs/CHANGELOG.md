@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#134)
+- The folded panel's color bar has an emoji under each kind wide enough to hold one (8% of the bar): 🅿️ no limit, ⏳ time limit, 🔠 permit area, 🏠 driveway, 🚫 red, 💲 metered, 🚌 bus, 🦓 crosswalk, and a few more.
+- Time-limited curb in a residential permit area gets its own darker green in the bar, apart from plain time limits.
+
 ## 2026-12-04 (#133)
 - The loading toast is one line ("SFMTA busy, retrying" when it is); the error counts are behind the i button, with "not found" and network errors counted on their own.
 - The panel folds to one line with a bar of the curb colors in view; phones start folded.
