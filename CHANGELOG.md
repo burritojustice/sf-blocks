@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.6
+- Curb pull: stops asking for rules at a time budget, saves what it has and starts another run that carries on, so the first full pull (about 17,600 rules) finishes over two or three runs instead of timing out and losing everything. Starts from the repo's 5,589 rules when R2 has no earlier pull, re-asks a slice of saved rules each week to catch changes, and opens the pull request only when a pull is complete.
+
 ## 2026.12.05.5
 - Curbs page: emoji under the folded panel's color bar (🅿️ ⏳ 🔠 🏠 🚫 💲 🚌 🦓), with permit-area curb split from plain time limits.
 
