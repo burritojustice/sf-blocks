@@ -1,4 +1,4 @@
-# Curbs, live from SFMTA
+# SF Curbs
 
 https://burritojustice.github.io/sf-blocks/curbs/
 
