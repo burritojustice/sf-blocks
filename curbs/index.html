@@ -93,7 +93,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
-  <div class="muted">Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
+  <div class="muted">Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</div>
   <form id="find" autocomplete="off"><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
   <div id="find-msg"></div>
@@ -121,7 +121,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="all">All</button><button id="none">None</button>
   </div>
   <div class="leg" id="leg"></div>
-  <details class="about"><summary>About</summary><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover at any zoom; click a curb or a street to pin it. RPP areas show below zoom 13, RPP blocks from 13 to 16, and letters from 13. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  <details class="about"><summary>About</summary><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
@@ -297,6 +297,9 @@ function rulesHTML(z) {
 // Each zone is matched to the nearest street within 25 m running the same way (within 30°), and to a side,
 // named by compass from the street toward the curb.
 let streets = null, sIndex = null;
+// DPW class codes drawn at every zoom (freeways, highways, arterials, collectors, ramps); residential and
+// unclassed streets (5, 0) only from STREET_RES_ZOOM. Streets hover and pin from STREET_HOVER_ZOOM.
+const BIG_CLASS = new Set([1, 2, 3, 4, 6]), STREET_RES_ZOOM = 12, STREET_HOVER_ZOOM = 14;
 const G = 60;
 const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(raw => {
   const S = raw.strings, F = Object.fromEntries(raw.seg_fields.map((f, i) => [f, i]));
@@ -307,7 +310,7 @@ const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(
     if (ll.length < 2) continue;
     const cnn = r[F.cnn], m = ll.map(toM);
     st.set(cnn, { cnn, name: S[r[F.streetname]] || '', from: S[r[F.f_st]] || '', to: S[r[F.t_st]] || '', ll, m, len: lenOf(ll),
-      lf: [r[F.lf_fadd], r[F.lf_toadd]], rt: [r[F.rt_fadd], r[F.rt_toadd]] });
+      lf: [r[F.lf_fadd], r[F.lf_toadd]], rt: [r[F.rt_fadd], r[F.rt_toadd]], big: BIG_CLASS.has(r[F.classcode]) });
     for (let i = 1; i < m.length; i++) {
       const [ax, ay] = m[i - 1], [bx, by] = m[i];
       for (let gx = Math.floor(Math.min(ax, bx) / G) - 1; gx <= Math.floor(Math.max(ax, bx) / G) + 1; gx++)
@@ -538,7 +541,7 @@ function redraw() {
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
   if (streets && map.getSource('streets') && !map._streetsSet) {
     map._streetsSet = true;
-    map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn }, geometry: { type: 'LineString', coordinates: s.ll } })) });
+    map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn, big: s.big }, geometry: { type: 'LineString', coordinates: s.ll } })) });
   }
   legend(); status(); refreshPopup();
 }
@@ -714,9 +717,10 @@ function refreshPopup() {
     map.addSource('satellite', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
     map.addLayer({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } }, firstSymbol);
     map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'streets', type: 'line', source: 'streets', paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'streets', type: 'line', source: 'streets', filter: ['==', ['get', 'big'], true], paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
+    map.addLayer({ id: 'streets-res', type: 'line', source: 'streets', minzoom: STREET_RES_ZOOM, filter: ['!=', ['get', 'big'], true], paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'streets-hl', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.5, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 6] } });
-    map.addLayer({ id: 'streets-hit', type: 'line', source: 'streets', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 30] } });
+    map.addLayer({ id: 'streets-hit', type: 'line', source: 'streets', minzoom: STREET_HOVER_ZOOM, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 30] } });
     // residential permit areas in SFMTA's colors: whole areas (streets filled) below zoom 13, blocks from 13 to 16
     map.addSource('rpp-areas', { type: 'geojson', data: BASE + 'data/boundaries/rpp_areas.geojson' });
     map.addSource('rpp-blocks', { type: 'geojson', data: BASE + 'data/boundaries/rpp_blocks.geojson' });
@@ -821,7 +825,7 @@ function refreshPopup() {
       streetsReady.then(() => { placeZone(z); redraw(); setPin({ zone: z.curb_zone_id }); });
       if (!h) map.jumpTo({ center: z.geometry.coordinates[0], zoom: 18.5 });
     }).catch(err => console.warn('[pinned zone]', err));
-    $('grid').onclick = () => { const on = $('grid').getAttribute('aria-pressed') !== 'true'; ['streets', 'streets-hl', 'streets-hit'].forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed('grid', on); };
+    $('grid').onclick = () => { const on = $('grid').getAttribute('aria-pressed') !== 'true'; ['streets', 'streets-res', 'streets-hl', 'streets-hit'].forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed('grid', on); };
     streetsReady.then(redrawSoon);
     loadView();
   });
