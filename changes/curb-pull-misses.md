@@ -1,1 +1,0 @@
-- Curb pull: a zone box that never answers no longer stops the run before the upload (the pull counts as partial and the next run carries on), and rules SFMTA didn't find last time are asked for after the new ones, with one retry each, so they don't use up the run.
