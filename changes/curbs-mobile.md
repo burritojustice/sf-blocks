@@ -1,1 +1,0 @@
-- Curbs page: a one-line loading toast (details behind the i button), and a panel that folds to one line with a bar of the curb colors in view, folded by default on phones.
