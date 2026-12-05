@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#132)
+- Compare: SFMTA's 2016 Curbs and Islands (black, dashed) and SFCTA's 2026 curb tracing (magenta, partial) over the zones.
+
 ## 2026-12-04 (#131)
 - Click a curb or a street to pin its card on the right; the link keeps it (`?zone=` / `?cnn=`).
 - Legend: clicking a kind's name shows only it, again all but it, as in Block Party's map key.

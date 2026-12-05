@@ -1,0 +1,2 @@
+- New layer **sfcta_curbs**: SFCTA's 2026 curb tracing (partial, in progress, unofficial) as lines, built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs` (2.1 MB; stays GeoJSON while it changes). In `data/layers/index.json`, so it shows in Joiner's SF Layers.
+- Curbs page: a Compare row draws SFMTA's 2016 Curbs and Islands and SFCTA's 2026 tracing over the curb zones.

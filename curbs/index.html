@@ -91,6 +91,11 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
   <div class="row">
+    <span class="muted">Compare</span>
+    <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF), black dashed">2016 curbs</button>
+    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), magenta">SFCTA 2026</button>
+  </div>
+  <div class="row">
     <button id="units" title="Switch units">ft · mi</button>
     <span class="sp"></span>
     <button id="all">All</button><button id="none">None</button>
@@ -100,6 +105,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
 <script>
 const Q = new URLSearchParams(location.search);
 const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').replace(/\/$/, '');
@@ -650,6 +656,8 @@ function refreshPopup() {
   try { region = await (await fetch(BASE + 'region.json')).json(); } catch (e) { console.warn('[region]', e); }
   const key = region.basemap?.keys?.[location.origin] || DEFAULT_KEY;
   const h = location.hash.match(/^#(\d+(?:\.\d+)?)\/(-?[\d.]+)\/(-?[\d.]+)/);
+  const pmt = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', pmt.tile);
   map = window.map = new maplibregl.Map({
     container: 'map', style: `https://api.protomaps.com/styles/v5/white/en.json?key=${key}`,
     center: h ? [+h[3], +h[2]] : [-122.4185, 37.7614], zoom: h ? +h[1] : 17, hash: true, attributionControl: { compact: true },
@@ -683,6 +691,29 @@ function refreshPopup() {
     // the curb under the pointer: wider, with a dark edge
     map.addLayer({ id: 'curbs-hover-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
     map.addLayer({ id: 'curbs-hover', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
+    // curb lines to compare with SFMTA's zones, loaded when first turned on: SFMTA's 2016 Curbs and Islands
+    // (sf-blocks data/tiles/curbs.pmtiles) and SFCTA's 2026 tracing (data/layers/sfcta_curbs.geojson)
+    const CMP = {
+      'cmp-2016': () => {
+        map.addSource('cmp-2016', { type: 'vector', url: 'pmtiles://' + new URL(BASE + 'data/tiles/curbs.pmtiles', location.href).href });
+        map.addLayer({ id: 'cmp-2016', type: 'line', source: 'cmp-2016', 'source-layer': 'curbs', paint: { 'line-color': '#111', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 19, 1.8], 'line-dasharray': [3, 2] } }, 'curbs-hover-case');
+        return ['cmp-2016'];
+      },
+      'cmp-sfcta': () => {
+        map.addSource('cmp-sfcta', { type: 'geojson', data: BASE + 'data/layers/sfcta_curbs.geojson' });
+        map.addLayer({ id: 'cmp-sfcta', type: 'line', source: 'cmp-sfcta', paint: { 'line-color': '#C2255C', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 19, 2] } }, 'curbs-hover-case');
+        return ['cmp-sfcta'];
+      },
+    };
+    for (const [id, add] of Object.entries(CMP)) {
+      let layers = null;
+      $(id).onclick = () => {
+        const on = $(id).getAttribute('aria-pressed') !== 'true';
+        if (on && !layers) layers = add();
+        else layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'));
+        setPressed(id, on);
+      };
+    }
     // pinned curb and street
     map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1c7ed6', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 4, 19, 10] } }, 'curbs-case');
     map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c7ed6', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });

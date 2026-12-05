@@ -78,6 +78,15 @@ It sorts by length, longest first. Click a header to sort by that column, and ag
 
 The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. When the number is on more than one street with that name and no St or Ave was typed ("383 27th": 27th St and 27th Ave), it asks which. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
 
+## Comparing curb lines
+
+Two buttons under **Compare** draw other curb lines over SFMTA's zones, loaded the first time they're turned on:
+
+- **2016 curbs** (black, dashed): SFMTA's Curbs and Islands on DataSF ([emxt-b6yg](https://data.sf.gov/d/emxt-b6yg)), from sf-blocks' `data/tiles/curbs.pmtiles`.
+- **SFCTA 2026** (magenta): SFCTA's curb tracing, partial and in progress, unofficial (the northwest of the city so far), from sf-blocks' `data/layers/sfcta_curbs.geojson`. It's built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs`: each traced block outline becomes a line, straight runs are thinned to within 5 cm, and the "outside" shape keeps only its curb stretches.
+
+In a first check in the inner Richmond (Clement St around 6th Ave, 427 zones), SFMTA's zone lines were a median 0.11 m from SFCTA's tracing (90% within 0.28 m) and 0.13 m from the 2016 curbs (90% within 0.71 m), none more than 3 m from either.
+
 ## Pinning and links
 
 A click on a curb or a street pins its card on the right (the curb or street is outlined in blue), and puts it in the link: `?zone=<SFMTA zone id>` or `?cnn=<CNN>`. Opening such a link pins it again and goes there. Click somewhere else on the map, or ×, to unpin. The hover card is a little see-through, so you can see what's under it.
