@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.14
+- Curb pull: a rule SFMTA answers "not found" gets one retry, then counts as missing (it's asked again next run), so the rules SFMTA doesn't have no longer use up the run.
+
 ## 2026.12.05.13
 - Curbs page: titled SF Curbs, "Zoom in to 16.5 to draw curbs", bigger fold arrow.
 

@@ -1,1 +1,0 @@
-- Curb pull: a rule SFMTA answers "not found" gets one retry, then counts as missing (it's asked again next run), so the rules SFMTA doesn't have no longer use up the run.
