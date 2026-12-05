@@ -40,7 +40,7 @@ def get(url, tries=6, missing_ok=False):
             if e.code == 429:
                 stats['rate_limited'] += 1
                 wait = float(e.headers.get('Retry-After') or 0) or 5 * (t + 1)
-            elif e.code == 404 and missing_ok and t >= 3:
+            elif e.code == 404 and missing_ok and t >= min(3, tries - 1):
                 return None
             else:
                 wait = 2 * (t + 1)
@@ -94,10 +94,10 @@ def pull_zones(workers):
     return list(zones.values()), failed, boxes
 
 
-def ask_until(ids, workers, deadline, label):
+def ask_until(ids, workers, deadline, label, tries=6):
     """Ask for each rule until the deadline (time.time()); returns {id: data or None} for the ones asked."""
     def one(pid):
-        body = get(f'{API}/policies/{pid}', tries=6, missing_ok=True)
+        body = get(f'{API}/policies/{pid}', tries=tries, missing_ok=True)
         return pid, (json.loads(body).get('data') if body else None)
     got, it = {}, iter(ids)
     with cf.ThreadPoolExecutor(workers) as ex:
@@ -122,9 +122,14 @@ def ask_until(ids, workers, deadline, label):
 def pull_policies(ids, workers, seed, deadline):
     reused = [i for i in ids if seed.get(i)]
     out = {i: seed[i] for i in reused}
-    todo = [i for i in ids if i not in out]
-    print(f'policies: {len(ids):,} named, {len(out):,} reused, {len(todo):,} to ask', flush=True)
-    out.update(ask_until(todo, workers, deadline, 'policies'))
+    # never asked first; rules an earlier run asked for and SFMTA didn't find (null in the seed) last, with one
+    # retry each: SFMTA's 404s are partly random, but re-asking them with full retries took most of a run
+    fresh = [i for i in ids if i not in out and i not in seed]
+    again = [i for i in ids if i not in out and i in seed]
+    todo = fresh + again
+    print(f'policies: {len(ids):,} named, {len(out):,} reused, {len(fresh):,} to ask, {len(again):,} not found before to ask again', flush=True)
+    out.update(ask_until(fresh, workers, deadline, 'policies'))
+    out.update(ask_until(again, workers, deadline, 'again', tries=2))
     unasked = len(todo) - sum(1 for i in todo if i in out)
     if unasked:
         print(f'policies: out of time with {unasked:,} not asked; the next run carries on', flush=True)
@@ -177,7 +182,8 @@ def main():
         'zones': len(zones), 'boxes_asked': boxes, 'boxes_failed': failed_boxes,
         'policies_named': len(ids), 'policies': len(policies), 'policies_missing': len(missing), 'policies_missing_ids': missing,
         'policies_reused': sum(1 for i in ids if seed.get(i)), 'policies_refreshed': refreshed,
-        'policies_unasked': unasked, 'partial': unasked > 0,
+        'policies_unasked': unasked, 'policies_new': sum(1 for k, v in policies.items() if v and not seed.get(k)),
+        'partial': unasked > 0 or bool(failed_boxes),
         'meters_rows': max(0, meters.count(b'\n') - 1),
         **stats,
     }
@@ -193,8 +199,10 @@ def main():
                        'note': 'SFMTA curb rules, trimmed to priority, rules and time spans, for the curbs page. Written by scripts/pull_curbs.py.',
                        'count': len(keep), 'policies': keep}, f, separators=(',', ':'))
     print(json.dumps({k: v for k, v in manifest.items() if k != 'policies_missing_ids'}, indent=1))
+    # a box that never answered no longer stops the run before the upload: the pull counts as partial, so the
+    # next run (which asks for every box again) carries on and only a complete pull opens the pull request
     if failed_boxes:
-        sys.exit(f'{len(failed_boxes)} boxes never answered')
+        print(f'zones: {len(failed_boxes)} boxes never answered; partial pull', flush=True)
 
 
 if __name__ == '__main__':

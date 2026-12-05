@@ -57,7 +57,9 @@ jobs:
           left = m.get('policies_unasked', 0)
           print(f"{left:,} rules not asked yet" if left else "Every rule asked.")
           # only carry on when this run got somewhere, so a broken API doesn't loop
-          sys.exit(0 if left and m['policies'] - m['policies_reused'] > 0 else 1)
+          boxes = len(m.get('boxes_failed') or [])
+          if boxes: print(f"{boxes} zone boxes never answered")
+          sys.exit(0 if (left or boxes) and m.get('policies_new', 1) > 0 else 1)
           PY
       - name: Pull request for the trimmed rules
         env:
