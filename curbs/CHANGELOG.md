@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#136)
+- Permit letters step with the zoom: one per area until zoom 14 (one level past where the blocks start), then each block's letter on its color from 14 to 16, then the letter in a colored circle once the blocks give way to curbs. The Letters button covers all of them; Areas and Blocks turn the colors on and off.
+
 ## 2026-12-04 (#134)
 - The folded panel's color bar has an emoji under each kind wide enough to hold one (8% of the bar): 🅿️ no limit, ⏳ time limit, 🔠 permit area, 🏠 driveway, 🚫 red, 💲 metered, 🚌 bus, 🦓 crosswalk, and a few more.
 - Time-limited curb in a residential permit area gets its own darker green in the bar, apart from plain time limits.

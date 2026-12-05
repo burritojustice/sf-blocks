@@ -1,0 +1,1 @@
+- Curbs page: permit-area letters per area to zoom 14, per block without circles from 14 to 16, in circles from 16.
