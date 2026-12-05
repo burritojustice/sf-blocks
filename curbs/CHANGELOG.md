@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#144)
+- The page is called **SF Curbs**.
+- The zoom notice says "Zoom in to 16.5 to draw curbs".
+- The panel's fold arrow is bigger and darker, with a larger tap target.
+
 ## 2026-12-05 (#140)
 - The status line stays on one line ("7,258 zones · 16 areas · 793 rules loading"), so the buttons under it don't jump as the counts change. Hover it for the full text if it's cut off.
 

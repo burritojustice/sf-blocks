@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curbs, live from SFMTA</title>
+<title>SF Curbs</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚗</text></svg>">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <style>
@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, 
 h1 { font-size: 16px; margin: 0; }
 .ptop { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .ptop h1 { flex: none; }
-.ptop .chev { margin-left: auto; color: var(--soft); transition: transform .15s; }
+.ptop .chev { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; font-size: 22px; line-height: 1; color: var(--ink); transition: transform .15s; }
 .panel:not(.folded) .ptop .chev { transform: rotate(180deg); }
 .ptop .mini { display: none; flex: 1; min-width: 0; font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel.folded .ptop .mini { display: block; }
@@ -86,10 +86,10 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 </head>
 <body>
 <div id="map"></div>
-<div id="zoomin" hidden>Zoom in to level 16.5 to see curbs</div>
+<div id="zoomin" hidden>Zoom in to 16.5 to draw curbs</div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
-  <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
+  <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
@@ -602,14 +602,14 @@ function status() {
   if (!map) return;
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
-  if (z < MIN_ZOOM) $('zoomin').textContent = `Zoom in to level ${MIN_ZOOM} to see curbs · now ${z.toFixed(1)}`;
+  if (z < MIN_ZOOM) $('zoomin').textContent = `Zoom in to ${MIN_ZOOM} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
-  $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} for curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
+  $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} to draw curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
   // one line, so the buttons under it don't jump as the counts change; the full text is in the tooltip
   const areas = running + queue.length, loading = [areas && `${areas} areas`, wait && `${wait} rule${wait === 1 ? '' : 's'}`, !streets && 'street grid'].filter(Boolean);
-  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to ${MIN_ZOOM} to load curbs (now ${z.toFixed(1)})`
+  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to ${MIN_ZOOM} to draw curbs (now ${z.toFixed(1)})`
     : `${zones.size.toLocaleString()} zones` + (loading.length ? ` · ${loading.join(' · ')} loading${stalled ? ' (waiting on SFMTA)' : ''}` : ' loaded') + (failed ? ` · ${failed} not found` : '');
   $('status').title = $('status').textContent;
 }
