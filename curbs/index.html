@@ -22,6 +22,9 @@ h1 { font-size: 16px; margin: 0; }
 #strip { display: none; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; box-shadow: inset 0 0 0 1px var(--line); }
 #strip i { display: block; height: 100%; }
 .panel.folded #strip:not(:empty) { display: flex; }
+#strip-em { display: none; height: 17px; margin-top: 3px; font-size: 14px; line-height: 17px; }
+#strip-em span { text-align: center; white-space: nowrap; overflow: visible; }
+.panel.folded #strip-em:not(:empty) { display: flex; }
 .panel.folded .pbody { display: none; }
 .pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
@@ -88,6 +91,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 <div class="panel">
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
   <div id="strip" title="Kinds of curb in view, by share"></div>
+  <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
   <div class="muted">Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
   <form id="find" autocomplete="off"><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
@@ -137,6 +141,9 @@ const KINDS = [
   ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit / permit', '#0CA678'],
   ['motorcycle', 'Motorcycle', '#E8590C'], ['bikeshare', 'Bikeshare', '#F06595'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
 ];
+// the folded strip's emoji (permit is the part of 'limited' in a residential permit area); 🦓 rarely gets room
+const STRIP_EMOJI = { parking: '🅿️', limited: '⏳', permit: '🔠', driveway: '🏠', red: '🚫', metered: '💲', bus: '🚌', crosswalk: '🦓', yellow: '🚚', blue: '♿', motorcycle: '🏍️', bikeshare: '🚲' };
+const STRIP_EMOJI_MIN = 0.08, PERMIT_COLOR = '#087F5B';
 const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -524,7 +531,7 @@ function redraw() {
   for (const z of zones.values()) {
     const { kind, sweep } = kindOf(z), c = z.geometry?.coordinates;
     if (!c || c.length < 2) continue;
-    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, len: lenOf(c), spaces: z._sp ?? (kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0) } });
+    feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, permit: kind === 'limited' && rppOf(z).size > 0, len: lenOf(c), spaces: z._sp ?? (kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0) } });
   }
   lastFeats = feats;
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: feats });
@@ -550,20 +557,34 @@ const pct = v => v > 0 && v < 1 ? '<1%' : Math.round(v) + '%';
 // Legend sort: by length (longest first) unless a header is clicked; clicking the same header again flips it.
 let sortBy = 'len', sortDir = -1;
 function legend() {
-  if (map.getZoom() < MIN_ZOOM) { $('strip').innerHTML = ''; $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
+  if (map.getZoom() < MIN_ZOOM) { $('strip').innerHTML = $('strip-em').innerHTML = ''; $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
   const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, sp = {};
+  let permitLen = 0;
   for (const f of lastFeats) {
     const L = clippedLen(f.geometry.coordinates, w, so, e, n);
     if (L <= 0) continue;
     const k = f.properties.kind;
     m[k] = (m[k] || 0) + L;
+    if (f.properties.permit) permitLen += L;
     // a zone partly in view counts that part of its spaces
     if (PARKING.has(k) || k === 'driveway') sp[k] = (sp[k] || 0) + (f.properties.spaces || 0) * Math.min(1, L / Math.max(f.properties.len, 0.1));
   }
   const total = Object.values(m).reduce((a, x) => a + x, 0), count = Object.entries(sp).filter(([k]) => k !== 'driveway').reduce((a, [, x]) => a + x, 0);   // parking only, not driveways
   const cnt = k => sp[k] == null ? null : Math.round(sp[k]);
   // the folded panel's one-line key: each kind's share of the curb in view, in its color
-  $('strip').innerHTML = total ? KINDS.filter(k => m[k[0]] && !off.has(k[0])).map(([k, l, c]) => `<i style="width:${(m[k] / total * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(m[k] / total * 100)}"></i>`).join('') : '';
+  // under it, an emoji for each segment wide enough (STRIP_EMOJI_MIN of the strip); time-limited curb splits into
+  // permit areas (🔠: residents with that area's letter are exempt) and plain time limits (⏳)
+  const segs = [];
+  for (const [k, l, c] of KINDS) {
+    if (!m[k] || off.has(k)) continue;
+    if (k === 'limited' && permitLen > 0) {
+      if (m[k] - permitLen > 0.01) segs.push([m[k] - permitLen, c, 'Time limit', STRIP_EMOJI.limited]);
+      segs.push([permitLen, PERMIT_COLOR, 'Permit area', STRIP_EMOJI.permit]);
+    } else segs.push([m[k], c, l, STRIP_EMOJI[k] || '']);
+  }
+  const shown = segs.reduce((a, x) => a + x[0], 0);
+  $('strip').innerHTML = shown ? segs.map(([L, c, l]) => `<i style="width:${(L / shown * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(L / total * 100)}"></i>`).join('') : '';
+  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? e : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
