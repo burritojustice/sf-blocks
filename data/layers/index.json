@@ -361,6 +361,28 @@
    "data_as_of": null
   },
   {
+   "id": "sfcta_curbs",
+   "label": "Curbs, SFCTA 2026 (partial)",
+   "file": "sfcta_curbs.geojson",
+   "format": "geojson",
+   "geometry": "LineString",
+   "features": 1584,
+   "bytes": 2129081,
+   "fields": {
+    "fid": "number",
+    "len_m": "number"
+   },
+   "category": null,
+   "name": "fid",
+   "categories": null,
+   "colors": null,
+   "draw": "line",
+   "title": "SFCTA curbs 2026 (partial, in progress, unofficial)",
+   "dataset": null,
+   "page": null,
+   "data_as_of": null
+  },
+  {
    "id": "rpp_labels",
    "label": "Residential permit area letters",
    "file": "rpp_labels.geojson",

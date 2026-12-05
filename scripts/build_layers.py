@@ -72,6 +72,10 @@ SOURCES = {
     # built by get_layers.py), so maps can letter the areas without loading the shapes
     'rpp_labels': {'title': 'Residential Parking Permit Eligibility Parcels (label points)', 'id': None, 'format': 'GeoJSON',
                    'url': 'https://data.sf.gov/d/i886-hxz9', 'also': [], 'path': 'data/boundaries/rpp_blocks.geojson'},
+    # SFCTA's curb tracing, in progress (unofficial): block outlines along the curb face, kept as lines.
+    # Updated often, so it stays GeoJSON (re-run this) until it settles; then it can be tiled.
+    'sfcta_curbs': {'title': 'SFCTA curbs 2026 (partial, in progress, unofficial)', 'id': None, 'format': 'GeoJSON',
+                    'url': None, 'also': [], 'path': 'data/uploads/SFCTA curbs 2026 partial.geojson'},
     'health': {'title': 'Health Care Facilities', 'id': 'jhsu-2pka', 'format': 'CSV',
                'url': 'https://data.sf.gov/Health-and-Social-Services/Health-Care-Facilities/jhsu-2pka/about_data',
                'also': ['health']},
@@ -102,6 +106,7 @@ LAYER_INFO = {
                         'colors': {'marsh': '#7A7A3A', 'water': '#1C7ED6'}},
     # boundary sets listed here too, read from data/boundaries/ (built by get_layers.py), so apps can show them
     # draw 'label': apps letter each point with its name (in its own "color" where it has one) instead of a dot
+    'sfcta_curbs': {'label': 'Curbs, SFCTA 2026 (partial)', 'name': 'fid', 'draw': 'line'},
     'rpp_labels': {'label': 'Residential permit area letters', 'name': 'rppeligib', 'draw': 'label'},
     'rpp_areas': {'label': 'Residential permit areas', 'name': 'rppeligib', 'path': '../boundaries/rpp_areas.geojson',
                   'title': 'Residential Parking Permit Eligibility Parcels (areas, streets filled)', 'dataset': 'i886-hxz9', 'page': 'https://data.sf.gov/d/i886-hxz9'},
@@ -283,6 +288,63 @@ def label_point(poly):
     if cands[0] == (cx, cy) and edge(cx, cy) >= 6:
         best = (cx, cy)
     return [round(best[0] / KX, 6), round(best[1] / KY, 6)], abs(a) / 2
+
+
+OUTSIDE_SEG_M = 2000    # in the SFCTA file, the "outside" shape closes with straight lines offshore, 2.2 to 11 km long
+
+
+def simplify_m(pts, tol):
+    """Douglas-Peucker in meters on [lon, lat] points; keeps the ends"""
+    if len(pts) < 3:
+        return pts
+    m = [(x * KX, y * KY) for x, y in pts]
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (ax, ay), (bx, by) = m[a], m[b]
+        dx, dy = bx - ax, by - ay
+        L = math.hypot(dx, dy)
+        best, bi = -1, -1
+        for i in range(a + 1, b):
+            px, py = m[i]
+            d = abs(dx * (ay - py) - dy * (ax - px)) / L if L else math.hypot(px - ax, py - ay)
+            if d > best:
+                best, bi = d, i
+        if best > tol:
+            keep[bi] = True
+            stack += [(a, bi), (bi, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def build_sfcta_curbs(p):
+    """SFCTA's traced block outlines (curb face) as lines, one per ring, straight runs thinned (5 cm). The
+    "outside" shape (the one with the longest ring) keeps only its curb stretches: cut where a segment is
+    longer than OUTSIDE_SEG_M, and its tiny box-shaped holes dropped."""
+    d = json.loads(p.read_text())
+    seg_m = lambda a, b: math.hypot((b[0] - a[0]) * KX, (b[1] - a[1]) * KY)
+    ring_m = lambda r: sum(seg_m(a, b) for a, b in zip(r, r[1:]))
+    outside = max(d['features'], key=lambda f: max(ring_m(r) for poly in f['geometry']['coordinates'] for r in poly))
+    feats = []
+    for f in d['features']:
+        fid = (f.get('properties') or {}).get('fid')
+        for poly in f['geometry']['coordinates']:
+            rings = poly[:1] if f is outside else poly
+            for r in rings:
+                runs = [[]]
+                for a, b in zip(r, r[1:]):
+                    if f is outside and seg_m(a, b) > OUTSIDE_SEG_M:
+                        runs.append([])
+                        continue
+                    if not runs[-1]:
+                        runs[-1].append(a)
+                    runs[-1].append(b)
+                for run in runs:
+                    if len(run) >= 2:
+                        pts = [[round(x, 6), round(y, 6)] for x, y in simplify_m(run, 0.05)]
+                        feats.append(feat({'type': 'LineString', 'coordinates': pts}, {'fid': fid, 'len_m': round(ring_m(run), 1)}))
+    write('sfcta_curbs', feats, p, None)
 
 
 def build_rpp_labels(p):
@@ -1130,7 +1192,7 @@ def main():
     SRC.mkdir(exist_ok=True)
     jobs = {'muni': build_muni, 'bike': build_bike, 'schools': build_schools,
             'stations': build_stations, 'health': build_health, 'slow': build_slow, 'lands': build_lands,
-            'shoreline': build_shoreline, 'chart_1853': build_chart_1853, 'rpp_labels': build_rpp_labels}
+            'shoreline': build_shoreline, 'chart_1853': build_chart_1853, 'rpp_labels': build_rpp_labels, 'sfcta_curbs': build_sfcta_curbs}
     for key, fn in jobs.items():
         if a.only and key not in a.only:
             continue
