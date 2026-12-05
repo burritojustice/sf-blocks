@@ -91,6 +91,10 @@ In a first check in the inner Richmond (Clement St around 6th Ave, 427 zones), S
 
 A click on a curb or a street pins its card on the right (the curb or street is outlined in blue), and puts it in the link: `?zone=<SFMTA zone id>` or `?cnn=<CNN>`. Opening such a link pins it again and goes there. Click somewhere else on the map, or ×, to unpin. The hover card is a little see-through, so you can see what's under it.
 
+## On phones
+
+The panel folds to one line: "Curbs", the zone count (or "Zoom in to 16.5"), and a thin bar of the kinds of curb in view, each in its color and as wide as its share, like Joiner's folded SF Layers key. Tap it to open the full panel. Phones start folded, computers open; the choice is remembered.
+
 ## Units
 
 Imperial by default: curb zones in feet, streets in feet and yards, totals in miles (feet under a tenth of a mile). The **ft · mi** button switches to meters and kilometers, and the choice is remembered in the browser.
@@ -117,8 +121,8 @@ Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with 
   | 17 and in | Hovering a curb shows its rules (the curb gets wider); click it to pin it |
 
   Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
-- **Counts:** the **i** button next to the status line shows this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
-- **Loading toast:** while areas or rules are on their way (the first load, or after moving somewhere new), a see-through toast at the bottom says how many are left, and how many times SFMTA asked us to slow down (429) or answered with another error since the toast appeared. When only a few are left and nothing has arrived for 8 seconds (SFMTA can hold one rule for a long time), the toast goes and the status line keeps the count, marked "waiting on SFMTA". Zones are asked for two at a time.
+- **Counts:** the **i** button next to the status line shows (with SFMTA's random "not found" answers for rules counted on their own) this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
+- **Loading toast:** one line at the bottom while areas or rules are on their way (the first load, or after moving somewhere new): "Loading curbs: 10 areas · 939 rules", with "SFMTA busy, retrying" when SFMTA is sending 429s or errors. The counts of each are behind the **i** button. When only a few are left and nothing has arrived for 8 seconds (SFMTA can hold one rule for a long time), the toast goes and the status line keeps the count, marked "waiting on SFMTA". Zones are asked for two at a time.
 - **Zoom notice:** below zoom 16.5 a notice says to zoom in to level 16.5, with the current zoom.
 - **Rules:** `data/curbs/policies.json`, a saved copy, is read first, and only rules not in it are asked for live, two at a time, retried up to 7 times with a growing wait, since SFMTA rate-limits (429) and sometimes answers "not found". Popups say whether a rule is waiting, being retried or not found, and fill in as rules arrive. One rule, `50396405-…`, is on almost every zone and never loads, so it's skipped.
 - **Gateway:** the gateway caches zones for an hour and rules for a day, so the next person to look gets them quickly.

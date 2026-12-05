@@ -12,7 +12,18 @@
 html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); }
 #map { position: absolute; inset: 0; }
 .panel { position: absolute; left: 12px; top: 12px; z-index: 2; width: 400px; max-height: calc(100% - 24px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 10px #0002; }
-h1 { font-size: 16px; margin: 0 0 4px; }
+h1 { font-size: 16px; margin: 0; }
+.ptop { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ptop h1 { flex: none; }
+.ptop .chev { margin-left: auto; color: var(--soft); transition: transform .15s; }
+.panel:not(.folded) .ptop .chev { transform: rotate(180deg); }
+.ptop .mini { display: none; flex: 1; min-width: 0; font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel.folded .ptop .mini { display: block; }
+#strip { display: none; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; box-shadow: inset 0 0 0 1px var(--line); }
+#strip i { display: block; height: 100%; }
+.panel.folded #strip:not(:empty) { display: flex; }
+.panel.folded .pbody { display: none; }
+.pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
 #status { margin: 8px 0; font-size: 13px; }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
@@ -38,7 +49,9 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 #loading .err { color: #b02525; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #loading .spin { animation: none; } }
-@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } #loading { bottom: 76px; } }
+#loading-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#loading .busy { color: #b02525; }
+@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } #loading { bottom: 76px; font-size: 12.5px; padding: 6px 12px; } }
 .leg label { display: contents; cursor: pointer; }
 .leg input { margin: 0; }
 .sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
@@ -73,8 +86,10 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 <div id="zoomin" hidden>Zoom in to level 16.5 to see curbs</div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
-  <h1>Curbs, live from SFMTA</h1>
-  <div class="muted">Zones from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
+  <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
+  <div id="strip" title="Kinds of curb in view, by share"></div>
+  <div class="pbody">
+  <div class="muted">Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats.</div>
   <form id="find" autocomplete="off"><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
   <div id="find-msg"></div>
@@ -102,6 +117,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   </div>
   <div class="leg" id="leg"></div>
   <details class="about"><summary>About</summary><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover at any zoom; click a curb or a street to pin it. RPP areas show below zoom 13, RPP blocks from 13 to 16, and letters from 13. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
@@ -153,14 +169,14 @@ function pump() {
 const trouble = {}; let boxWaits = 0;
 // Counts for this visit, shown under the status line: requests, 429s that reached the page, and the gateway's
 // own retries (it tries SFMTA up to 3 times on 429s and "not found" before answering).
-const visit = { req: 0, r429: 0, other: 0, gwRetries: 0 };
+const visit = { r404: 0, net: 0, req: 0, r429: 0, other: 0, gwRetries: 0 };
 async function getJSON(url) {
   let r;
   visit.req++;
-  try { r = await fetch(url); } catch (e) { trouble.network = (trouble.network || 0) + 1; visit.other++; throw e; }
+  try { r = await fetch(url); } catch (e) { trouble.network = (trouble.network || 0) + 1; visit.net++; throw e; }
   const tries = +r.headers.get('X-Gateway-Tries') || 1;
   if (tries > 1) visit.gwRetries += tries - 1;
-  if (r.status === 429) visit.r429++; else if (!r.ok) visit.other++;
+  if (r.status === 429) visit.r429++; else if (r.status === 404) visit.r404++; else if (!r.ok) visit.other++;
   if (!r.ok) trouble[r.status] = (trouble[r.status] || 0) + 1;
   if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { status: r.status });
   const j = await r.json();
@@ -534,7 +550,7 @@ const pct = v => v > 0 && v < 1 ? '<1%' : Math.round(v) + '%';
 // Legend sort: by length (longest first) unless a header is clicked; clicking the same header again flips it.
 let sortBy = 'len', sortDir = -1;
 function legend() {
-  if (map.getZoom() < MIN_ZOOM) { $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
+  if (map.getZoom() < MIN_ZOOM) { $('strip').innerHTML = ''; $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
   const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, sp = {};
   for (const f of lastFeats) {
     const L = clippedLen(f.geometry.coordinates, w, so, e, n);
@@ -546,6 +562,8 @@ function legend() {
   }
   const total = Object.values(m).reduce((a, x) => a + x, 0), count = Object.entries(sp).filter(([k]) => k !== 'driveway').reduce((a, [, x]) => a + x, 0);   // parking only, not driveways
   const cnt = k => sp[k] == null ? null : Math.round(sp[k]);
+  // the folded panel's one-line key: each kind's share of the curb in view, in its color
+  $('strip').innerHTML = total ? KINDS.filter(k => m[k[0]] && !off.has(k[0])).map(([k, l, c]) => `<i style="width:${(m[k] / total * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(m[k] / total * 100)}"></i>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
@@ -563,6 +581,7 @@ function status() {
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
+  $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} for curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
   $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs: zoom ${z.toFixed(1)} now, ${MIN_ZOOM} or closer needed.`
     : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rule${wait === 1 ? '' : 's'} loading${stalled ? ' (waiting on SFMTA)' : ''}` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
 }
@@ -585,20 +604,23 @@ function toast(areas, rules) {
   }
   clearTimeout(toastTimer);
   const parts = [];
-  if (areas) parts.push(`${areas} area${areas === 1 ? '' : 's'}`);
-  if (rules) parts.push(`${rules} rule${rules === 1 ? '' : 's'}`);
+  if (areas) parts.push(`${areas.toLocaleString()} area${areas === 1 ? '' : 's'}`);
+  if (rules) parts.push(`${rules.toLocaleString()} rule${rules === 1 ? '' : 's'}`);
   if (!streets) parts.push('the street grid');
   const slow = trouble[429], other = Object.entries(trouble).filter(([k]) => k !== '429').map(([k, n]) => `${k === 'network' ? 'network error' : 'HTTP ' + k} ×${n}`);
-  $('loading-text').innerHTML = `Loading curbs from SFMTA: ${parts.join(', ')} to go` +
-    (slow ? `<br><span class="err">SFMTA asked us to slow down ${slow} time${slow === 1 ? '' : 's'} (429); waiting and trying again.</span>` : '') +
-    (other.length ? `<br><span class="err">${esc(other.join(', '))}; trying again.</span>` : '');
+  // one line: what's left, and a short note when SFMTA is pushing back (the details are behind the i button)
+  $('loading-text').innerHTML = `Loading curbs: ${parts.join(' · ')}` + (slow || other.length ? ` · <span class="busy">SFMTA busy, retrying</span>` : '');
+  $('loading-text').title = [slow ? `${slow} × 429 (slow down)` : '', ...other].filter(Boolean).join(', ');
   $('loading').hidden = false;
 }
 function visitLine() {
   if (!visit.req) return;
   $('info-btn').hidden = false;
-  $('visit').textContent = `This visit: ${visit.req.toLocaleString()} requests to SFMTA · ${visit.r429.toLocaleString()} answered 429 (slow down)` +
-    (visit.other ? ` · ${visit.other.toLocaleString()} other errors` : '') + (visit.gwRetries ? ` · the gateway retried ${visit.gwRetries.toLocaleString()} more` : '');
+  const n = v => v.toLocaleString();
+  $('visit').textContent = `This visit: ${n(visit.req)} requests to SFMTA · ${n(visit.r429)} answered 429 (slow down)` +
+    (visit.r404 ? ` · ${n(visit.r404)} "not found" (SFMTA does this at random for rules; they're asked again)` : '') +
+    (visit.net ? ` · ${n(visit.net)} network errors` : '') + (visit.other ? ` · ${n(visit.other)} other errors` : '') +
+    (visit.gwRetries ? ` · the gateway retried ${n(visit.gwRetries)} more` : '');
 }
 // Clicking a kind's name, as in Block Party's map key: the first click shows only that kind, the same one
 // again shows all but it, and any other click toggles that kind. The boxes just toggle.
@@ -755,6 +777,12 @@ function refreshPopup() {
     toggle('rpp', ['rpp-dot', 'rpp-lab']);
     toggle('rpp-blocks', ['rpp-blocks-fill', 'rpp-blocks-line']);
     toggle('rpp-areas', ['rpp-areas-fill', 'rpp-areas-line', 'rpp-areas-lab']);
+    // fold: phones start folded (one line: the status and a strip of curb colors in view); remembered
+    let folded = matchMedia('(max-width: 600px)').matches;
+    try { const f = localStorage.getItem('curbs-fold'); if (f != null) folded = f === '1'; } catch (e) {}
+    const setFold = f => { folded = f; document.querySelector('.panel').classList.toggle('folded', f); $('fold').setAttribute('aria-expanded', String(!f)); };
+    setFold(folded);
+    $('fold').onclick = () => { setFold(!folded); try { localStorage.setItem('curbs-fold', folded ? '1' : '0'); } catch (e) {} };
     $('info-btn').onclick = () => { const open = $('visit').hidden; $('visit').hidden = !open; $('info-btn').setAttribute('aria-expanded', String(open)); };
     $('leg').addEventListener('click', e => { const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return; e.preventDefault(); pickKind(k); });
     // a pinned curb or street from the link
