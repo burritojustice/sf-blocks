@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#138)
+- A **Curbs** button (next to Street grid) hides or shows the curb lines. The counts, the color bar and the street stats stay.
+
 ## 2026-12-04 (#137)
 - One letter per permit area until zoom 15, then each block's letter (no circle) until 16.5, then in circles once the curbs load at 16.5.
 - The filled blocks run to 16.5 too, so they hand straight over to the curbs.
