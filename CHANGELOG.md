@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.4
+- New **Curb pull** Action (weekly, and by hand): `scripts/pull_curbs.py` pulls every SFMTA Digital Curb zone and rule in the city and DataSF's parking meters, as published, into the R2 bucket `sf-blocks-raw` (`curbs/<date>/` and `curbs/latest/`), and opens a pull request refreshing `data/curbs/policies.json`. Needs the R2 secrets and variable described in the workflow.
+
 ## 2026.12.05.3
 - Curbs page: a one-line loading toast (details behind the i button), and a panel that folds to one line with a bar of the curb colors in view, folded by default on phones.
 
