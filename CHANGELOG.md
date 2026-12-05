@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.05.7
+- Curbs page: permit-area letters per area to zoom 14, per block without circles from 14 to 16, in circles from 16.
+
 ## 2026.12.05.6
 - Curb pull: stops asking for rules at a time budget, saves what it has and starts another run that carries on, so the first full pull (about 17,600 rules) finishes over two or three runs instead of timing out and losing everything. Starts from the repo's 5,589 rules when R2 has no earlier pull, re-asks a slice of saved rules each week to catch changes, and opens the pull request only when a pull is complete.
 
