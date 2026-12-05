@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#140)
+- The status line stays on one line ("7,258 zones · 16 areas · 793 rules loading"), so the buttons under it don't jump as the counts change. Hover it for the full text if it's cut off.
+
 ## 2026-12-04 (#138)
 - A **Curbs** button (next to Street grid) hides or shows the curb lines. The counts, the color bar and the street stats stay.
 

@@ -28,7 +28,7 @@ h1 { font-size: 16px; margin: 0; }
 .panel.folded .pbody { display: none; }
 .pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
-#status { margin: 8px 0; font-size: 13px; }
+#status { margin: 8px 0; font-size: 13px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
 button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid #c9cdd4; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -604,8 +604,11 @@ function status() {
   toast(running + queue.length + boxWaits, wait);
   visitLine();
   $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} for curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
-  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to load curbs: zoom ${z.toFixed(1)} now, ${MIN_ZOOM} or closer needed.`
-    : `${zones.size.toLocaleString()} zones loaded` + (running + queue.length ? ` · ${running + queue.length} areas loading` : '') + (wait ? ` · ${wait} rule${wait === 1 ? '' : 's'} loading${stalled ? ' (waiting on SFMTA)' : ''}` : '') + (failed ? ` · ${failed} not found` : '') + (streets ? '' : ' · street grid loading');
+  // one line, so the buttons under it don't jump as the counts change; the full text is in the tooltip
+  const areas = running + queue.length, loading = [areas && `${areas} areas`, wait && `${wait} rule${wait === 1 ? '' : 's'}`, !streets && 'street grid'].filter(Boolean);
+  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to ${MIN_ZOOM} to load curbs (now ${z.toFixed(1)})`
+    : `${zones.size.toLocaleString()} zones` + (loading.length ? ` · ${loading.join(' · ')} loading${stalled ? ' (waiting on SFMTA)' : ''}` : ' loaded') + (failed ? ` · ${failed} not found` : '');
+  $('status').title = $('status').textContent;
 }
 // The loading toast: shown while areas or rules are on their way (first load, or after panning somewhere new).
 // When only a few are left and nothing has arrived for a while (SFMTA can hold one rule for a long time), the
