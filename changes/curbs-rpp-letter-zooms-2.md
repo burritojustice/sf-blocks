@@ -1,0 +1,1 @@
+- Curbs page: permit letters per area to zoom 15, per block to 16.5, circled from 16.5, a little bigger at each level; filled blocks run to 16.5.

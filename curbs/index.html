@@ -105,8 +105,8 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   </div>
   <div class="row">
     <span class="muted">RPP</span>
-    <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 14, then one per block (in a circle from zoom 16)">Letters</button>
-    <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 16">Blocks</button>
+    <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 16.5)">Letters</button>
+    <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 16.5">Blocks</button>
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
   <div class="row">
@@ -721,16 +721,16 @@ function refreshPopup() {
     map.addSource('rpp-blocks', { type: 'geojson', data: BASE + 'data/boundaries/rpp_blocks.geojson' });
     map.addLayer({ id: 'rpp-areas-fill', type: 'fill', source: 'rpp-areas', maxzoom: 13, paint: { 'fill-color': ['coalesce', ['get', 'color'], '#ddd'], 'fill-opacity': 0.45 } }, 'streets');
     map.addLayer({ id: 'rpp-areas-line', type: 'line', source: 'rpp-areas', maxzoom: 13, paint: { 'line-color': '#5d6573', 'line-width': 0.8 } }, 'streets');
-    map.addLayer({ id: 'rpp-areas-lab', type: 'symbol', source: 'rpp-areas', maxzoom: 14, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': 12 }, paint: { 'text-color': '#1b1f27', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } });
-    map.addLayer({ id: 'rpp-blocks-fill', type: 'fill', source: 'rpp-blocks', minzoom: 13, maxzoom: 16, paint: { 'fill-color': ['coalesce', ['get', 'color'], '#ddd'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 15.5, 0.3] } }, 'streets');
-    map.addLayer({ id: 'rpp-blocks-line', type: 'line', source: 'rpp-blocks', minzoom: 13, maxzoom: 16, paint: { 'line-color': '#8a919c', 'line-width': 0.6 } }, 'streets');
+    map.addLayer({ id: 'rpp-areas-lab', type: 'symbol', source: 'rpp-areas', maxzoom: 15, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12, 15, 17] }, paint: { 'text-color': '#1b1f27', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } });
+    map.addLayer({ id: 'rpp-blocks-fill', type: 'fill', source: 'rpp-blocks', minzoom: 13, maxzoom: MIN_ZOOM, paint: { 'fill-color': ['coalesce', ['get', 'color'], '#ddd'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.5, 16, 0.3] } }, 'streets');
+    map.addLayer({ id: 'rpp-blocks-line', type: 'line', source: 'rpp-blocks', minzoom: 13, maxzoom: MIN_ZOOM, paint: { 'line-color': '#8a919c', 'line-width': 0.6 } }, 'streets');
     // residential permit area letters, one in the middle of each block (sf-blocks data/layers/rpp_labels.geojson):
-    // the area's own letter until zoom 14 (one zoom over the blocks), then each block's letter on its color
-    // (14 to 16, while the blocks are filled), then in a colored circle once the blocks give way to curbs
+    // the area's own letter until zoom 15, then each block's letter on its color (15 until the curbs load at
+    // MIN_ZOOM, while the blocks are filled), then in a colored circle once the blocks give way to curbs
     map.addSource('rpp', { type: 'geojson', data: BASE + 'data/layers/rpp_labels.geojson' });
-    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 14, maxzoom: 16, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 9, 16, 11], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
-    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: 16, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 16, 8, 18, 12], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
-    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: 16, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 10, 18, 13], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 16.5, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
+    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 16.5, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
+    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.5, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
     map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });

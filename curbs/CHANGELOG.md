@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-04 (#137)
+- One letter per permit area until zoom 15, then each block's letter (no circle) until 16.5, then in circles once the curbs load at 16.5.
+- The filled blocks run to 16.5 too, so they hand straight over to the curbs.
+- Letters grow a little with each zoom level.
+
 ## 2026-12-04 (#136)
 - Permit letters step with the zoom: one per area until zoom 14 (one level past where the blocks start), then each block's letter on its color from 14 to 16, then the letter in a colored circle once the blocks give way to curbs. The Letters button covers all of them; Areas and Blocks turn the colors on and off.
 
