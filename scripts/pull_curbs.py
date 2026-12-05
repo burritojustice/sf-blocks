@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Pull SFMTA's Digital Curb data for the whole city, as published (standard library only).
+
+Writes into --out:
+  zones.json.gz      every curb zone, as the API sends it (a JSON list)
+  policies.json.gz   every rule the zones name: {policy id: the API's "data", or null if never found}
+  meters.csv.gz      DataSF Parking Meters (8vzz-qzz9), as published
+  manifest.json      when, how many, how many requests, what failed
+
+The zones endpoint needs a bounding box and stops at 500 zones with no paging, so the city is asked for in
+0.01° squares and any square that comes back full is split in four until each answer is under 500. Rules
+are one request each. SFMTA rate-limits (429) and sometimes answers "not found" at random, so every request
+is retried with a growing wait. Run by the "Curb pull" Action; see #108.
+"""
+import argparse, concurrent.futures as cf, csv, gzip, io, json, os, sys, time, urllib.error, urllib.request
+
+API = 'https://services.sfmta.com/streets/curbs'
+METERS = 'https://data.sf.gov/resource/8vzz-qzz9.csv?$limit=100000'
+BBOX = (-122.515, 37.705, -122.355, 37.835)   # W, S, E, N
+CAP = 500
+BASE_POLICY = '50396405'                       # on almost every zone; the API never finds it
+UA = 'sf-blocks curb pull (+https://github.com/burritojustice/sf-blocks)'
+stats = {'requests': 0, 'retries': 0, 'rate_limited': 0}
+
+
+def get(url, tries=6, missing_ok=False):
+    for t in range(tries):
+        stats['requests'] += 1
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                stats['rate_limited'] += 1
+                wait = float(e.headers.get('Retry-After') or 0) or 5 * (t + 1)
+            elif e.code == 404 and missing_ok and t >= 3:
+                return None
+            else:
+                wait = 2 * (t + 1)
+        except Exception:
+            wait = 3 * (t + 1)
+        stats['retries'] += 1
+        time.sleep(min(wait, 60))
+    return None
+
+
+def zones_in(box):
+    s, n, w, e = box
+    body = get(f'{API}/zones?min_lat={s:.5f}&max_lat={n:.5f}&min_lng={w:.5f}&max_lng={e:.5f}')
+    if body is None:
+        return None
+    d = json.loads(body)
+    d = d.get('data', d)
+    return d.get('zones', d) if isinstance(d, dict) else d
+
+
+def split(box):
+    s, n, w, e = box
+    ms, mw = (s + n) / 2, (w + e) / 2
+    return [(s, ms, w, mw), (s, ms, mw, e), (ms, n, w, mw), (ms, n, mw, e)]
+
+
+def pull_zones(workers):
+    W, S, E, N = BBOX
+    todo, step, y = [], 0.01, S
+    while y < N - 1e-9:
+        x = W
+        while x < E - 1e-9:
+            todo.append((round(y, 5), round(y + step, 5), round(x, 5), round(x + step, 5)))
+            x += step
+        y += step
+    zones, failed, boxes = {}, [], 0
+    with cf.ThreadPoolExecutor(workers) as ex:
+        while todo:
+            nxt = []
+            for box, got in zip(todo, ex.map(zones_in, todo)):
+                boxes += 1
+                if got is None:
+                    failed.append(box)
+                elif len(got) >= CAP:
+                    nxt += split(box)
+                else:
+                    for z in got:
+                        zones[z['curb_zone_id']] = z
+            print(f'zones: asked {len(todo)} boxes, {len(nxt)} to split, {len(zones):,} zones', flush=True)
+            todo = nxt
+    return list(zones.values()), failed, boxes
+
+
+def pull_policies(ids, workers, seed):
+    out = {i: seed[i] for i in ids if seed.get(i)}
+    todo = [i for i in ids if i not in out]
+    print(f'policies: {len(ids):,} named, {len(out):,} reused, {len(todo):,} to ask', flush=True)
+    def one(pid):
+        body = get(f'{API}/policies/{pid}', tries=6, missing_ok=True)
+        return pid, (json.loads(body).get('data') if body else None)
+    with cf.ThreadPoolExecutor(workers) as ex:
+        for k, (pid, d) in enumerate(ex.map(one, todo), 1):
+            out[pid] = d
+            if k % 1000 == 0:
+                print(f'policies: {k:,} of {len(todo):,}', flush=True)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--workers', type=int, default=2)
+    ap.add_argument('--seed', help='an earlier policies.json(.gz) to reuse rules from (rules rarely change)')
+    ap.add_argument('--trimmed', help='also write a trimmed rules file for the curbs page here')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    started = time.time()
+    zones, failed_boxes, boxes = pull_zones(a.workers)
+    ids = sorted({p for z in zones for p in z.get('curb_policy_ids') or [] if not p.startswith(BASE_POLICY)})
+    seed = {}
+    if a.seed and os.path.exists(a.seed):
+        op = gzip.open if a.seed.endswith('.gz') else open
+        with op(a.seed, 'rt') as f:
+            seed = json.load(f)
+        seed = seed.get('policies', seed)
+    policies = pull_policies(ids, a.workers, seed)
+    meters = get(METERS) or b''
+    def gz(name, data):
+        with gzip.open(os.path.join(a.out, name), 'wb', compresslevel=9) as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+    gz('zones.json.gz', json.dumps(zones, separators=(',', ':')))
+    gz('policies.json.gz', json.dumps(policies, separators=(',', ':'), sort_keys=True))
+    gz('meters.csv.gz', meters)
+    missing = sorted(k for k, v in policies.items() if not v)
+    manifest = {
+        'source': {'zones': API + '/zones', 'policies': API + '/policies/{id}', 'meters': METERS},
+        'pulled': time.strftime('%Y-%m-%d', time.gmtime(started)),
+        'pulled_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(started)),
+        'minutes': round((time.time() - started) / 60, 1),
+        'zones': len(zones), 'boxes_asked': boxes, 'boxes_failed': failed_boxes,
+        'policies': len(policies), 'policies_missing': len(missing), 'policies_missing_ids': missing,
+        'policies_reused': sum(1 for i in ids if seed.get(i)),
+        'meters_rows': max(0, meters.count(b'\n') - 1),
+        **stats,
+    }
+    with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
+        json.dump(manifest, f, indent=1)
+    if a.trimmed:
+        keep = {k: {'priority': v.get('priority'), 'rules': v.get('rules'),
+                    'time_spans': [{x: t.get(x) for x in ('days_of_week', 'time_of_day_start', 'time_of_day_end') if t.get(x)} for t in v.get('time_spans') or []]}
+                for k, v in sorted(policies.items()) if v}
+        os.makedirs(os.path.dirname(a.trimmed) or '.', exist_ok=True)
+        with open(a.trimmed, 'w') as f:
+            json.dump({'source': API + '/policies/{id}', 'fetched': manifest['pulled'],
+                       'note': 'SFMTA curb rules, trimmed to priority, rules and time spans, for the curbs page. Written by scripts/pull_curbs.py.',
+                       'count': len(keep), 'policies': keep}, f, separators=(',', ':'))
+    print(json.dumps({k: v for k, v in manifest.items() if k != 'policies_missing_ids'}, indent=1))
+    if failed_boxes:
+        sys.exit(f'{len(failed_boxes)} boxes never answered')
+
+
+if __name__ == '__main__':
+    main()
