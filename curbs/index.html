@@ -42,6 +42,7 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 #find-btn[aria-expanded="true"] { background: var(--ink); color: #fff; }
 #find-msg .pick { margin: 2px 2px 0 0; }
 .addr-pin { width: 14px; height: 14px; border-radius: 50%; background: #1b1f27; border: 3px solid #fff; box-shadow: 0 0 0 1px #1b1f27, 0 2px 6px #0005; }
+.addr-pin.fuzzy { width: 60px; height: 60px; border: 0; background: radial-gradient(circle, rgba(27, 31, 39, .35) 0%, rgba(27, 31, 39, .12) 55%, transparent 72%); box-shadow: none; }
 .leg { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr) 6ch 8ch 6.5ch; gap: 3px 7px; align-items: center; font-size: 13px; }
 .leg .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leg .hd { font-size: 11.5px; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
@@ -510,10 +511,22 @@ function pointAlong(s, t) {
   return s.ll[s.ll.length - 1];
 }
 let addrMarker = null;
-function findAddress(q) {
+// Real address points: sf-blocks' search index (data/search/, from the city's address list), one file per first
+// character of the street name, each address [number, suffix, x, y, block and lot, CNN]. Loaded when searched.
+let searchIdx = null;
+const shards = new Map();
+async function addrPoints(name) {
+  try {
+    searchIdx ||= await (await fetch(BASE + 'data/search/index.json')).json();
+    const k = searchIdx.streets?.[name]; if (k == null) return null;
+    if (!shards.has(k)) shards.set(k, fetch(BASE + 'data/search/' + (searchIdx.addresses?.dir || 'addresses/') + k + '.json').then(r => r.json()));
+    return (await shards.get(k))[name] || null;
+  } catch (e) { console.warn('[addresses]', e); return null; }
+}
+async function findAddress(q) {
   const idx = namesIndex();
   if (!idx) { $('find-msg').textContent = 'The street list is still loading; try again in a moment.'; return; }
-  const m = /^\s*(\d+)[A-Z]?\s+(.+)$/i.exec(q), num = m ? +m[1] : null, name = normStreet(m ? m[2] : q);
+  const m = /^\s*(\d+)\s*([A-Z])?\s+(.+)$/i.exec(q), num = m ? +m[1] : null, suf = m?.[2]?.toUpperCase() || '', name = normStreet(m ? m[3] : q);
   // the street: exact, else without its suffix (Mission → MISSION ST), else the first that starts with it
   let names = idx.has(name) ? [name] : [...idx.keys()].filter(n => n.replace(/ \S+$/, '') === name);
   if (!names.length) names = [...idx.keys()].filter(n => n.startsWith(name + ' ') || n === name);
@@ -528,12 +541,17 @@ function findAddress(q) {
     return;
   }
   const odd = num % 2 === 1, hits = [];
-  for (const n of names) {   // the first block on each street with the number
+  $('find-msg').textContent = 'Looking…';
+  for (const n of names) {
+    // the city's address point for that number, if it has one
+    const pts = await addrPoints(n), e = pts && (pts.find(p => p[0] === num && p[1].toUpperCase() === suf) || pts.find(p => p[0] === num));
+    if (e) { hits.push({ exact: true, name: n, num, suf: e[1], ll: [searchIdx.x0 + e[2] / searchIdx.scale, searchIdx.y0 + e[3] / searchIdx.scale], lot: e[4], cnn: e[5] }); continue; }
+    // else the first block on the street whose address range holds the number
     let hit = null;
     for (const s of idx.get(n)) { for (const [side, r] of [['lf', s.lf], ['rt', s.rt]]) {
       const [a, b] = r; if (!a && !b) continue;
       if ((a % 2 === 1) !== odd && (b % 2 === 1) !== odd) continue;
-      if (num >= Math.min(a, b) && num <= Math.max(a, b)) { hit = { s, t: a === b ? 0.5 : (num - a) / (b - a), side }; break; }
+      if (num >= Math.min(a, b) && num <= Math.max(a, b)) { hit = { s, name: n, num, t: a === b ? 0.5 : (num - a) / (b - a), side }; break; }
     } if (hit) break; }
     if (hit) hits.push(hit);
   }
@@ -541,7 +559,7 @@ function findAddress(q) {
   // the same number on more than one street with that name (27th St and 27th Ave): ask which
   if (hits.length > 1) {
     pendingHits = hits;
-    $('find-msg').innerHTML = `${num} on: ` + hits.map((h, i) => `<button type="button" class="pick" data-hit="${i}">${esc(title(h.s.name))}</button>`).join(' ');
+    $('find-msg').innerHTML = `${num} on: ` + hits.map((h, i) => `<button type="button" class="pick" data-hit="${i}">${esc(title(h.name))}</button>`).join(' ');
     return;
   }
   goToHit(hits[0], num);
@@ -549,12 +567,17 @@ function findAddress(q) {
 let pendingHits = [];
 function goToHit(hit, num) {
   const title = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-  const ll = pointAlong(hit.s, hit.t);
+  const s = hit.exact ? streets.get(hit.cnn) : hit.s, ll = hit.exact ? hit.ll : pointAlong(hit.s, hit.t);
   map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 18) });
   addrMarker?.remove();
-  const el = document.createElement('div'); el.className = 'addr-pin'; el.title = `${num} ${title(hit.s.name)}`;
+  const label = `${num}${hit.suf || ''} ${title(hit.name)}`;
+  // the city's point is the building's address; the range estimate is only somewhere along the block, so it's
+  // drawn as a soft blur rather than a pin
+  const el = document.createElement('div'); el.className = hit.exact ? 'addr-pin' : 'addr-pin fuzzy'; el.title = label;
   addrMarker = new maplibregl.Marker({ element: el }).setLngLat(ll).addTo(map);
-  $('find-msg').textContent = `${num} ${title(hit.s.name)}, between ${title(hit.s.from)} and ${title(hit.s.to)} (where the block's address range puts it)`;
+  const lot = hit.lot ? ` · block ${hit.lot.slice(0, -3)}, lot ${hit.lot.slice(-3)}` : '';
+  $('find-msg').textContent = hit.exact ? `${label}${lot}${s ? `, between ${title(s.from)} and ${title(s.to)}` : ''}` : `${label}: somewhere between ${title(s.from)} and ${title(s.to)} (the city's address list doesn't have it, so this is from the block's address range)`;
+  if (s) setPin({ cnn: s.cnn });   // its block's curb, side by side
 }
 
 // --- drawing -------------------------------------------------------------
