@@ -91,6 +91,14 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #live-btn:disabled { opacity: .45; cursor: default; }
 #live-ask { position: absolute; right: 56px; top: 14px; max-width: min(420px, calc(100% - 24px)); z-index: 4; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 13px; box-shadow: 0 2px 10px #0004; max-width: calc(100% - 24px); }
 #live-ask[hidden] { display: none; }
+#diff-toast { position: absolute; right: 56px; top: 14px; z-index: 4; background: var(--ink); color: #fff; padding: 9px 12px; border-radius: 14px; font-size: 13px; box-shadow: 0 2px 10px #0004; max-width: min(460px, calc(100% - 24px)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#diff-toast[hidden] { display: none; }
+#diff-toast .acts { display: flex; gap: 6px; }
+#diff-toast button { background: transparent; color: #fff; border: 1px solid #fff9; border-radius: 7px; padding: 3px 9px; font: inherit; cursor: pointer; }
+#diff-toast button[hidden] { display: none; }
+#diff-toast button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.diffnote { margin: 4px 0; padding: 3px 6px; background: #FFF3BF; border-radius: 5px; font-size: 12px; }
+@media (max-width: 600px) { #diff-toast { top: auto; bottom: 28px; right: 12px; left: 12px; } }
 #live-ask .acts { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 #live-ask button { background: transparent; color: #fff; border: 1px solid #fff9; border-radius: 7px; padding: 4px 10px; font: inherit; cursor: pointer; }
 #live-ask button.pri { background: #fff; color: var(--ink); }
@@ -109,6 +117,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 <body>
 <div id="map"></div>
 <div id="zoomin" hidden>Zoom in to 15.5 to draw curbs</div>
+<div id="diff-toast" hidden role="status"><span id="diff-text"></span><span class="acts"><button id="diff-show" type="button">Show them</button><button id="diff-blink" type="button" aria-pressed="false">Blink</button><button id="diff-ok" type="button">OK</button></span></div>
 <div id="live-ask" hidden role="dialog" aria-label="Load live curbs"><div id="live-ask-text">Showing saved curbs.</div><div>Load the latest from SFMTA for this view?</div>
   <div class="acts"><button class="pri" id="live-yes" type="button">Load live curbs</button><button id="live-no" type="button">Not now</button><label><input type="checkbox" id="live-always"> Always</label></div></div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
@@ -152,6 +161,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div class="row">
     <button id="live-btn" type="button" disabled title="Load the latest curbs in view from SFMTA's Digital Curb API (from zoom 17)">⟳ Live curbs in view</button>
     <span class="muted" id="live-note">from zoom 17</span>
+    <button id="blink-btn" type="button" aria-pressed="false" title="Blink the curbs that differ from the saved pull" hidden>Blink changes</button>
   </div>
   </details>
   <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 17; from 15.5 to 17, saved curbs from the weekly pull, drawn from tiles. Counts in view and street stats below zoom 17 come from the pull's facts by street side. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Live curbs load and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 17. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
@@ -655,6 +665,76 @@ function redraw() {
     map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn, big: s.big }, geometry: { type: 'LineString', coordinates: s.ll } })) });
   }
   legend(); status(); refreshPopup();
+  if (liveOn) diffSoon();
+}
+// --- what's different from the saved pull ----------------------------------------------------------------------
+// Live zones in view against the saved tiles' copies (by the first 6 characters of the zone id): new (no saved
+// copy), changed (other rules, ends moved more than DIFF_M, or SFMTA updated it since), and gone (a saved zone in
+// view with no live one, once every area in view has loaded). Drawn with a halo, which can blink.
+const DIFF_M = 3;
+let diffTimer = 0, diffs = new Map(), blinkTimer = 0, diffShownFor = '';
+function diffSoon() { clearTimeout(diffTimer); diffTimer = setTimeout(diffNow, 700); }
+function bboxOf(cs) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of cs) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a, b, c, d]; }
+function bboxGap(p, q) { return Math.max(Math.abs(p[0] - q[0]) * KX, Math.abs(p[1] - q[1]) * KY, Math.abs(p[2] - q[2]) * KX, Math.abs(p[3] - q[3]) * KY); }
+function diffNow() {
+  if (!liveOn || map.getZoom() < MIN_ZOOM || !map.getSource('saved')) return;
+  if (!ruleSets) { needRuleSets(); diffSoon(); return; }
+  const done = running + queue.length === 0;
+  const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth();
+  // saved zones, put back together from their tile pieces
+  const saved = new Map();
+  for (const f of map.querySourceFeatures('saved', { sourceLayer: 'zones' })) {
+    const p = f.properties, cs = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat();
+    const v = saved.get(p.i) || { p, cs: [] };
+    v.cs.push(...cs); saved.set(p.i, v);
+  }
+  if (!saved.size) return;   // saved tiles not here yet
+  const out = new Map(), liveIds = new Set();
+  for (const z of zones.values()) {
+    const c = z.geometry?.coordinates; if (!c || c.length < 2) continue;
+    const bb = bboxOf(c); if (bb[2] < w || bb[0] > e || bb[3] < so || bb[1] > n) continue;
+    const i = z.curb_zone_id.slice(0, 6), sv = saved.get(i);
+    liveIds.add(i);
+    if (!sv) { out.set(z.curb_zone_id, { what: 'new', geom: c }); continue; }
+    const why = [];
+    const live = (z.curb_policy_ids || []).filter(x => !x.startsWith(BASE_POLICY)).sort().join(','), was = (ruleSets[sv.p.ps] || []).slice().sort().join(',');
+    if (live !== was) why.push('rules');
+    // tile pieces are clipped at tile edges with a buffer, so compare only when the saved copy is whole in view
+    const sb = bboxOf(sv.cs);
+    if (sb[0] > w && sb[2] < e && sb[1] > so && sb[3] < n && bboxGap(bb, sb) > DIFF_M) why.push('shape');
+    const lu = z.last_updated_date ? +new Date(z.last_updated_date).toISOString().slice(0, 10).replace(/-/g, '') : 0;
+    if (lu && sv.p.u && lu > sv.p.u) why.push('updated');
+    if (why.length) out.set(z.curb_zone_id, { what: 'changed', why, geom: c });
+  }
+  if (done) for (const [i, v] of saved) {
+    if (liveIds.has(i)) continue;
+    const sb = bboxOf(v.cs); if (sb[0] < w || sb[2] > e || sb[1] < so || sb[3] > n) continue;   // only whole and in view
+    if ([...zones.keys()].some(id => id.startsWith(i))) continue;   // live somewhere just outside the view
+    out.set('saved:' + i, { what: 'gone', geom: v.cs });
+  }
+  diffs = out;
+  map.getSource('diff').setData({ type: 'FeatureCollection', features: [...out].map(([id, d]) => ({ type: 'Feature', properties: { id, what: d.what }, geometry: { type: 'LineString', coordinates: d.geom } })) });
+  const c = { new: 0, changed: 0, gone: 0 }; for (const d of out.values()) c[d.what]++;
+  const total = c.new + c.changed + c.gone, key = `${Math.round(w * 1e3)},${Math.round(n * 1e3)},${total}`;
+  $('live-note').textContent = total ? `${total} differ from ${facts?.pulled || 'saved'}` : done ? `same as ${facts?.pulled || 'saved'}` : 'loading as you move';
+  if (done && key !== diffShownFor) {
+    diffShownFor = key;
+    $('diff-text').innerHTML = total ? `Live curbs · <b>${total} differ</b> from ${esc(facts?.pulled || 'the saved pull')}: ${[c.new && `${c.new} new`, c.changed && `${c.changed} changed`, c.gone && `${c.gone} gone`].filter(Boolean).join(', ')}` : `Live curbs in view match the ${esc(facts?.pulled || 'saved')} pull.`;
+    $('diff-show').hidden = $('diff-blink').hidden = !total;
+    $('diff-toast').hidden = false;
+    if (!total) setTimeout(() => { $('diff-toast').hidden = true; }, 3000);
+  }
+}
+function setBlink(on) {
+  clearInterval(blinkTimer); setPressed('diff-blink', on); setPressed('blink-btn', on);
+  let hi = true;
+  if (on) blinkTimer = setInterval(() => { hi = !hi; map.setPaintProperty('diff-halo', 'line-opacity', hi ? 0.95 : 0.1); }, 450);
+  else map.setPaintProperty('diff-halo', 'line-opacity', 0.9);
+}
+function diffLine(id) {
+  const d = diffs.get(id); if (!d) return '';
+  const WHY = { rules: 'its rules', shape: 'where it runs', updated: 'SFMTA updated it' };
+  return `<div class="diffnote">${d.what === 'new' ? `New since the ${esc(facts?.pulled || 'saved')} pull` : `Changed since the ${esc(facts?.pulled || 'saved')} pull: ${d.why.map(x => WHY[x]).join(', ')}`}</div>`;
 }
 // Length of a line inside the box [w, s, e, n], in meters (each segment clipped, Liang-Barsky).
 function clippedLen(c, w, so, e, n) {
@@ -729,7 +809,7 @@ function status() {
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
   $('live-btn').disabled = z < MIN_ZOOM;
-  $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : liveOn ? 'loading as you move' : facts?.pulled ? `saved: ${facts.pulled}` : '';
+  if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
   if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · zoom in to ${MIN_ZOOM} for live · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
@@ -808,7 +888,7 @@ function zoneHTML(id) {
   const s = streets && z._cnn != null && streets.get(z._cnn);
   return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
-    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>Updated ${dated(z.last_updated_date)}` : '') + '</span>' + rulesHTML(z);
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>Updated ${dated(z.last_updated_date)}` : '') + '</span>' + diffLine(id) + rulesHTML(z);
 }
 // a saved curb (from the tiles): kind, length, spaces, when SFMTA last updated it, and its rules from the rule set
 function savedHTML(f) {
@@ -828,6 +908,7 @@ function askLive() {
 function goLive(always) {
   liveOn = true; liveAsked = true; $('live-ask').hidden = true;
   if (always) try { localStorage.setItem('curbs-live', 'always'); } catch (e) {}
+  needRuleSets(); $('blink-btn').hidden = false;
   savedOpacity(); loadView(); legend(); status();
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
@@ -895,6 +976,12 @@ function refreshPopup() {
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4, 19, 5] } });
     savedOpacity();
+    // what's different from the saved pull: a halo under the live curbs (gone ones dashed), which can blink
+    map.addSource('diff', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'diff-halo', type: 'line', source: 'diff', minzoom: MIN_ZOOM - 1, layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['match', ['get', 'what'], 'new', '#FFD43B', 'gone', '#FF8787', '#FFA94D'], 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 12, 19, 26], 'line-opacity': 0.9, 'line-blur': 1 } });
+    map.addLayer({ id: 'diff-gone', type: 'line', source: 'diff', filter: ['==', ['get', 'what'], 'gone'], minzoom: MIN_ZOOM - 1,
+      paint: { 'line-color': '#495057', 'line-width': 2, 'line-dasharray': [2, 2] } });
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
     map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
     // the curb under the pointer: wider, with a dark edge
@@ -996,6 +1083,12 @@ function refreshPopup() {
     $('fold').onclick = () => { setFold(!folded); try { localStorage.setItem('curbs-fold', folded ? '1' : '0'); } catch (e) {} };
     // live curbs: the prompt's buttons, and ⟳ (which also asks again for the curbs in view)
     $('live-yes').onclick = () => goLive($('live-always').checked);
+    $('diff-ok').onclick = () => { $('diff-toast').hidden = true; };
+    $('diff-blink').onclick = $('blink-btn').onclick = () => setBlink($('diff-blink').getAttribute('aria-pressed') !== 'true');
+    $('diff-show').onclick = () => {
+      const all = [...diffs.values()].flatMap(d => d.geom); if (!all.length) return;
+      const bb = bboxOf(all); map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 80, maxZoom: 19, minZoom: MIN_ZOOM }); setBlink(true);
+    };
     $('live-no').onclick = () => { liveAsked = true; $('live-ask').hidden = true; status(); };
     $('live-btn').onclick = () => {
       if (liveOn) { const b = map.getBounds(); for (const k of [...cells.keys()]) { const [x, y] = k.split(',').map(Number); if ((x + 1) * CELL > b.getWest() && x * CELL < b.getEast() && (y + 1) * CELL > b.getSouth() && y * CELL < b.getNorth()) cells.delete(k); } loadView(); }
