@@ -1,1 +1,0 @@
-- Curbs page: the folded color bar shows curb length under each emoji (470’ / 0.4mi, or m / km).
