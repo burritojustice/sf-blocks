@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.2
+- Curbs page: legend first in the open panel; search folds behind a Find button; status under the legend.
+
 ## 2026.12.06
 - Curbs page: the folded color bar shows curb length under each emoji (470’ / 0.4mi, or m / km).
 

@@ -1,1 +1,0 @@
-- Curbs page: legend first in the open panel; search folds behind a Find button; status under the legend.
