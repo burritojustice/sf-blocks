@@ -1,0 +1,1 @@
+- Curbs page: clicking kind names works with saved curbs again; Map controls and About get full-size fold triangles.

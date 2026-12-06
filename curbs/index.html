@@ -80,9 +80,9 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 details.about { margin-top: 10px; font-size: 12.5px; color: var(--soft); }
 /* the layer rows fold away under a line naming them; the triangle points right when folded, down when open */
 details.ctl { margin-top: 8px; border-top: 1px solid #eef0f3; padding-top: 4px; }
-details.ctl > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 0; }
+details.ctl > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; padding: 2px 0; }
 details.ctl > summary::-webkit-details-marker { display: none; }
-details.ctl .tri { display: inline-flex; width: 18px; justify-content: center; font-size: 16px; transition: transform .15s; }
+details.ctl .tri { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; margin-left: -8px; transition: transform .15s; }
 details.ctl[open] .tri { transform: rotate(90deg); }
 .row.one { flex-wrap: nowrap; }
 .row.one { gap: 4px; }
@@ -103,7 +103,10 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #live-ask button { background: transparent; color: #fff; border: 1px solid #fff9; border-radius: 7px; padding: 4px 10px; font: inherit; cursor: pointer; }
 #live-ask button.pri { background: #fff; color: var(--ink); }
 @media (max-width: 600px) { #live-ask { top: auto; bottom: 28px; right: 12px; left: 12px; } }
-details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
+details.about > summary { list-style: none; cursor: pointer; color: var(--ink); font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+details.about > summary::-webkit-details-marker { display: none; }
+details.about .tri { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; margin-left: -8px; transition: transform .15s; }
+details.about[open] .tri { transform: rotate(90deg); }
 @media (max-width: 600px) { #pin { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; max-height: 45%; } }
 .nw { white-space: nowrap; }
 .rule { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
@@ -139,7 +142,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div class="leg" id="leg"></div>
   <div class="st-row"><div id="status">Loading the map…</div><button id="info-btn" class="ib" type="button" aria-expanded="false" title="Requests to SFMTA this visit" hidden>i</button></div>
   <div id="visit" class="muted" hidden></div>
-  <details class="ctl" id="ctl" open><summary><span class="tri" aria-hidden="true">▸</span><span class="muted">Map · RPP · Hard curblines · Live curbs</span></summary>
+  <details class="ctl" id="ctl" open><summary><span class="tri" aria-hidden="true">▸</span><span>Map controls</span></summary>
   <div class="row">
     <span class="muted">Map</span>
     <button id="sat" aria-pressed="false">Satellite</button>
@@ -164,7 +167,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="blink-btn" type="button" aria-pressed="false" title="Blink the curbs that differ from the saved pull" hidden>Blink changes</button>
   </div>
   </details>
-  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 17; from 15.5 to 17, saved curbs from the weekly pull, drawn from tiles. Counts in view and street stats below zoom 17 come from the pull's facts by street side. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Live curbs load and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 17. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  <details class="about"><summary><span class="tri" aria-hidden="true">▸</span><span>About</span></summary><p>Live from SFMTA's Digital Curb API from zoom 17; from 15.5 to 17, saved curbs from the weekly pull, drawn from tiles. Counts in view and street stats below zoom 17 come from the pull's facts by street side. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Live curbs load and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 17. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
@@ -796,6 +799,7 @@ function legend() {
   // each wide segment: its emoji, with the curb length in view under it
   $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
+  legendKinds = rows.map(k => k[0]);   // what pickKind picks among: the kinds in view, live or saved
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
   const hd = (k, label, cls = '') => `<span class="hd ${cls}${sortBy === k ? ' on' : ''}" data-sort="${k}" title="Sort">${label}${sortBy === k ? (sortDir < 0 ? ' ▾' : ' ▴') : ''}</span>`;
@@ -860,8 +864,9 @@ function visitLine() {
 }
 // Clicking a kind's name, as in Block Party's map key: the first click shows only that kind, the same one
 // again shows all but it, and any other click toggles that kind. The boxes just toggle.
+let legendKinds = [];
 function pickKind(k) {
-  const present = KINDS.map(x => x[0]).filter(x => lastFeats.some(f => f.properties.kind === x));
+  const present = legendKinds.length ? legendKinds : KINDS.map(x => x[0]);
   const shown = present.filter(x => !off.has(x));
   if (shown.length === present.length) { off.clear(); present.filter(x => x !== k).forEach(x => off.add(x)); }
   else if (shown.length === 1 && shown[0] === k) { off.clear(); off.add(k); }
