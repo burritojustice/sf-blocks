@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-06 (#161)
+- Clicking a kind's name picks it again (only this kind, then all but it) when the saved curbs are showing; it only looked at live curbs.
+- The layer rows fold under **Map controls**, and its triangle and About's are full size (22 px in a 32 px target), like the panel's.
+
 ## 2026-12-06 (#160)
 - **Address search lands on the building.** Addresses come from the city's address list (sf-blocks' search index): the real point, its block and lot, and its street block, whose curb card is pinned. Numbers the list doesn't have fall back to the block's address range, drawn as a soft blur and said to be an estimate. Fixes #142.
 
