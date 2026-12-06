@@ -61,6 +61,12 @@ jobs:
           if boxes: print(f"{boxes} zone boxes never answered")
           sys.exit(0 if (left or boxes) and m.get('policies_new', 1) > 0 else 1)
           PY
+      - name: Curb facts from this pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python3 -c "import json,sys;sys.exit(0 if json.load(open('/tmp/curbs/manifest.json')).get('partial') else 1)"; then echo "Partial pull; facts wait for a complete one."; exit 0; fi
+          gh workflow run curb-facts.yml --ref "$GITHUB_REF_NAME"
       - name: Pull request for the trimmed rules
         env:
           GH_TOKEN: ${{ github.token }}

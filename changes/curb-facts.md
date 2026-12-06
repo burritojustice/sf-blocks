@@ -1,0 +1,1 @@
+- Curb facts: `scripts/build_curb_facts.py` turns the weekly curb pull into curb length and parking spaces by kind for each street side (`data/curbs/facts_sides.json`) and assessor block (`data/curbs/facts_blocks.json`), with the curbs page's rules. A new **Curb facts** Action builds them from R2 as a pull request, started by Curb pull after each complete pull.
