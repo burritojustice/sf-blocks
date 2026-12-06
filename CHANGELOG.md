@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.8
+- Curb census: the Curb facts build also writes `data/curbs/blocks.csv` (one row per assessor block, with a point, for Joiner) and `data/curbs/census/<set>.csv` for neighborhoods, supervisor districts, tracts, ZIPs, permit areas and more (spaces by kind, driveways, curb, homes, people, spaces per home), plus `census/city.json`.
+
 ## 2026.12.06.7
 - Curbs: saved curbs from the weekly pull (tiles in R2 via the new sf-blocks-files Worker, and facts by street side) drawn and counted from zoom 12 to 16.5; Curb facts now builds the tiles.
 

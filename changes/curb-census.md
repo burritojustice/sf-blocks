@@ -1,1 +1,0 @@
-- Curb census: the Curb facts build also writes `data/curbs/blocks.csv` (one row per assessor block, with a point, for Joiner) and `data/curbs/census/<set>.csv` for neighborhoods, supervisor districts, tracts, ZIPs, permit areas and more (spaces by kind, driveways, curb, homes, people, spaces per home), plus `census/city.json`.
