@@ -1,6 +1,8 @@
 # Curb facts: curb length and parking spaces by kind for each street side (CNN) and assessor block, built by
 # scripts/build_curb_facts.py from the latest curb pull in R2 (sf-blocks-raw/curbs/latest/), as a pull request
-# for data/curbs/facts_sides.json and facts_blocks.json. Started by the Curb pull Action when a pull is
+# for data/curbs/facts_sides.json and facts_blocks.json. Also tiles every zone, classified, with tippecanoe into
+# curb_zones.pmtiles, uploaded to R2 next to the pull (too big to commit weekly); the curbs page reads it
+# through the sf-blocks-files Worker (files/). Started by the Curb pull Action when a pull is
 # complete, or by hand. Needs the same R2 secrets and variable as Curb pull. See #108.
 name: Curb facts
 on:
@@ -27,8 +29,27 @@ jobs:
           mkdir -p /tmp/curbs
           for f in zones.json.gz policies.json.gz manifest.json; do aws s3 cp "$BUCKET/curbs/latest/$f" /tmp/curbs/ --endpoint-url "$R2"; done
           python3 -c "import json;m=json.load(open('/tmp/curbs/manifest.json'));print('pulled',m['pulled'],'partial',m.get('partial'));open('/tmp/day','w').write(m['pulled'])"
+      - name: tippecanoe
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe
+          key: tippecanoe-4f26211
+      - name: Build tippecanoe
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          git init -q ~/tippecanoe-src && git -C ~/tippecanoe-src fetch -q --depth 1 https://github.com/felt/tippecanoe.git 4f2621186acfec33b63ddf636f665623c0fef2dd && git -C ~/tippecanoe-src checkout -q FETCH_HEAD
+          make -C ~/tippecanoe-src -j4 > /dev/null
+          mkdir -p ~/tippecanoe && cp ~/tippecanoe-src/tippecanoe ~/tippecanoe-src/tile-join ~/tippecanoe-src/tippecanoe-decode ~/tippecanoe/
       - name: Build
-        run: python3 scripts/build_curb_facts.py --zones /tmp/curbs/zones.json.gz --policies /tmp/curbs/policies.json.gz | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/build_curb_facts.py --zones /tmp/curbs/zones.json.gz --policies /tmp/curbs/policies.json.gz --zones-out /tmp/curb_zones.geojsonl | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tiles to R2
+        run: |
+          ~/tippecanoe/tippecanoe -q -o /tmp/curb_zones.pmtiles --force -l zones -Z12 -z16 --drop-densest-as-needed --extend-zooms-if-still-dropping -P /tmp/curb_zones.geojsonl
+          ls -la /tmp/curb_zones.pmtiles | tee -a /tmp/build.txt
+          day=$(cat /tmp/day)
+          aws s3 cp /tmp/curb_zones.pmtiles "$BUCKET/curbs/$day/curb_zones.pmtiles" --endpoint-url "$R2" --content-type application/octet-stream
+          aws s3 cp /tmp/curb_zones.pmtiles "$BUCKET/curbs/latest/curb_zones.pmtiles" --endpoint-url "$R2" --content-type application/octet-stream
       - name: Pull request
         run: |
           day=$(cat /tmp/day)
