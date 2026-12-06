@@ -90,7 +90,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 </head>
 <body>
 <div id="map"></div>
-<div id="zoomin" hidden>Zoom in to 16.5 to draw curbs</div>
+<div id="zoomin" hidden>Zoom in to 15.5 to draw curbs</div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
@@ -117,8 +117,8 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   </div>
   <div class="row">
     <span class="muted">RPP</span>
-    <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 16.5)">Letters</button>
-    <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 16.5">Blocks</button>
+    <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 17)">Letters</button>
+    <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 17">Blocks</button>
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
   <div class="row">
@@ -127,7 +127,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), thin gray">SFCTA 2026 (partial)</button>
     <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
-  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 16.5; from 12 to 16.5, saved curbs from the weekly pull (tiles, and counts by street side). Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 17; from 15.5 to 17, saved curbs from the weekly pull, drawn from tiles. Counts in view and street stats below zoom 17 come from the pull's facts by street side. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Live curbs load and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 17. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
@@ -139,12 +139,12 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const HOVER_ZOOM = 17, MIN_ZOOM = 16.5, CELL = 0.004, CAP = 500, PARALLEL = 2;
+const HOVER_ZOOM = 17, MIN_ZOOM = 17, CELL = 0.004, CAP = 500, PARALLEL = 2;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 // Saved curbs, for zooms below MIN_ZOOM: the weekly pull's zones as tiles (from R2, through the sf-blocks-files
 // Worker; ?tiles= for another copy) and its facts by street side (data/curbs/facts_sides.json), built by
 // scripts/build_curb_facts.py. Live zones take over from MIN_ZOOM.
-const TILES = Q.get('tiles') || 'https://sf-blocks-files.hubgit-534.workers.dev/curbs/latest/curb_zones.pmtiles', TILE_MIN = 12;
+const TILES = Q.get('tiles') || 'https://sf-blocks-files.hubgit-534.workers.dev/curbs/latest/curb_zones.pmtiles', TILE_MIN = 15.5;
 let facts = null, factsWant = false;
 function needFacts() {
   if (factsWant) return; factsWant = true;
@@ -651,7 +651,7 @@ function status() {
   if (!map) return;
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
-  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · zoom in to ${MIN_ZOOM} for live · now ${z.toFixed(1)}` : `Zoom in to ${MIN_ZOOM} to draw curbs · now ${z.toFixed(1)}`;
+  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · zoom in to ${MIN_ZOOM} for live · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
@@ -786,14 +786,14 @@ function refreshPopup() {
     // the area's own letter until zoom 15, then each block's letter on its color (15 until the curbs load at
     // MIN_ZOOM, while the blocks are filled), then in a colored circle once the blocks give way to curbs
     map.addSource('rpp', { type: 'geojson', data: BASE + 'data/layers/rpp_labels.geojson' });
-    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 16.5, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
-    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 16.5, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
-    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.5, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
+    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
+    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, maxzoom: MIN_ZOOM, layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.6, 15, 1.6, 16.5, 2.4] } });
+      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4] } });
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
     map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
     // the curb under the pointer: wider, with a dark edge
@@ -889,6 +889,8 @@ function refreshPopup() {
     const setFold = f => { folded = f; document.querySelector('.panel').classList.toggle('folded', f); $('fold').setAttribute('aria-expanded', String(!f)); };
     setFold(folded);
     $('fold').onclick = () => { setFold(!folded); try { localStorage.setItem('curbs-fold', folded ? '1' : '0'); } catch (e) {} };
+    // on phones, a tap on the map folds the panel out of the way (not remembered, so a reload opens as before)
+    map.on('click', () => { if (!folded && matchMedia('(max-width: 600px)').matches) setFold(true); });
     $('info-btn').onclick = () => { const open = $('visit').hidden; $('visit').hidden = !open; $('info-btn').setAttribute('aria-expanded', String(open)); };
     $('leg').addEventListener('click', e => { const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return; e.preventDefault(); pickKind(k); });
     // a pinned curb or street from the link

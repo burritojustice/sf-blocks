@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-06 (#154)
+- Live curbs load from zoom 17 (was 16.5); saved curbs from the weekly pull draw from 15.5 to 17 (was 12 to 16.5). Below 17 the legend and street hover still use the pull's facts.
+- RPP blocks and plain block letters run to 17; letters in circles from 17.
+- On a phone, tapping the map folds the panel.
+
 ## 2026-12-06 (#152)
 - **Saved curbs when zoomed out.** From zoom 12 to 16.5 the page draws every curb zone from the weekly pull (tiles), colored the same way, and the legend counts the curb and spaces in view from the pull's facts by street side. Street hover shows the saved facts too ("From the 2026-12-05 pull"). Live curbs still take over from 16.5.
 - The Curbs button hides the saved curbs as well.
