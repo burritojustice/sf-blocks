@@ -1,1 +1,0 @@
-- Curbs page: SF Curbs & Parking; live curbs offered by a prompt and a button at zoom 17 instead of loading on their own; saved curbs hover from 16 with rules and update dates; reorganized legend and layer rows. Curb facts adds zone ids, update dates and rule sets to the tiles (policy_sets.json) and SFCTA's share to the census.
