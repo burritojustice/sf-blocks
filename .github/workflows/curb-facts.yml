@@ -1,6 +1,6 @@
 # Curb facts: curb length and parking spaces by kind for each street side (CNN) and assessor block, built by
 # scripts/build_curb_facts.py from the latest curb pull in R2 (sf-blocks-raw/curbs/latest/), as a pull request
-# for data/curbs/facts_sides.json and facts_blocks.json. Also tiles every zone, classified, with tippecanoe into
+# for data/curbs/facts_sides.json and facts_blocks.json, and the census (data/curbs/blocks.csv and census/). Also tiles every zone, classified, with tippecanoe into
 # curb_zones.pmtiles, uploaded to R2 next to the pull (too big to commit weekly); the curbs page reads it
 # through the sf-blocks-files Worker (files/). Started by the Curb pull Action when a pull is
 # complete, or by hand. Needs the same R2 secrets and variable as Curb pull. See #108.
@@ -58,8 +58,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$b"
-          echo "- Curb facts by street side and assessor block, from the $day curb pull." > "changes/curb-facts-$day.md"
-          git add data/curbs/facts_sides.json data/curbs/facts_blocks.json changes/
+          echo "- Curb facts by street side and assessor block, and the curb census by area, from the $day curb pull." > "changes/curb-facts-$day.md"
+          git add data/curbs/facts_sides.json data/curbs/facts_blocks.json data/curbs/blocks.csv data/curbs/census/ changes/
           git commit -m "Curb facts from the $day pull"
           git push -u origin "$b"
           body=$(printf '%s\n' "Curb facts (#108) from the $day pull in R2, built by \`scripts/build_curb_facts.py\`:" "" '```' "$(cat /tmp/build.txt)" '```')
