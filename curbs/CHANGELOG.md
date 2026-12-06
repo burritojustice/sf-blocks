@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#149)
+- **Hard curblines: SFMTA 2016 · SFCTA 2026 (partial) · Compare.** The curblines draw as thin, solid gray lines under the curb zones, as in Block Party. Compare draws them dashed in their own colors (SFMTA 2016 black, SFCTA magenta) on top of the zones, and turns both on if neither is.
+
 ## 2026-12-05 (#147)
 - The open panel puts the legend first, right under the title: units, 🔍 Find, All / None, then the colors and counts.
 - Search folds behind the 🔍 Find button (it opens with the cursor in the box).

@@ -1,0 +1,1 @@
+- Curbs page: hard curblines (SFMTA 2016, SFCTA 2026 partial) draw thin gray under the zones; a Compare button draws them dashed in their own colors on top.
