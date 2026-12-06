@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#146)
+- The folded color bar shows the curb length in view under each emoji: 470’ or 0.4mi, or 140m or 1.2km with metric units.
+
 ## 2026-12-05 (#144)
 - The page is called **SF Curbs**.
 - The zoom notice says "Zoom in to 16.5 to draw curbs".
