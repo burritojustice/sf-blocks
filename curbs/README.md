@@ -93,7 +93,7 @@ A click on a curb or a street pins its card on the right (the curb or street is 
 
 ## On phones
 
-The panel folds to one line: "Curbs", the zone count (or "Zoom in to 16.5"), and a thin bar of the kinds of curb in view, each in its color and as wide as its share, like Joiner's folded SF Layers key. Tap it to open the full panel. Phones start folded, computers open; the choice is remembered.
+The panel folds to one line: "Curbs", the zone count (or the saved pull's date), and a thin bar of the kinds of curb in view, each in its color and as wide as its share, like Joiner's folded SF Layers key. Tap it to open the full panel. Phones start folded, computers open; the choice is remembered. On a phone, tapping the map folds it.
 
 ## Units
 
@@ -112,18 +112,19 @@ Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with 
 
   | Zoom | What happens |
   |---|---|
-  | any | Streets hover with their stats (for the zones loaded so far); click a street to pin it |
+  | any | Main streets draw; below 17 the legend counts the curb in view from the weekly pull's facts by street side |
+  | 12 and in | Side streets draw too |
+  | 14 and in | Streets hover with their stats (saved facts below 17, live zones from 17); click a street to pin it |
   | under 13 | Whole RPP areas, in SFMTA's colors |
-  | 13 to 16 | RPP areas block by block |
-  | 13 and in | RPP area letters on each block |
-  | under 16.5 | Curbs already loaded stay drawn; a notice asks to zoom in to 16.5, with the current zoom; the legend says to zoom in |
-  | 16.5 and in | Curbs in view load, and the legend counts them. On a laptop screen that's about 1.6 × 1.1 km |
-  | 17 and in | Hovering a curb shows its rules (the curb gets wider); click it to pin it |
+  | 13 to 17 | RPP areas block by block |
+  | under 15 | One RPP letter per area; then one per block, in a colored circle from 17 |
+  | 15.5 to 17 | Saved curbs from the weekly pull, drawn from tiles (`curb_zones.pmtiles` through the sf-blocks-files Worker); a notice says so, with the pull date |
+  | 17 and in | Live curbs in view load from SFMTA and the legend counts them; hovering a curb shows its rules (the curb gets wider); click it to pin it |
 
   Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
 - **Counts:** the **i** button next to the status line shows (with SFMTA's random "not found" answers for rules counted on their own) this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
 - **Loading toast:** one line at the bottom while areas or rules are on their way (the first load, or after moving somewhere new): "Loading curbs: 10 areas · 939 rules", with "SFMTA busy, retrying" when SFMTA is sending 429s or errors. The counts of each are behind the **i** button. When only a few are left and nothing has arrived for 8 seconds (SFMTA can hold one rule for a long time), the toast goes and the status line keeps the count, marked "waiting on SFMTA". Zones are asked for two at a time.
-- **Zoom notice:** below zoom 16.5 a notice says to zoom in to level 16.5, with the current zoom.
+- **Zoom notice:** below zoom 17 a notice says which curbs are shown (saved, with the pull date, from 15.5) and the current zoom.
 - **Rules:** `data/curbs/policies.json`, a saved copy, is read first, and only rules not in it are asked for live, two at a time, retried up to 7 times with a growing wait, since SFMTA rate-limits (429) and sometimes answers "not found". Popups say whether a rule is waiting, being retried or not found, and fill in as rules arrive. One rule, `50396405-…`, is on almost every zone and never loads, so it's skipped.
 - **Gateway:** the gateway caches zones for an hour and rules for a day, so the next person to look gets them quickly.
 - **Link:** the map's position is kept in the link (`#zoom/lat/lon`). `?gateway=<address>` uses another gateway.

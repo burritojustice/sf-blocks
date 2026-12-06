@@ -1,0 +1,1 @@
+- Curbs page: live curbs from zoom 17, saved curbs 15.5 to 17, RPP blocks and letters follow; a tap on the map folds the panel on phones.
