@@ -122,9 +122,10 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
   <div class="row">
-    <span class="muted">Compare</span>
-    <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF), black dashed">2016 curbs</button>
-    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), magenta">SFCTA 2026</button>
+    <span class="muted">Hard curblines</span>
+    <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF): the curb itself, as a thin gray line">SFMTA 2016</button>
+    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), thin gray">SFCTA 2026 (partial)</button>
+    <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
   <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
@@ -754,29 +755,45 @@ function refreshPopup() {
     // the curb under the pointer: wider, with a dark edge
     map.addLayer({ id: 'curbs-hover-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
     map.addLayer({ id: 'curbs-hover', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
-    // curb lines to compare with SFMTA's zones, loaded when first turned on: SFMTA's 2016 Curbs and Islands
-    // (sf-blocks data/tiles/curbs.pmtiles) and SFCTA's 2026 tracing (data/layers/sfcta_curbs.geojson)
+    // hard curblines, loaded when first turned on: SFMTA's 2016 Curbs and Islands (sf-blocks
+    // data/tiles/curbs.pmtiles) and SFCTA's 2026 tracing (data/layers/sfcta_curbs.geojson). Normally thin, solid,
+    // gray and under the curb zones, as in Block Party; Compare draws them dashed in their own colors, on top
+    const CMP_LOOK = {
+      'cmp-2016': { plain: '#9CA2AD', cmp: '#111' },
+      'cmp-sfcta': { plain: '#B4B9C3', cmp: '#C2255C' },
+    };
+    let comparing = false;
+    const cmpWidth = ['interpolate', ['linear'], ['zoom'], 13, 0.4, 16, 1, 19, 2];
+    const styleCmp = id => {
+      if (!map.getLayer(id)) return;
+      map.setPaintProperty(id, 'line-color', comparing ? CMP_LOOK[id].cmp : CMP_LOOK[id].plain);
+      map.setPaintProperty(id, 'line-dasharray', comparing ? [3, 2] : [1, 0]);
+      map.setPaintProperty(id, 'line-opacity', comparing ? 1 : 0.9);
+      map.moveLayer(id, comparing ? 'curbs-hover-case' : 'curbs-case');
+    };
     const CMP = {
       'cmp-2016': () => {
         map.addSource('cmp-2016', { type: 'vector', url: 'pmtiles://' + new URL(BASE + 'data/tiles/curbs.pmtiles', location.href).href });
-        map.addLayer({ id: 'cmp-2016', type: 'line', source: 'cmp-2016', 'source-layer': 'curbs', paint: { 'line-color': '#111', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 19, 1.8], 'line-dasharray': [3, 2] } }, 'curbs-hover-case');
-        return ['cmp-2016'];
+        map.addLayer({ id: 'cmp-2016', type: 'line', source: 'cmp-2016', 'source-layer': 'curbs', paint: { 'line-width': cmpWidth } }, 'curbs-case');
       },
       'cmp-sfcta': () => {
         map.addSource('cmp-sfcta', { type: 'geojson', data: BASE + 'data/layers/sfcta_curbs.geojson' });
-        map.addLayer({ id: 'cmp-sfcta', type: 'line', source: 'cmp-sfcta', paint: { 'line-color': '#C2255C', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 19, 2] } }, 'curbs-hover-case');
-        return ['cmp-sfcta'];
+        map.addLayer({ id: 'cmp-sfcta', type: 'line', source: 'cmp-sfcta', paint: { 'line-width': cmpWidth } }, 'curbs-case');
       },
     };
-    for (const [id, add] of Object.entries(CMP)) {
-      let layers = null;
-      $(id).onclick = () => {
-        const on = $(id).getAttribute('aria-pressed') !== 'true';
-        if (on && !layers) layers = add();
-        else layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'));
-        setPressed(id, on);
-      };
-    }
+    const showCmp = (id, on) => {
+      if (on && !map.getLayer(id)) { CMP[id](); styleCmp(id); }
+      else if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      setPressed(id, on);
+    };
+    for (const id of Object.keys(CMP)) $(id).onclick = () => showCmp(id, $(id).getAttribute('aria-pressed') !== 'true');
+    $('cmp-on').onclick = () => {
+      comparing = !comparing;
+      // comparing with neither curbline on turns both on
+      if (comparing && !Object.keys(CMP).some(id => $(id).getAttribute('aria-pressed') === 'true')) Object.keys(CMP).forEach(id => showCmp(id, true));
+      Object.keys(CMP).forEach(styleCmp);
+      setPressed('cmp-on', comparing);
+    };
     // pinned curb and street
     map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1c7ed6', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 4, 19, 10] } }, 'curbs-case');
     map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c7ed6', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });
