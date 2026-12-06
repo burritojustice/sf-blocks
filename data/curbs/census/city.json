@@ -21,5 +21,9 @@
   "rpp_areas": 32,
   "sf_find_neighborhoods": 117,
   "planning_neighborhoods": 37
+ },
+ "sfcta": {
+  "km": 688,
+  "share": 0.265
  }
 }
