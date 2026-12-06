@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-06 (#152)
+- **Saved curbs when zoomed out.** From zoom 12 to 16.5 the page draws every curb zone from the weekly pull (tiles), colored the same way, and the legend counts the curb and spaces in view from the pull's facts by street side. Street hover shows the saved facts too ("From the 2026-12-05 pull"). Live curbs still take over from 16.5.
+- The Curbs button hides the saved curbs as well.
+
 ## 2026-12-05 (#149)
 - **Hard curblines: SFMTA 2016 · SFCTA 2026 (partial) · Compare.** The curblines draw as thin, solid gray lines under the curb zones, as in Block Party. Compare draws them dashed in their own colors (SFMTA 2016 black, SFCTA magenta) on top of the zones, and turns both on if neither is.
 

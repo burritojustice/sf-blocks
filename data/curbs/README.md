@@ -4,6 +4,7 @@
   - Both start with `pulled`, `built`, `units` (lengths in meters), `kinds` and counts. Then `sides`: `{cnn: {north|east|south|west: {k, n, rpp?, blk?}}}`, or `blocks`: `{block_num: {k, n, rpp?, cnns}}`.
   - `k` is kind → `[curb length in m, spaces]`, biggest first. `permit` is time-limited curb in a residential permit area, split out of `limited`. `n` is the number of curb zones, `rpp` the permit areas their rules name, `blk` the assessor block a side mostly fronts, `cnns` the streets around a block.
   - A zone goes to the nearest street within 25 m running the same way, on the side it's on; and to the assessor block 6 m past the curb (or the nearest within 15 m). Blocks nest in neighborhoods, tracts and districts, so they're the unit to roll up from.
+- `curb_zones.pmtiles` (in R2 next to the pull, not here: about 15 MB a week): every zone, classified (`k` kind with `permit` split out, `sp` spaces, `cnn`, `s` side, `b` assessor block), layer `zones`, zooms 12–16. The curbs page draws it below zoom 16.5, through the sf-blocks-files Worker (`files/`).
 - `policies.json`: SFMTA's curb rules (Digital Curb API, `/streets/curbs/policies/{id}`), trimmed to priority, rules and time spans. The curbs page (`curbs/`) reads it first so it only asks SFMTA for rules not here. The weekly **Curb pull** Action refreshes it with a pull request.
 
 The full weekly pull, as published, is in the R2 bucket `sf-blocks-raw`, under `curbs/<date>/` and `curbs/latest/`:

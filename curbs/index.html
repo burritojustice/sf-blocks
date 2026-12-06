@@ -127,7 +127,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), thin gray">SFCTA 2026 (partial)</button>
     <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
-  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 16.5; from 12 to 16.5, saved curbs from the weekly pull (tiles, and counts by street side). Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
@@ -141,6 +141,26 @@ const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.g
 const DEFAULT_KEY = '071e272e8d5e13b7';
 const HOVER_ZOOM = 17, MIN_ZOOM = 16.5, CELL = 0.004, CAP = 500, PARALLEL = 2;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
+// Saved curbs, for zooms below MIN_ZOOM: the weekly pull's zones as tiles (from R2, through the sf-blocks-files
+// Worker; ?tiles= for another copy) and its facts by street side (data/curbs/facts_sides.json), built by
+// scripts/build_curb_facts.py. Live zones take over from MIN_ZOOM.
+const TILES = Q.get('tiles') || 'https://sf-blocks-files.hubgit-534.workers.dev/curbs/latest/curb_zones.pmtiles', TILE_MIN = 12;
+let facts = null, factsWant = false;
+function needFacts() {
+  if (factsWant) return; factsWant = true;
+  fetch(BASE + 'data/curbs/facts_sides.json').then(r => r.ok ? r.json() : null).then(j => { facts = j; legend(); status(); refreshPopup(); }).catch(e => console.warn('[facts]', e));
+}
+// a side's facts as streetHTML's sides: time-limited and permit together as limited, driveway spaces apart
+function factSide(f) {
+  const v = { kinds: {}, spaces: 0, drive: 0, n: f.n, rpp: new Set(f.rpp || []) };
+  for (const [k, [len, sp]] of Object.entries(f.k)) {
+    const kind = k === 'permit' ? 'limited' : k;
+    v.kinds[kind] = (v.kinds[kind] || 0) + len;
+    if (kind === 'driveway') v.drive += sp; else if (PARKING.has(kind)) v.spaces += sp;
+  }
+  v.nopark = !!f.k.driveway && !f.k.driveway[1];
+  return v;
+}
 
 const KINDS = [
   ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
@@ -359,7 +379,8 @@ function placeZone(z) {
 // and in San Francisco a car can park across its own household's driveway.
 const PARKING = new Set(['metered', 'limited', 'parking', 'motorcycle', 'blue']);
 function streetHTML(cnn) {
-  const s = streets.get(cnn), sides = {};
+  const s = streets.get(cnn);
+  let sides = {}, saved = false;
   for (const z of zones.values()) {
     if (z._cnn !== cnn) continue;
     const { kind } = kindOf(z), L = lenOf(z.geometry.coordinates);
@@ -370,6 +391,8 @@ function streetHTML(cnn) {
     if (PARKING.has(kind)) v.spaces += z._sp ?? z.num_spaces ?? 0;
     else if (kind === 'driveway') v.drive += z._sp ?? 0;
   }
+  // no live zones on this street (zoomed out, or not loaded yet): the weekly pull's facts
+  if (!Object.keys(sides).length && facts?.sides?.[cnn]) { saved = true; for (const [k, f] of Object.entries(facts.sides[cnn])) sides[k] = factSide(f); }
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
@@ -391,7 +414,7 @@ function streetHTML(cnn) {
   for (const k of names) { const v = sides[k]; v.rpp.forEach(x => all.rpp.add(x)); all.spaces += v.spaces; all.drive += v.drive; all.n += v.n; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${fmtStreet(s.len)}<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
-    (body || '<div class="muted">No curb zones loaded on this street yet.</div>');
+    (body ? body + (saved ? `<div class="muted">From the ${esc(facts.pulled || 'weekly')} pull; zoom in to ${MIN_ZOOM} for live curbs.</div>` : '') : '<div class="muted">No curb zones loaded on this street yet.</div>');
 }
 
 // --- address search --------------------------------------------------------
@@ -572,10 +595,24 @@ const pct = v => v > 0 && v < 1 ? '<1%' : Math.round(v) + '%';
 // Legend sort: by length (longest first) unless a header is clicked; clicking the same header again flips it.
 let sortBy = 'len', sortDir = -1;
 function legend() {
-  if (map.getZoom() < MIN_ZOOM) { $('strip').innerHTML = $('strip-em').innerHTML = ''; $('leg').innerHTML = '<span class="muted" style="grid-column: 1 / -1">Zoom in to count the curbs in view.</span>'; return; }
   const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, sp = {};
   let permitLen = 0;
-  for (const f of lastFeats) {
+  if (map.getZoom() < MIN_ZOOM) {
+    // zoomed out: the weekly pull's facts for each street side in view, by the share of the street in view
+    needFacts();
+    if (!facts || !streets) { $('strip').innerHTML = $('strip-em').innerHTML = ''; $('leg').innerHTML = `<span class="muted" style="grid-column: 1 / -1">${facts === null && factsWant ? 'Loading the saved curbs…' : 'Zoom in to count the curbs in view.'}</span>`; return; }
+    for (const [cnn, sidesOf] of Object.entries(facts.sides)) {
+      const st = streets.get(+cnn); if (!st) continue;
+      const share = Math.min(1, clippedLen(st.ll, w, so, e, n) / Math.max(st.len, 0.1));
+      if (share <= 0) continue;
+      for (const f of Object.values(sidesOf)) for (const [k0, [len, spc]] of Object.entries(f.k)) {
+        const k = k0 === 'permit' ? 'limited' : k0;
+        m[k] = (m[k] || 0) + len * share;
+        if (k0 === 'permit') permitLen += len * share;
+        if (PARKING.has(k) || k === 'driveway') sp[k] = (sp[k] || 0) + spc * share;
+      }
+    }
+  } else for (const f of lastFeats) {
     const L = clippedLen(f.geometry.coordinates, w, so, e, n);
     if (L <= 0) continue;
     const k = f.properties.kind;
@@ -614,14 +651,14 @@ function status() {
   if (!map) return;
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
-  if (z < MIN_ZOOM) $('zoomin').textContent = `Zoom in to ${MIN_ZOOM} to draw curbs · now ${z.toFixed(1)}`;
+  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · zoom in to ${MIN_ZOOM} for live · now ${z.toFixed(1)}` : `Zoom in to ${MIN_ZOOM} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
   $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} to draw curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
   // one line, so the buttons under it don't jump as the counts change; the full text is in the tooltip
   const areas = running + queue.length, loading = [areas && `${areas} areas`, wait && `${wait} rule${wait === 1 ? '' : 's'}`, !streets && 'street grid'].filter(Boolean);
-  $('status').innerHTML = z < MIN_ZOOM ? `<b>Zoom in</b> to ${MIN_ZOOM} to draw curbs (now ${z.toFixed(1)})`
+  $('status').innerHTML = z < MIN_ZOOM ? (facts?.pulled ? `Saved curbs from ${facts.pulled} · <b>zoom in</b> to ${MIN_ZOOM} for live` : `<b>Zoom in</b> to ${MIN_ZOOM} to draw curbs (now ${z.toFixed(1)})`)
     : `${zones.size.toLocaleString()} zones` + (loading.length ? ` · ${loading.join(' · ')} loading${stalled ? ' (waiting on SFMTA)' : ''}` : ' loaded') + (failed ? ` · ${failed} not found` : '');
   $('status').title = $('status').textContent;
 }
@@ -675,6 +712,7 @@ function pickKind(k) {
 function filt() {
   const f = ['!', ['in', ['get', 'kind'], ['literal', [...off]]]];
   map.setFilter('curbs', f); map.setFilter('curbs-case', f);
+  if (map.getLayer('saved')) map.setFilter('saved', ['!', ['in', ['match', ['get', 'k'], 'permit', 'limited', ['get', 'k']], ['literal', [...off]]]]);
 }
 function fixBasemap() {
   try {
@@ -752,6 +790,10 @@ function refreshPopup() {
     map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 16.5, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
     map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.5, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
+    map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
+    map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, maxzoom: MIN_ZOOM, layout: { 'line-cap': 'round' },
+      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.6, 15, 1.6, 16.5, 2.4] } });
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
     map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
     // the curb under the pointer: wider, with a dark edge
@@ -837,7 +879,7 @@ function refreshPopup() {
     streetsReady.then(namesIndex);
     const toggle = (id, layers) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed(id, on); }; };
     // the curb lines (and their hover and pin highlights); loading, counts and the strip carry on
-    toggle('curbs-on', map.getStyle().layers.filter(l => l.source === 'curbs').map(l => l.id));
+    toggle('curbs-on', map.getStyle().layers.filter(l => l.source === 'curbs' || l.source === 'saved').map(l => l.id));
     toggle('rpp', ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']);
     toggle('rpp-blocks', ['rpp-blocks-fill', 'rpp-blocks-line']);
     toggle('rpp-areas', ['rpp-areas-fill', 'rpp-areas-line']);

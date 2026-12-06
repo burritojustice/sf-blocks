@@ -296,6 +296,7 @@ def main():
     ap.add_argument('--policies', required=True, help="the pull's policies.json(.gz), or data/curbs/policies.json")
     ap.add_argument('--pulled', help='the pull date, YYYY-MM-DD (from its manifest.json if next to the zones)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'data', 'curbs'))
+    ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; cnn, s: side; b: assessor block)')
     a = ap.parse_args()
     t0 = time.time()
     zones = json.load(opener(a.zones))
@@ -345,6 +346,15 @@ def main():
         with open(os.path.join(a.out, name), 'w') as f:
             json.dump(data, f, separators=(',', ':'), sort_keys=False)
             f.write('\n')
+    if a.zones_out:
+        with open(a.zones_out, 'w') as f:
+            for r in Z:
+                p = {'k': bucket(r), 'sp': round(r['sp'], 1)}
+                if r['cnn'] is not None: p['cnn'], p['s'] = r['cnn'], r['side'][0]
+                if r['block']: p['b'] = r['block']
+                f.write(json.dumps({'type': 'Feature', 'properties': p,
+                                    'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in r['c']]}},
+                                   separators=(',', ':')) + '\n')
     tot = collections.Counter()
     for r in Z:
         tot[bucket(r)] += r['sp']
