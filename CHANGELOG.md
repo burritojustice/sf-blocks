@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.4
+- Curbs page: hard curblines (SFMTA 2016, SFCTA 2026 partial) draw thin gray under the zones; a Compare button draws them dashed in their own colors on top.
+
 ## 2026.12.06.3
 - Curb rules refreshed from SFMTA's Digital Curb (2026-12-05): 14,701 of 17,654 rules in `data/curbs/policies.json`, for 366,041 zones. The full pull is in R2 (`sf-blocks-raw/curbs/2026-12-05/`).
 
