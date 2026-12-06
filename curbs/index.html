@@ -29,14 +29,17 @@ h1 { font-size: 16px; margin: 0; }
 .panel.folded .pbody { display: none; }
 .pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
-#status { margin: 8px 0; font-size: 13px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+#status { margin: 6px 0 2px; font-size: 12.5px; color: var(--soft); flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
 button { font: inherit; font-size: 12.5px; padding: 3px 9px; border: 1px solid #c9cdd4; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
 button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .row .sp { flex: 1; }
-#find { display: flex; gap: 6px; margin: 10px 0 2px; }
+#find { display: flex; gap: 6px; margin: 4px 0 6px; }
 #find input { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid #c9cdd4; border-radius: 6px; }
-#find-msg { font-size: 12.5px; color: var(--soft); min-height: 1em; }
+#find-msg { font-size: 12.5px; color: var(--soft); }
+#find-msg:empty { display: none; }
+#find[hidden] { display: none; }
+#find-btn[aria-expanded="true"] { background: var(--ink); color: #fff; }
 #find-msg .pick { margin: 2px 2px 0 0; }
 .addr-pin { width: 14px; height: 14px; border-radius: 50%; background: #1b1f27; border: 3px solid #fff; box-shadow: 0 0 0 1px #1b1f27, 0 2px 6px #0005; }
 .leg { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr) 6ch 8ch 6.5ch; gap: 3px 7px; align-items: center; font-size: 13px; }
@@ -94,10 +97,17 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
-  <div class="muted">Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</div>
-  <form id="find" autocomplete="off"><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
+  <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
+  <div class="row">
+    <button id="units" title="Switch units">ft · mi</button>
+    <button id="find-btn" type="button" aria-expanded="false" title="Find an address or street">🔍 Find</button>
+    <span class="sp"></span>
+    <button id="all">All</button><button id="none">None</button>
+  </div>
+  <form id="find" autocomplete="off" hidden><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
   <div id="find-msg"></div>
+  <div class="leg" id="leg"></div>
   <div class="st-row"><div id="status">Loading the map…</div><button id="info-btn" class="ib" type="button" aria-expanded="false" title="Requests to SFMTA this visit" hidden>i</button></div>
   <div id="visit" class="muted" hidden></div>
   <div class="row">
@@ -116,13 +126,7 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF), black dashed">2016 curbs</button>
     <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), magenta">SFCTA 2026</button>
   </div>
-  <div class="row">
-    <button id="units" title="Switch units">ft · mi</button>
-    <span class="sp"></span>
-    <button id="all">All</button><button id="none">None</button>
-  </div>
-  <div class="leg" id="leg"></div>
-  <details class="about"><summary>About</summary><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
+  <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Curbs load from zoom 16.5 and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 16.5. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
 <div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Click the map elsewhere or × to unpin.</div></div>
@@ -808,6 +812,8 @@ function refreshPopup() {
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
     $('find-msg').addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) goToHit(pendingHits[+b.dataset.hit], +$('find-q').value.match(/\d+/)[0]); });
+    // Find folds away next to the units button, so the legend stays near the top
+    $('find-btn').onclick = () => { const open = $('find').hidden; $('find').hidden = !open; $('find-btn').setAttribute('aria-expanded', open); if (open) $('find-q').focus(); else $('find-msg').textContent = ''; };
     $('find').addEventListener('submit', e => { e.preventDefault(); const q = $('find-q').value.trim(); if (q) findAddress(q); });
     streetsReady.then(namesIndex);
     const toggle = (id, layers) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed(id, on); }; };

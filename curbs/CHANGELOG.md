@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-05 (#147)
+- The open panel puts the legend first, right under the title: units, 🔍 Find, All / None, then the colors and counts.
+- Search folds behind the 🔍 Find button (it opens with the cursor in the box).
+- The status line moves under the legend, smaller; the intro sentence moves into About.
+
 ## 2026-12-05 (#146)
 - The folded color bar shows the curb length in view under each emoji: 470’ or 0.4mi, or 140m or 1.2km with metric units.
 
