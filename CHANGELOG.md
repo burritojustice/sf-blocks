@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.9
+- Curbs page: live curbs from zoom 17, saved curbs 15.5 to 17, RPP blocks and letters follow; a tap on the map folds the panel on phones.
+
 ## 2026.12.06.8
 - Curb census: the Curb facts build also writes `data/curbs/blocks.csv` (one row per assessor block, with a point, for Joiner) and `data/curbs/census/<set>.csv` for neighborhoods, supervisor districts, tracts, ZIPs, permit areas and more (spaces by kind, driveways, curb, homes, people, spaces per home), plus `census/city.json`.
 
