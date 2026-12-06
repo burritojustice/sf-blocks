@@ -1,1 +1,0 @@
-- Curbs page: address search uses the city's address points (block and lot, street block), with the address-range estimate as a soft fallback (#142).

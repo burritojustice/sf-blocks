@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.14
+- Curbs page: address search uses the city's address points (block and lot, street block), with the address-range estimate as a soft fallback (#142).
+
 ## 2026.12.06.13
 - Curbs page: with live curbs on, curbs that differ from the saved pull (new, changed, gone) get a halo that can blink, and a toast counts them.
 
