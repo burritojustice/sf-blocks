@@ -246,6 +246,8 @@ function pumpRules() {
 }
 const allDay = ts => ts.some(t => t.time_of_day_start === '00:00' && ['23:59', '24:00'].includes(t.time_of_day_end) && (t.days_of_week || []).length === 7);
 const weekdayNoon = ts => ts.some(t => ['tue', 'wed', 'thu'].every(d => (t.days_of_week || []).includes(d)) && t.time_of_day_start <= '12:00' && '12:00' <= t.time_of_day_end);
+// kindOf, rppOf, placeZone, findNoParkSides and estimateSpaces are ported to scripts/build_curb_facts.py (the
+// facts by street side and assessor block); change them together.
 // Residential permit areas a zone's rules name ("residential permit z" → Z).
 function rppOf(z) {
   const out = new Set();

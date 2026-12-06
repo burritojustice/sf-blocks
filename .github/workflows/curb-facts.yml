@@ -1,0 +1,45 @@
+# Curb facts: curb length and parking spaces by kind for each street side (CNN) and assessor block, built by
+# scripts/build_curb_facts.py from the latest curb pull in R2 (sf-blocks-raw/curbs/latest/), as a pull request
+# for data/curbs/facts_sides.json and facts_blocks.json. Started by the Curb pull Action when a pull is
+# complete, or by hand. Needs the same R2 secrets and variable as Curb pull. See #108.
+name: Curb facts
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: { group: curb-facts, cancel-in-progress: true }
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: s3://sf-blocks-raw
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: The latest pull
+        run: |
+          mkdir -p /tmp/curbs
+          for f in zones.json.gz policies.json.gz manifest.json; do aws s3 cp "$BUCKET/curbs/latest/$f" /tmp/curbs/ --endpoint-url "$R2"; done
+          python3 -c "import json;m=json.load(open('/tmp/curbs/manifest.json'));print('pulled',m['pulled'],'partial',m.get('partial'));open('/tmp/day','w').write(m['pulled'])"
+      - name: Build
+        run: python3 scripts/build_curb_facts.py --zones /tmp/curbs/zones.json.gz --policies /tmp/curbs/policies.json.gz | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pull request
+        run: |
+          day=$(cat /tmp/day)
+          if git diff --quiet -- data/curbs/ && [ -z "$(git status --porcelain data/curbs/)" ]; then echo "Facts unchanged."; exit 0; fi
+          b="curb-facts-$day-$GITHUB_RUN_NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$b"
+          echo "- Curb facts by street side and assessor block, from the $day curb pull." > "changes/curb-facts-$day.md"
+          git add data/curbs/facts_sides.json data/curbs/facts_blocks.json changes/
+          git commit -m "Curb facts from the $day pull"
+          git push -u origin "$b"
+          body=$(printf '%s\n' "Curb facts (#108) from the $day pull in R2, built by \`scripts/build_curb_facts.py\`:" "" '```' "$(cat /tmp/build.txt)" '```')
+          gh pr create --base main --head "$b" --title "Curb facts from the $day pull" --body "$body"
