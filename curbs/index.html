@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SF Curbs</title>
+<title>SF Curbs &amp; Parking</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚗</text></svg>">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <style>
@@ -16,7 +16,7 @@ h1 { font-size: 16px; margin: 0; }
 .ptop { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .ptop h1 { flex: none; }
 .ptop .chev { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; font-size: 22px; line-height: 1; color: var(--ink); transition: transform .15s; }
-.panel:not(.folded) .ptop .chev { transform: rotate(180deg); }
+.panel:not(.folded) .ptop .chev { transform: rotate(90deg); }
 .ptop .mini { display: none; flex: 1; min-width: 0; font-size: 12.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel.folded .ptop .mini { display: block; }
 #strip { display: none; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -77,6 +77,23 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 .leg .lab { cursor: pointer; }
 .leg .lab:hover { text-decoration: underline; }
 details.about { margin-top: 10px; font-size: 12.5px; color: var(--soft); }
+/* the layer rows fold away under a line naming them; the triangle points right when folded, down when open */
+details.ctl { margin-top: 8px; border-top: 1px solid #eef0f3; padding-top: 4px; }
+details.ctl > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 0; }
+details.ctl > summary::-webkit-details-marker { display: none; }
+details.ctl .tri { display: inline-flex; width: 18px; justify-content: center; font-size: 16px; transition: transform .15s; }
+details.ctl[open] .tri { transform: rotate(90deg); }
+.row.one { flex-wrap: nowrap; }
+.row.one { gap: 4px; }
+.row.one button { padding-left: 6px; padding-right: 6px; white-space: nowrap; font-size: 12.5px; }
+.row.one .muted { white-space: nowrap; }
+#live-btn:disabled { opacity: .45; cursor: default; }
+#live-ask { position: absolute; right: 56px; top: 14px; max-width: min(420px, calc(100% - 24px)); z-index: 4; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 14px; font-size: 13px; box-shadow: 0 2px 10px #0004; max-width: calc(100% - 24px); }
+#live-ask[hidden] { display: none; }
+#live-ask .acts { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+#live-ask button { background: transparent; color: #fff; border: 1px solid #fff9; border-radius: 7px; padding: 4px 10px; font: inherit; cursor: pointer; }
+#live-ask button.pri { background: #fff; color: var(--ink); }
+@media (max-width: 600px) { #live-ask { top: auto; bottom: 28px; right: 12px; left: 12px; } }
 details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 @media (max-width: 600px) { #pin { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; max-height: 45%; } }
 .nw { white-space: nowrap; }
@@ -91,18 +108,20 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
 <body>
 <div id="map"></div>
 <div id="zoomin" hidden>Zoom in to 15.5 to draw curbs</div>
+<div id="live-ask" hidden role="dialog" aria-label="Load live curbs"><div id="live-ask-text">Showing saved curbs.</div><div>Load the latest from SFMTA for this view?</div>
+  <div class="acts"><button class="pri" id="live-yes" type="button">Load live curbs</button><button id="live-no" type="button">Not now</button><label><input type="checkbox" id="live-always"> Always</label></div></div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
-  <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▾</span></button>
+  <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs &amp; Parking</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▸</span></button>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
   <div class="row">
-    <button id="units" title="Switch units">ft · mi</button>
-    <button id="find-btn" type="button" aria-expanded="false" title="Find an address or street">🔍 Find</button>
-    <span class="sp"></span>
     <button id="all">All</button><button id="none">None</button>
+    <span class="sp"></span>
+    <button id="units" title="Switch units">ft · mi</button>
+    <button id="find-btn" type="button" aria-expanded="false" title="Find an address or street" aria-label="Find an address or street">🔍</button>
   </div>
   <form id="find" autocomplete="off" hidden><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
@@ -110,10 +129,12 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
   <div class="leg" id="leg"></div>
   <div class="st-row"><div id="status">Loading the map…</div><button id="info-btn" class="ib" type="button" aria-expanded="false" title="Requests to SFMTA this visit" hidden>i</button></div>
   <div id="visit" class="muted" hidden></div>
+  <details class="ctl" id="ctl" open><summary><span class="tri" aria-hidden="true">▸</span><span class="muted">Map · RPP · Hard curblines · Live curbs</span></summary>
   <div class="row">
+    <span class="muted">Map</span>
     <button id="sat" aria-pressed="false">Satellite</button>
-    <button id="grid" aria-pressed="true">Street grid</button>
-    <button id="curbs-on" aria-pressed="true" title="Show or hide the curb lines; the counts and street stats stay">Curbs</button>
+    <button id="grid" aria-pressed="true">Street lines</button>
+    <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
   <div class="row">
     <span class="muted">RPP</span>
@@ -121,12 +142,17 @@ details.about summary { cursor: pointer; color: var(--ink); font-size: 13px; }
     <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 17">Blocks</button>
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
-  <div class="row">
+  <div class="row one">
     <span class="muted">Hard curblines</span>
     <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF): the curb itself, as a thin gray line">SFMTA 2016</button>
-    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, partial and in progress (northwest of the city so far), thin gray">SFCTA 2026 (partial)</button>
+    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, in progress: the share is its length against the curb SFMTA has zones on">SFCTA 2026<span id="sfcta-share"></span></button>
     <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
+  <div class="row">
+    <button id="live-btn" type="button" disabled title="Load the latest curbs in view from SFMTA's Digital Curb API (from zoom 17)">⟳ Live curbs in view</button>
+    <span class="muted" id="live-note">from zoom 17</span>
+  </div>
+  </details>
   <details class="about"><summary>About</summary><p>Live from SFMTA's Digital Curb API from zoom 17; from 15.5 to 17, saved curbs from the weekly pull, drawn from tiles. Counts in view and street stats below zoom 17 come from the pull's facts by street side. Colored by the main rule on a weekday at noon. Hover a curb for its rules (from zoom 17), or a street for stats (from zoom 14).</p><p>Live curbs load and hover from zoom 17; streets hover from zoom 14 (side streets draw from zoom 12, main streets at every zoom); click a curb or a street to pin it. RPP areas show below zoom 13 and RPP blocks from 13 until the curbs load; letters show one per area to zoom 15, then one per block, in circles from 17. Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each loaded curb zone inside the map view; curb with no zone isn't counted. Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</p></details>
   </div>
 </div>
@@ -139,13 +165,41 @@ const GATEWAY = (Q.get('gateway') || 'https://cors.hubgit-534.workers.dev').repl
 const API = GATEWAY + '/services.sfmta.com/streets/curbs';
 const BASE = location.hostname.endsWith('github.io') ? 'https://burritojustice.github.io/sf-blocks/' : '../';
 const DEFAULT_KEY = '071e272e8d5e13b7';
-const HOVER_ZOOM = 17, MIN_ZOOM = 17, CELL = 0.004, CAP = 500, PARALLEL = 2;
+const SAVED_HOVER_ZOOM = 16, HOVER_ZOOM = 17, MIN_ZOOM = 17, CELL = 0.004, CAP = 500, PARALLEL = 2;
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 // Saved curbs, for zooms below MIN_ZOOM: the weekly pull's zones as tiles (from R2, through the sf-blocks-files
 // Worker; ?tiles= for another copy) and its facts by street side (data/curbs/facts_sides.json), built by
 // scripts/build_curb_facts.py. Live zones take over from MIN_ZOOM.
 const TILES = Q.get('tiles') || 'https://sf-blocks-files.hubgit-534.workers.dev/curbs/latest/curb_zones.pmtiles', TILE_MIN = 15.5;
 let facts = null, factsWant = false;
+// Live curbs are offered, not loaded: from MIN_ZOOM a prompt (or the ⟳ button) loads them for the rest of the
+// visit; "Always" remembers it. Until then the saved curbs from the weekly pull show at every zoom from TILE_MIN.
+let liveOn = false, liveAsked = false;
+try { liveOn = localStorage.getItem('curbs-live') === 'always'; } catch (e) {}
+// rule sets for the saved tiles' ps (data/curbs/policy_sets.json), loaded on the first saved-curb hover
+let ruleSets = null, ruleSetsWant = false;
+function needRuleSets() {
+  if (ruleSetsWant) return; ruleSetsWant = true;
+  fetch(BASE + 'data/curbs/policy_sets.json').then(r => r.ok ? r.json() : null).then(j => { ruleSets = j?.sets || []; refreshPopup(); }).catch(e => console.warn('[rule sets]', e));
+}
+// dates: YYYY-MM-DD and how long ago, in units that mean something (3 days, 2 weeks, 3 months, 3.5 years)
+function toDate(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && v < 1e9) { const t = String(v); return new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8))); }   // YYYYMMDD
+  return new Date(typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v + 'T00:00:00Z' : v);
+}
+function ago(v) {
+  const d = toDate(v); if (!d || isNaN(d)) return '';
+  const days = (Date.now() - d) / 864e5;
+  if (days < 1) return 'today';
+  if (days < 2) return 'yesterday';
+  if (days < 14) return `${Math.floor(days)} days ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  if (days < 730) return `${Math.round(days / 30.44)} months ago`;
+  const y = Math.round(days / 365.25 * 2) / 2;
+  return `${y % 1 ? y.toFixed(1) : y} years ago`;
+}
+function dated(v) { const d = toDate(v); return d && !isNaN(d) ? `${d.toISOString().slice(0, 10)} (${ago(v)})` : ''; }
 function needFacts() {
   if (factsWant) return; factsWant = true;
   fetch(BASE + 'data/curbs/facts_sides.json').then(r => r.ok ? r.json() : null).then(j => { facts = j; legend(); status(); refreshPopup(); }).catch(e => console.warn('[facts]', e));
@@ -232,7 +286,7 @@ async function loadBox(s, n, w, e, tries = 0) {
   for (const z of list) if (!zones.has(z.curb_zone_id)) { zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); placeZone(z); }
 }
 function loadView() {
-  if (map.getZoom() < MIN_ZOOM) { status(); return; }
+  if (map.getZoom() < MIN_ZOOM || !liveOn) { status(); askLive(); return; }
   const b = map.getBounds();
   const x0 = Math.floor(b.getWest() / CELL), x1 = Math.floor(b.getEast() / CELL), y0 = Math.floor(b.getSouth() / CELL), y1 = Math.floor(b.getNorth() / CELL);
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
@@ -597,8 +651,8 @@ let sortBy = 'len', sortDir = -1;
 function legend() {
   const b = map.getBounds(), w = b.getWest(), so = b.getSouth(), e = b.getEast(), n = b.getNorth(), m = {}, sp = {};
   let permitLen = 0;
-  if (map.getZoom() < MIN_ZOOM) {
-    // zoomed out: the weekly pull's facts for each street side in view, by the share of the street in view
+  if (map.getZoom() < MIN_ZOOM || !liveOn) {
+    // zoomed out, or live curbs not loaded: the weekly pull's facts for each street side in view, by the share of the street in view
     needFacts();
     if (!facts || !streets) { $('strip').innerHTML = $('strip-em').innerHTML = ''; $('leg').innerHTML = `<span class="muted" style="grid-column: 1 / -1">${facts === null && factsWant ? 'Loading the saved curbs…' : 'Zoom in to count the curbs in view.'}</span>`; return; }
     for (const [cnn, sidesOf] of Object.entries(facts.sides)) {
@@ -651,6 +705,8 @@ function status() {
   if (!map) return;
   const z = map.getZoom();
   $('zoomin').hidden = z >= MIN_ZOOM;
+  $('live-btn').disabled = z < MIN_ZOOM;
+  $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : liveOn ? 'loading as you move' : facts?.pulled ? `saved: ${facts.pulled}` : '';
   if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · zoom in to ${MIN_ZOOM} for live · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
@@ -658,7 +714,7 @@ function status() {
   $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} to draw curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
   // one line, so the buttons under it don't jump as the counts change; the full text is in the tooltip
   const areas = running + queue.length, loading = [areas && `${areas} areas`, wait && `${wait} rule${wait === 1 ? '' : 's'}`, !streets && 'street grid'].filter(Boolean);
-  $('status').innerHTML = z < MIN_ZOOM ? (facts?.pulled ? `Saved curbs from ${facts.pulled} · <b>zoom in</b> to ${MIN_ZOOM} for live` : `<b>Zoom in</b> to ${MIN_ZOOM} to draw curbs (now ${z.toFixed(1)})`)
+  $('status').innerHTML = z < MIN_ZOOM || !liveOn ? (facts?.pulled ? `Saved curbs from ${facts.pulled} · ${ago(facts.pulled)}` : `<b>Zoom in</b> to ${TILE_MIN} to draw curbs (now ${z.toFixed(1)})`)
     : `${zones.size.toLocaleString()} zones` + (loading.length ? ` · ${loading.join(' · ')} loading${stalled ? ' (waiting on SFMTA)' : ''}` : ' loaded') + (failed ? ` · ${failed} not found` : '');
   $('status').title = $('status').textContent;
 }
@@ -729,7 +785,27 @@ function zoneHTML(id) {
   const s = streets && z._cnn != null && streets.get(z._cnn);
   return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
-    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + '</span>' + rulesHTML(z);
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>Updated ${dated(z.last_updated_date)}` : '') + '</span>' + rulesHTML(z);
+}
+// a saved curb (from the tiles): kind, length, spaces, when SFMTA last updated it, and its rules from the rule set
+function savedHTML(f) {
+  const p = f.properties, kind = p.k === 'permit' ? 'limited' : p.k;
+  const coords = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat();
+  const ids = ruleSets?.[p.ps];
+  const rules = ids ? rulesHTML({ curb_policy_ids: ids }) : `<div class="rule muted">${ruleSetsWant ? 'Loading its rules…' : ''}</div>`;
+  return `<b>${esc(p.k === 'permit' ? 'Time limit, permit area' : NAME[kind] || p.k)}</b> · ${fmtZone(lenOf(coords))}` + (p.sp >= 0.5 ? ` · ${Math.round(p.sp)} space${Math.round(p.sp) === 1 ? '' : 's'}` : '') +
+    `<br><span class="muted">${p.u ? `Updated ${dated(p.u)} · ` : ''}saved from the ${esc(facts?.pulled || 'weekly')} pull</span>` + rules;
+}
+function savedOpacity() { if (map.getLayer('saved')) map.setPaintProperty('saved', 'line-opacity', liveOn ? ['step', ['zoom'], 1, MIN_ZOOM, 0] : 1); }
+function askLive() {
+  const show = map && map.getZoom() >= MIN_ZOOM && !liveOn && !liveAsked;
+  if (show) $('live-ask-text').textContent = `Showing saved curbs${facts?.pulled ? ` from ${facts.pulled} (${ago(facts.pulled)}, refreshed weekly)` : ''}.`;
+  $('live-ask').hidden = !show;
+}
+function goLive(always) {
+  liveOn = true; liveAsked = true; $('live-ask').hidden = true;
+  if (always) try { localStorage.setItem('curbs-live', 'always'); } catch (e) {}
+  savedOpacity(); loadView(); legend(); status();
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
 let pinned = null;
@@ -749,6 +825,7 @@ function refreshPopup() {
   if (pinned && !$('pin').hidden) $('pin-body').innerHTML = pinHTML();
   if (!popWhat || !pop.isOpen()) return;
   if (popWhat.zone) pop.setHTML(zoneHTML(popWhat.zone));
+  else if (popWhat.saved) pop.setHTML(savedHTML(popWhat.saved));
   else if (popWhat.cnn != null && streets) pop.setHTML(streetHTML(popWhat.cnn));
 }
 (async () => {
@@ -792,8 +869,9 @@ function refreshPopup() {
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
-    map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, maxzoom: MIN_ZOOM, layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4] } });
+    map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
+      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4, 19, 5] } });
+    savedOpacity();
     map.addLayer({ id: 'curbs-case', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': .35, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 11] } });
     map.addLayer({ id: 'curbs', type: 'line', source: 'curbs', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 8] } });
     // the curb under the pointer: wider, with a dark edge
@@ -853,13 +931,17 @@ function refreshPopup() {
       const z = map.getZoom() >= HOVER_ZOOM && map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
       const hf = ['==', ['get', 'id'], z ? z.properties.id : ''];
       map.setFilter('curbs-hover', hf); map.setFilter('curbs-hover-case', hf);
-      const st = !z && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      // saved curbs hover from SAVED_HOVER_ZOOM, with their rules from the rule sets
+      const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
+        map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['saved'] })[0];
+      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
       if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
+      else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
       else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
       else { popWhat = null; pop.remove(); }
-      map.getCanvas().style.cursor = z || st ? 'pointer' : '';
+      map.getCanvas().style.cursor = z || st ? 'pointer' : sv ? 'help' : '';
     });
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
@@ -889,6 +971,18 @@ function refreshPopup() {
     const setFold = f => { folded = f; document.querySelector('.panel').classList.toggle('folded', f); $('fold').setAttribute('aria-expanded', String(!f)); };
     setFold(folded);
     $('fold').onclick = () => { setFold(!folded); try { localStorage.setItem('curbs-fold', folded ? '1' : '0'); } catch (e) {} };
+    // live curbs: the prompt's buttons, and ⟳ (which also asks again for the curbs in view)
+    $('live-yes').onclick = () => goLive($('live-always').checked);
+    $('live-no').onclick = () => { liveAsked = true; $('live-ask').hidden = true; status(); };
+    $('live-btn').onclick = () => {
+      if (liveOn) { const b = map.getBounds(); for (const k of [...cells.keys()]) { const [x, y] = k.split(',').map(Number); if ((x + 1) * CELL > b.getWest() && x * CELL < b.getEast() && (y + 1) * CELL > b.getSouth() && y * CELL < b.getNorth()) cells.delete(k); } loadView(); }
+      else goLive(false);
+    };
+    // the layer rows' fold, remembered
+    try { if (localStorage.getItem('curbs-ctl') === '0') $('ctl').open = false; } catch (e) {}
+    $('ctl').addEventListener('toggle', () => { try { localStorage.setItem('curbs-ctl', $('ctl').open ? '1' : '0'); } catch (e) {} });
+    // how far SFCTA's tracing has got, from the curb census
+    fetch(BASE + 'data/curbs/census/city.json').then(r => r.ok ? r.json() : null).then(j => { if (j?.sfcta?.share) $('sfcta-share').textContent = ` · ${Math.round(j.sfcta.share * 100)}%`; }).catch(() => {});
     // on phones, a tap on the map folds the panel out of the way (not remembered, so a reload opens as before)
     map.on('click', () => { if (!folded && matchMedia('(max-width: 600px)').matches) setFold(true); });
     $('info-btn').onclick = () => { const open = $('visit').hidden; $('visit').hidden = !open; $('info-btn').setAttribute('aria-expanded', String(open)); };

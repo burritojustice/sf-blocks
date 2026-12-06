@@ -2,6 +2,13 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-06 (#156)
+- Called **SF Curbs & Parking**.
+- Live curbs are offered, not loaded: at zoom 17 a prompt says when the saved curbs are from and asks whether to load the latest from SFMTA ("Always" remembers it). **⟳ Live curbs in view** does the same, and asks again for the curbs in view once live. Without live curbs, the saved ones stay drawn and counted at every zoom.
+- Saved curbs hover from zoom 16: kind, length, spaces, when SFMTA last updated it ("Updated 2017-07-04 (9.5 years ago)") and its rules. Live curbs show when they were updated too. The status line says how old the saved pull is.
+- Legend: All · None on the left, units and 🔍 on the right. The layer rows fold under one line ("Map · RPP · Hard curblines · Live curbs"); the row labels are **Map** (Satellite, Street lines, Painted curbs), RPP and Hard curblines, which fits on one line, with SFCTA's share of the city ("SFCTA 2026 · 27%").
+- Fold triangles point right when folded and down when open.
+
 ## 2026-12-06 (#154)
 - Live curbs load from zoom 17 (was 16.5); saved curbs from the weekly pull draw from 15.5 to 17 (was 12 to 16.5). Below 17 the legend and street hover still use the pull's facts.
 - RPP blocks and plain block letters run to 17; letters in circles from 17.

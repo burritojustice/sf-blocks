@@ -374,6 +374,14 @@ def write_census(out, blocks_out, pulled):
         for c in CENSUS_COLS: city[c] += r[c]
     city['homes'] = sum(c[1] for c in cb); city['people'] = sum(c[2] for c in cb)
     summary = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'), 'city': {k: round(v) for k, v in city.items()}, 'sets': {}}
+    # how far SFCTA's curb tracing has got: its length against the curb SFMTA has zones on
+    sf = os.path.join(ROOT, 'data', 'layers', 'sfcta_curbs.geojson')
+    if os.path.exists(sf):
+        def lines(g):
+            t = g['type']
+            return [g['coordinates']] if t == 'LineString' else g['coordinates'] if t == 'MultiLineString' else [r for p in rings_of(g) for r in p]
+        km = sum(length(c) for f in json.load(open(sf))['features'] for c in lines(f['geometry'])) / 1000
+        summary['sfcta'] = {'km': round(km), 'share': round(km / max(1, city['curb_m'] / 1000), 3)}
     for sid, areas in sets:
         acc = collections.defaultdict(lambda: {c: 0.0 for c in CENSUS_COLS + ['homes', 'people', 'blocks']})
         for b, (x, y) in pts.items():
@@ -406,7 +414,7 @@ def main():
     ap.add_argument('--policies', required=True, help="the pull's policies.json(.gz), or data/curbs/policies.json")
     ap.add_argument('--pulled', help='the pull date, YYYY-MM-DD (from its manifest.json if next to the zones)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'data', 'curbs'))
-    ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; cnn, s: side; b: assessor block)')
+    ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; i: zone id, first 6; u: last updated, YYYYMMDD; ps: rule set, in policy_sets.json), and policy_sets.json next to the facts')
     a = ap.parse_args()
     t0 = time.time()
     zones = json.load(opener(a.zones))
@@ -457,14 +465,26 @@ def main():
             json.dump(data, f, separators=(',', ':'), sort_keys=False)
             f.write('\n')
     if a.zones_out:
+        # rule sets: each distinct list of a zone's rules, numbered, so tiles carry one small number per zone and
+        # the page looks up the rules (policy_sets.json, then data/curbs/policies.json)
+        sets, set_ids = [], {}
         with open(a.zones_out, 'w') as f:
             for r in Z:
-                p = {'k': bucket(r), 'sp': round(r['sp'], 1)}
-                if r['cnn'] is not None: p['cnn'], p['s'] = r['cnn'], r['side'][0]
-                if r['block']: p['b'] = r['block']
+                z = r['z']
+                pids = tuple(sorted(i for i in z.get('curb_policy_ids') or [] if not i.startswith(BASE_POLICY)))
+                if pids not in set_ids:
+                    set_ids[pids] = len(sets); sets.append(list(pids))
+                # kept small (the tiles are about 20 MB): the page compares a live zone with its saved one by i, the
+                # rule set and the ends of the line; streets and blocks are in the facts files
+                p = {'k': bucket(r), 'sp': round(r['sp'], 1), 'i': z['curb_zone_id'][:6], 'ps': set_ids[pids]}
+                if z.get('last_updated_date'): p['u'] = int(time.strftime('%Y%m%d', time.gmtime(z['last_updated_date'] / 1000)))
                 f.write(json.dumps({'type': 'Feature', 'properties': p,
                                     'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in r['c']]}},
                                    separators=(',', ':')) + '\n')
+        with open(os.path.join(a.out, 'policy_sets.json'), 'w') as f:
+            json.dump({'pulled': pulled, 'note': "rule sets for curb_zones.pmtiles' ps: each a zone's curb_policy_ids (without the base policy)", 'sets': sets}, f, separators=(',', ':'))
+            f.write('\n')
+        print(f'  {len(sets):,} rule sets')
     census = write_census(a.out, blocks_out, pulled)
     c = census['city']
     print(f"  census: {c['spaces']:,} parking spaces (free {c['free']:,}, permit {c['permit']:,}, paid {c['paid']:,}, other {c['other']:,}), "
