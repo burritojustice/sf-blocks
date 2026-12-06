@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.15
+- Curbs page: clicking kind names works with saved curbs again; Map controls and About get full-size fold triangles.
+
 ## 2026.12.06.14
 - Curbs page: address search uses the city's address points (block and lot, street block), with the address-range estimate as a soft fallback (#142).
 
