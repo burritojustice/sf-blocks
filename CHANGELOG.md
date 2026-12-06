@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.12
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-05 curb pull.
+
 ## 2026.12.06.11
 - Curbs page: SF Curbs & Parking; live curbs offered by a prompt and a button at zoom 17 instead of loading on their own; saved curbs hover from 16 with rules and update dates; reorganized legend and layer rows. Curb facts adds zone ids, update dates and rule sets to the tiles (policy_sets.json) and SFCTA's share to the census.
 
