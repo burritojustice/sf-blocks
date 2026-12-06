@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.3
+- Curb rules refreshed from SFMTA's Digital Curb (2026-12-05): 14,701 of 17,654 rules in `data/curbs/policies.json`, for 366,041 zones. The full pull is in R2 (`sf-blocks-raw/curbs/2026-12-05/`).
+
 ## 2026.12.06.2
 - Curbs page: legend first in the open panel; search folds behind a Find button; status under the legend.
 
