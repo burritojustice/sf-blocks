@@ -76,14 +76,18 @@ It sorts by length, longest first. Click a header to sort by that column, and ag
 
 ## Address search
 
-The box at the top takes an address ("1500 Mission St") or a street ("33rd Ave", "mission"). It uses our street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the side with the same odd or even numbers holds the number, and the point that far along it, with a pin. It's where the range puts the address, not the building itself. When the number is on more than one street with that name and no St or Ave was typed ("383 27th": 27th St and 27th Ave), it asks which. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
+**🔍** opens a box that takes an address ("1500 Mission St", "905A Valencia") or a street ("33rd Ave", "mission").
+
+- **Addresses** come from sf-blocks' search index (`data/search/`, built from the city's address list): one point per address, with its block and lot and its street block (CNN). The page loads the one file for that street's first letter when you search. It flies to the point, draws a pin, says the block and lot and which block of the street it's on, and pins that street block's curb card.
+- **Numbers the list doesn't have** fall back to the street blocks' address ranges (`lf_fadd`, `lf_toadd`, `rt_fadd`, `rt_toadd` in `data/streets.json`): the block whose range on the same odd or even side holds the number, and the point that far along it, drawn as a soft blur and said to be an estimate.
+- When the number is on more than one street with that name and no St or Ave was typed ("383 27th": 27th St and 27th Ave), it asks which. Abbreviations and spelled-out names both work (Street / St, Avenue / Ave, 3rd / 03RD), and the box suggests street names as you type. A street alone fits the map to all of it.
 
 ## Comparing curb lines
 
-Two buttons under **Compare** draw other curb lines over SFMTA's zones, loaded the first time they're turned on:
+**Hard curblines** draws the curb itself under SFMTA's zones, as thin gray lines, loaded the first time they're turned on; **Compare** draws them dashed in their own colors on top:
 
-- **2016 curbs** (black, dashed): SFMTA's Curbs and Islands on DataSF ([emxt-b6yg](https://data.sf.gov/d/emxt-b6yg)), from sf-blocks' `data/tiles/curbs.pmtiles`.
-- **SFCTA 2026** (magenta): SFCTA's curb tracing, partial and in progress, unofficial (the northwest of the city so far), from sf-blocks' `data/layers/sfcta_curbs.geojson`. It's built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs`: each traced block outline becomes a line, straight runs are thinned to within 5 cm, and the "outside" shape keeps only its curb stretches. SFCTA updates it often, so it stays GeoJSON for now, and the **Rebuild SFCTA curbs** Action rebuilds the layer whenever a new copy of the file is uploaded (to a pull request or straight to `main`, same file name). It can be tiled once it settles.
+- **SFMTA 2016** (black when comparing): SFMTA's Curbs and Islands on DataSF ([emxt-b6yg](https://data.sf.gov/d/emxt-b6yg)), from sf-blocks' `data/tiles/curbs.pmtiles`.
+- **SFCTA 2026** (magenta when comparing; the button shows how much of the city it covers): SFCTA's curb tracing, partial and in progress, unofficial (the northwest of the city so far), from sf-blocks' `data/layers/sfcta_curbs.geojson`. It's built from `data/uploads/SFCTA curbs 2026 partial.geojson` by `build_layers.py sfcta_curbs`: each traced block outline becomes a line, straight runs are thinned to within 5 cm, and the "outside" shape keeps only its curb stretches. SFCTA updates it often, so it stays GeoJSON for now, and the **Rebuild SFCTA curbs** Action rebuilds the layer whenever a new copy of the file is uploaded (to a pull request or straight to `main`, same file name). It can be tiled once it settles.
 
 In a first check in the inner Richmond (Clement St around 6th Ave, 427 zones), SFMTA's zone lines were a median 0.11 m from SFCTA's tracing (90% within 0.28 m) and 0.13 m from the 2016 curbs (90% within 0.71 m), none more than 3 m from either.
 

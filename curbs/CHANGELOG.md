@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-06 (#160)
+- **Address search lands on the building.** Addresses come from the city's address list (sf-blocks' search index): the real point, its block and lot, and its street block, whose curb card is pinned. Numbers the list doesn't have fall back to the block's address range, drawn as a soft blur and said to be an estimate. Fixes #142.
+
 ## 2026-12-06 (#156)
 - Called **SF Curbs & Parking**.
 - Live curbs are offered, not loaded: at zoom 17 a prompt says when the saved curbs are from and asks whether to load the latest from SFMTA ("Always" remembers it). **⟳ Live curbs in view** does the same, and asks again for the curbs in view once live. Without live curbs, the saved ones stay drawn and counted at every zoom.
