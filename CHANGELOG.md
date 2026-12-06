@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.5
+- Curb facts: `scripts/build_curb_facts.py` turns the weekly curb pull into curb length and parking spaces by kind for each street side (`data/curbs/facts_sides.json`) and assessor block (`data/curbs/facts_blocks.json`), with the curbs page's rules. A new **Curb facts** Action builds them from R2 as a pull request, started by Curb pull after each complete pull.
+
 ## 2026.12.06.4
 - Curbs page: hard curblines (SFMTA 2016, SFCTA 2026 partial) draw thin gray under the zones; a Compare button draws them dashed in their own colors on top.
 
