@@ -118,8 +118,9 @@ Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with 
   | under 13 | Whole RPP areas, in SFMTA's colors |
   | 13 to 17 | RPP areas block by block |
   | under 15 | One RPP letter per area; then one per block, in a colored circle from 17 |
-  | 15.5 to 17 | Saved curbs from the weekly pull, drawn from tiles (`curb_zones.pmtiles` through the sf-blocks-files Worker); a notice says so, with the pull date |
-  | 17 and in | Live curbs in view load from SFMTA and the legend counts them; hovering a curb shows its rules (the curb gets wider); click it to pin it |
+  | 15.5 and in | Saved curbs from the weekly pull, drawn from tiles (`curb_zones.pmtiles` through the sf-blocks-files Worker); a notice says so, with the pull date |
+  | 16 and in | Hovering a saved curb shows its kind, length, spaces, when SFMTA last updated it, and its rules |
+  | 17 and in | A prompt offers live curbs from SFMTA ("Always" remembers it), as does **⟳ Live curbs in view**; once on, live curbs in view load as you move, the legend counts them, and hovering one shows its rules; click it to pin it. Without live curbs, the saved ones stay drawn and counted |
 
   Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
 - **Counts:** the **i** button next to the status line shows (with SFMTA's random "not found" answers for rules counted on their own) this visit's requests to SFMTA, how many came back 429 (asked to slow down) or with other errors, and how many more times the gateway retried before answering (it tries up to 3 times on 429s and "not found").
