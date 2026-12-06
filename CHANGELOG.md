@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06
+- Curbs page: the folded color bar shows curb length under each emoji (470’ / 0.4mi, or m / km).
+
 ## 2026.12.05.14
 - Curb pull: a rule SFMTA answers "not found" gets one retry, then counts as missing (it's asked again next run), so the rules SFMTA doesn't have no longer use up the run.
 

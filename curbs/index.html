@@ -22,8 +22,9 @@ h1 { font-size: 16px; margin: 0; }
 #strip { display: none; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 6px; box-shadow: inset 0 0 0 1px var(--line); }
 #strip i { display: block; height: 100%; }
 .panel.folded #strip:not(:empty) { display: flex; }
-#strip-em { display: none; height: 17px; margin-top: 3px; font-size: 14px; line-height: 17px; }
-#strip-em span { text-align: center; white-space: nowrap; overflow: visible; }
+#strip-em { display: none; align-items: flex-start; margin-top: 3px; font-size: 14px; line-height: 17px; }
+#strip-em span { text-align: center; white-space: nowrap; overflow: visible; min-height: 17px; }
+#strip-em small { display: block; font-size: 11px; line-height: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .panel.folded #strip-em:not(:empty) { display: flex; }
 .panel.folded .pbody { display: none; }
 .pbody > .muted:first-child { margin-top: 4px; }
@@ -162,6 +163,9 @@ const FT = 3.28084;
 const num = v => Math.round(v).toLocaleString();
 const fmtZone = m => units === 'metric' ? num(m) + ' m' : num(m * FT) + ' ft';
 const fmtStreet = m => units === 'metric' ? num(m) + ' m' : `${num(m * FT)} ft (${num(m * FT / 3)} yd)`;
+// the folded strip's lengths, short: 470’ / 0.4mi, 140m / 1.2km (no space, one decimal at most)
+const fmtShort = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(5, Math.round(m / 5) * 5) + 'm')
+  : (m * FT >= 1000 ? (m / 1609.344).toFixed(1) + 'mi' : Math.max(10, Math.round(m * FT / 10) * 10) + '’');
 const fmtTotal = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : num(m) + ' m') : (m * FT >= 528 ? (m / 1609.344).toFixed(2) + ' mi' : num(m * FT) + ' ft');
 const lenOf = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
 
@@ -592,7 +596,8 @@ function legend() {
   }
   const shown = segs.reduce((a, x) => a + x[0], 0);
   $('strip').innerHTML = shown ? segs.map(([L, c, l]) => `<i style="width:${(L / shown * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(L / total * 100)}"></i>`).join('') : '';
-  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? e : ''}</span>`).join('') : '';
+  // each wide segment: its emoji, with the curb length in view under it
+  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
   rows.sort((a, z) => { const x = key(a), y = key(z); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
