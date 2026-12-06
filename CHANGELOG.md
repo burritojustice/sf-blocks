@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.10
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-05 curb pull.
+
 ## 2026.12.06.9
 - Curbs page: live curbs from zoom 17, saved curbs 15.5 to 17, RPP blocks and letters follow; a tap on the map folds the panel on phones.
 
