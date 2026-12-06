@@ -120,6 +120,7 @@ Hovering a curb works from zoom 17 (the curb under the pointer gets wider, with 
   | under 15 | One RPP letter per area; then one per block, in a colored circle from 17 |
   | 15.5 and in | Saved curbs from the weekly pull, drawn from tiles (`curb_zones.pmtiles` through the sf-blocks-files Worker); a notice says so, with the pull date |
   | 16 and in | Hovering a saved curb shows its kind, length, spaces, when SFMTA last updated it, and its rules |
+  | 17 and in, live | Each live curb in view is compared with its saved copy (by zone id, rule set, ends, update date): new, changed or gone curbs get a halo that can blink, and a toast counts them |
   | 17 and in | A prompt offers live curbs from SFMTA ("Always" remembers it), as does **⟳ Live curbs in view**; once on, live curbs in view load as you move, the legend counts them, and hovering one shows its rules; click it to pin it. Without live curbs, the saved ones stay drawn and counted |
 
   Zoom 16 drew too many 429s from SFMTA, and curbs are too thin to point at below 17.
