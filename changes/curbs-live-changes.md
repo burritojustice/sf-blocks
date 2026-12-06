@@ -1,1 +1,0 @@
-- Curbs page: with live curbs on, curbs that differ from the saved pull (new, changed, gone) get a halo that can blink, and a toast counts them.

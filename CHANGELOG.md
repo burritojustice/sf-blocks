@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.13
+- Curbs page: with live curbs on, curbs that differ from the saved pull (new, changed, gone) get a halo that can blink, and a toast counts them.
+
 ## 2026.12.06.12
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-05 curb pull.
 
