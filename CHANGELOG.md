@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.06.7
+- Curbs: saved curbs from the weekly pull (tiles in R2 via the new sf-blocks-files Worker, and facts by street side) drawn and counted from zoom 12 to 16.5; Curb facts now builds the tiles.
+
 ## 2026.12.06.6
 - Curb facts by street side and assessor block, from the 2026-12-05 curb pull.
 
