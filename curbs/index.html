@@ -104,6 +104,10 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .leg[hidden], #areas[hidden], #all[hidden], #none[hidden] { display: none; }
 #areas .row { margin: 5px 0; gap: 6px; }
 .zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
+.abig { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 0; } .abig b { font-size: 18px; font-weight: 600; }
+.aoth { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 6px; padding-top: 4px; border-top: 1px solid #e9ecef; font-size: 12px; color: #6b7280; } .aoth b { color: #1b1f27; font-weight: 600; }
+#a-csv { margin-left: auto; }
+#a-set { flex: 0 1 auto; min-width: 0; max-width: 175px; }
 #a-set, #a-kind { font: inherit; font-size: 13px; padding: 3px 4px; }
 .akey { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 11.5px; }
 .akey i { display: inline-block; width: 16px; height: 10px; }
@@ -168,7 +172,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
   <div class="row">
-    <span class="seg" id="vsw"><button type="button" id="v-view" class="on" title="The curb in the map view">In view</button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area">By area</button></span>
+    <select id="a-set" aria-label="Areas" hidden title="Which areas: the city's 41 analysis neighborhoods by default"></select><span class="seg" id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view">By streets</button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area">By area</button></span>
     <button id="all">All</button><button id="none">None</button>
     <span class="sp"></span>
     <button id="units" title="Switch units">ft · mi</button>
@@ -179,15 +183,14 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div id="find-msg"></div>
   <div class="leg" id="leg"></div>
   <div id="areas" hidden>
-    <div class="row"><select id="a-set" aria-label="Areas"></select><span class="sp"></span><button type="button" id="a-csv" title="Download this table as CSV">CSV</button></div>
-    <div class="row"><span class="seg" id="a-mode"><button type="button" data-v="sp">Spaces</button><button type="button" data-v="len">Length</button><button type="button" data-v="area">Area</button></span>
-      <span class="seg" id="a-per"><button type="button" data-v="home">Per home</button><button type="button" data-v="person">Per person</button><button type="button" data-v="land" title="Share of the land taken by curb parking, at 8 ft wide">% land</button><button type="button" data-v="total" title="Totals, not ratios">Total</button></span></div>
+    <div class="row" id="a-mrow"><span class="seg" id="a-mode"><button type="button" data-v="sp">Spaces</button><button type="button" data-v="len">Length</button><button type="button" data-v="area">Area</button></span><span class="sp"></span></div>
+    <div class="row"><span class="seg" id="a-per"><button type="button" data-v="home">Per home</button><button type="button" data-v="person">Per person</button><button type="button" data-v="land" title="Share of the land taken by curb parking, at 8 ft wide">% land</button><button type="button" data-v="total" title="Totals, not ratios">Total</button></span></div>
     <div class="row"><span class="seg" id="a-view"><button type="button" data-v="mix" title="Each area's mix of free, permit and paid parking">Mix</button><button type="button" data-v="bars" title="Bars on one scale, with the city's median and mean">Bars</button></span><select id="a-kind" aria-label="Kind of curb"></select><span class="akey" id="a-key"></span></div>
     <div class="muted ahdr" id="a-hdr"></div>
     <div class="alines"><div class="alst" id="a-lst"></div><div id="a-vls"></div></div>
     <div class="muted asm"><span id="a-swk"><span class="sw2" style="background:#74C0FC"></span>free <span class="sw2" style="background:#087F5B"></span>permit <span class="sw2" style="background:#7048E8"></span>paid · </span>│ median ┆ mean · tap an area for its card</div>
   </div>
-  <div class="st-row"><div id="status">Loading the map…</div><button id="info-btn" class="ib" type="button" aria-expanded="false" title="Requests to SFMTA this visit" hidden>i</button></div>
+  <div class="st-row"><div id="status">Loading the map…</div><span class="sp"></span><button type="button" id="a-csv" title="Download the area table as CSV" hidden>CSV</button><button id="info-btn" class="ib" type="button" aria-expanded="false" title="Requests to SFMTA this visit" hidden>i</button></div>
   <div id="visit" class="muted" hidden></div>
   <details class="ctl" id="ctl" open><summary><span class="tri" aria-hidden="true">▸</span><span>Map controls</span></summary>
   <div class="row">
@@ -953,7 +956,7 @@ let legendKinds = [];
 // of the land; each area against the city (data/curbs/census/city.json). Names said as data/names.json says.
 const PARK_W = 8 / FT;   // 8 ft wide, SF Planning's standard stall width (Planning Code 155)
 const AREA_SETS = [
-  ['analysis_neighborhoods', 'nhood', 'Neighborhoods', n => n],
+  ['analysis_neighborhoods', 'nhood', 'Analysis neighborhoods', n => n],
   ['supervisor_districts', 'sup_dist_name', 'Supervisor districts', n => n.replace(/^SUPERVISORIAL DISTRICT /i, 'District ')],
   ['census_tracts', 'name', 'Census tracts', n => 'Tract ' + n],
   ['zip_codes', 'zip_code', 'ZIP codes', n => n],
@@ -961,6 +964,8 @@ const AREA_SETS = [
   ['planning_neighborhoods', 'neighborho', 'Planning neighborhoods', n => n],
   ['sf_find_neighborhoods', 'name', 'SF Find neighborhoods', n => n],
 ];
+// By area: area colors, hover and cards to zoom 15, where streets and sides take over (one area fills the view)
+const AREA_MAX_ZOOM = 15;
 const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96' };
 const AG_NAME = { free: 'Free', permit: 'Permit', paid: 'Paid', other: 'Accessible, motorcycle', driveways: 'Driveways' };
 const RAMP = ['#FFF5EB', '#FDD0A2', '#FDAE6B', '#F16913', '#A63603'];
@@ -1041,22 +1046,23 @@ function aStats(rows, f) {
 // a sentence comparing an area with the city, per home: "The Sunset has about 1.8 times the city's parking spaces
 // per home (0.88 vs. 0.49). It has a lot more free parking and more driveways, but less permit and metered parking
 // than the rest of SF." Parking is a mass noun (less); driveways are counted (fewer).
-function aSentence(r) {
-  if (!r.homes || !aCity || NO_RESIDENTS.has(r.area)) return '';
-  const c = aCity, sp = aSpaces(r) / r.homes, csp = (c.free + c.permit + c.paid + c.other) / c.homes, x = sp / csp;
+function aSentence(r, per = 'home') {
+  const D = per === 'person' ? 'people' : 'homes', P = 'per ' + per, Pc = 'Per ' + per;
+  if (!r[D] || !aCity || NO_RESIDENTS.has(r.area)) return '';
+  const c = aCity, sp = aSpaces(r) / r[D], csp = (c.free + c.permit + c.paid + c.other) / c[D], x = sp / csp;
   const name = aSay(r.area), nums = `(${sp.toFixed(2)}, against ${csp.toFixed(2)} for the city)`;
   // 1. spaces per home against the city's average, said only as a comparison with the average
   const times = x >= 1.9 ? (Math.abs(x - 2) < 0.25 ? 'about twice' : `about ${Math.round(x * 2) / 2} times`) : `about ${x.toFixed(1)} times`;
-  const lead = x >= 1.4 ? `${name} has ${times} the city's average parking spaces per home ${nums}.` :
-    x <= 0.4 ? `${name} has ${x < 0.22 ? 'a small fraction' : 'about a ' + (x < 0.3 ? 'quarter' : 'third')} of the city's average parking spaces per home ${nums}.` :
-    x < 0.87 ? `${name} has fewer parking spaces per home than the city average ${nums}.` :
-    x > 1.15 ? `${name} has more parking spaces per home than the city average ${nums}.` :
-    `${name} is close to the city average for parking spaces per home (${sp.toFixed(2)}).`;
+  const lead = x >= 1.4 ? `${name} has ${times} the city's average parking spaces ${P} ${nums}.` :
+    x <= 0.4 ? `${name} has ${x < 0.22 ? 'a small fraction' : 'about a ' + (x < 0.3 ? 'quarter' : 'third')} of the city's average parking spaces ${P} ${nums}.` :
+    x < 0.87 ? `${name} has fewer parking spaces ${P} than the city average ${nums}.` :
+    x > 1.15 ? `${name} has more parking spaces ${P} than the city average ${nums}.` :
+    `${name} is close to the city average for parking spaces ${P} (${sp.toFixed(2)}).`;
   // 2. each kind per home against the city's average: "Per home, it has a lot more free parking and more
   //    driveways than average, but less permit and metered parking." Parking is a mass noun (less); driveways are
   //    counted (fewer). Kinds it has almost none of get their own sentence, and average ones a closing one.
   const NOUN = { free: 'free', permit: 'permit', paid: 'metered', driveways: null };
-  const rate = (o, k) => (k === 'driveways' ? o.driveways : o[k + '_m']) / o.homes;
+  const rate = (o, k) => (k === 'driveways' ? o.driveways : o[k + '_m']) / o[D];
   const ks = ['free', 'permit', 'paid', 'driveways'].map(k => ({ k, x: rate(r, k) / rate(c, k) }));
   const word = x => x >= 2.5 ? 'a lot more' : x >= 1.4 ? 'more' : x >= 1.15 ? 'somewhat more' : x > 0.87 ? null : x > 0.6 ? 'somewhat less' : x > 0.3 ? 'less' : 'a lot less';
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (a.length > 2 ? ',' : '') + ' and ' + a[a.length - 1];
@@ -1067,26 +1073,59 @@ function aSentence(r) {
   const ups = groups(rest.filter(i => i.x >= 1.15).sort((a, b) => b.x - a.x)), downs = groups(rest.filter(i => i.x <= 0.87).sort((a, b) => a.x - b.x));
   const avg = rest.filter(i => i.x > 0.87 && i.x < 1.15);
   const out = [lead];
-  if (ups.length || downs.length) out.push(`Per home, it has ${ups.length && downs.length ? `${list(ups)} than average, but ${list(downs)}` : list(ups.length ? ups : downs) + ' than average'}.`);
+  if (ups.length || downs.length) out.push(`${Pc}, it has ${ups.length && downs.length ? `${list(ups)} than average, but ${list(downs)}` : list(ups.length ? ups : downs) + ' than average'}.`);
   if (none.length) out.push(`It has almost no ${words(none).join(' or ')}.`);
   if (avg.length) { const w = words(avg); out.push(`${(w.length > 1 ? 'Its ' + list(w) + ' are' : 'Its ' + w[0] + (w[0] === 'driveways' ? ' are' : ' is'))} about average.`); }
   return out.join(' ');
 }
+// the card leads with the figure picked above the list (per home, per person, % land or total, for the kind
+// picked), then the other three, then the bars by kind
+const AK_NOUN = { all: 'parking spaces', free: 'free parking spaces', permit: 'permit parking spaces', paid: 'metered parking spaces', other: 'accessible and motorcycle spaces', driveways: 'driveways', no_parking: 'no-parking curb' };
+function aTimes(x) {
+  return x >= 1.9 ? (Math.abs(x - 2) < 0.25 ? 'about twice' : `about ${Math.round(x * 2) / 2} times`) : x >= 1.15 ? `about ${x.toFixed(1)} times` : x > 0.87 ? 'close to' : x >= 0.4 ? `about ${x >= 0.6 ? x.toFixed(1) + ' times' : x >= 0.45 ? 'half' : 'two fifths of'}` : x >= 0.22 ? `about a ${x < 0.3 ? 'quarter' : 'third'} of` : 'a small fraction of';
+}
+function aLead(r, per, kind, mode) {
+  const name = aSay(r.area), me = aPerVal(r, mode, per, kind), cv = aPerVal({ ...aCity, area: '' }, mode, per, kind);
+  if (me == null) return '';
+  if (kind === 'all' && mode === 'sp' && (per === 'home' || per === 'person')) return aSentence(r, per);
+  const counted = aCounted(aRows, per).filter(x => aPerVal(x, mode, per, kind) != null).sort((a, b) => aPerVal(b, mode, per, kind) - aPerVal(a, mode, per, kind));
+  const i = counted.indexOf(r), n = counted.length, set = aDef()[2].replace(/s$/, '').toLowerCase(), more = counted[0] && aLabel(counted[0].area);
+  const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${mode === 'sp' && kind !== 'no_parking' ? 'fewer' : 'less'} than any other ${set}` : '';
+  const noun = mode === 'sp' && kind !== 'no_parking' ? AK_NOUN[kind] : mode === 'area' ? `ground in ${kind === 'all' ? 'curb parking' : AK_NOUN[kind].replace(/ spaces$/, '')}` : `curb in ${kind === 'all' ? 'parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '')}`;
+  const x = cv ? me / cv : 1, t = aTimes(x), avg = t === 'close to' ? `close to the city's average (${aFmtPer(cv, mode, per)})` : `${t}${/of$|times$|twice$/.test(t) ? '' : ''} the city's average (${aFmtPer(cv, mode, per)})`;
+  if (per === 'total') {
+    const share = cv ? Math.round(me / cv * 100) : 0;
+    let out = `${name} has ${aFmtPer(me, mode, per)} ${mode === 'sp' && kind !== 'no_parking' ? noun : 'of ' + noun}${rank ? ', ' + rank : ''}: ${share < 1 ? 'under 1' : share}% of the city's ${aFmtPer(cv, mode, per)}.`;
+    if (kind === 'all') { const t2 = aVal(r, mode, 'all') || 1, pc = g => Math.round(aGroupVal(r, g, mode) / t2 * 100); out += ` ${pc('free')}% of it is free, ${pc('permit')}% permit, ${pc('paid')}% metered.`; }
+    return out;
+  }
+  if (per === 'land') return `${kind === 'all' ? 'Curb parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/^./, c => c.toUpperCase())} takes ${aFmtPer(me, mode, per)} of ${name}'s land, ${t} the city's ${aFmtPer(cv, mode, per)}.${rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : ''} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.`;
+  return `${name} has ${aFmtPer(me, mode, per)} ${mode === 'sp' && kind !== 'no_parking' ? noun : 'of ' + noun} per ${per}, ${avg}.${rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : ''}`;
+}
 function areaCardHTML(name, mode = aMode) {
   const r = aRows?.find(x => x.area === name); if (!r) return '';
+  const kind = aKind, per = aPer, fm = aModeNow(mode);
   const gs = [...AGROUPS, 'driveways'], mx = Math.max(...gs.map(g => aGroupVal(r, g, mode))) || 1;
   const seg = `<span class="seg">${[['sp', 'Spaces'], ['len', 'Length'], ['area', 'Area']].map(([m, l]) => `<button type="button" data-amode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</span>`;
   const bars = gs.map(g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(aGroupVal(r, g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${aFmt(aGroupVal(r, g, mode), mode)}</span></div>`).join('') +
-    `<div class="abr tot"><span>Parking</span><span></span><span class="num">${aFmt(aVal(r, mode), mode)}</span></div>`;
-  const statRows = [['Per home', 'home'], ['Per person', 'person']].concat(mode === 'area' ? [['Share of land', 'land']] : []).map(([lab, per]) => {
-    const me = aPerVal(r, mode, per, 'all'), s = aStats(aCounted(aRows, per), x => aPerVal(x, mode, per, 'all')); if (!s || (me == null && per === 'land')) return '';
-    if (me == null) return '';
-    if (per !== 'land' && aFew(r)) return `<div class="ast"><span>${lab}</span><b>${aFmtPer(me, mode, per)}</b></div><div class="muted asm">Few homes here, so it's left out of the city's spread.</div>`;
+    `<div class="abr tot"><span>Parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>`;
+  // the picked figure, big, with where it falls among the areas
+  const me = aPerVal(r, fm, per, kind), counted = aCounted(aRows, per).filter(x => aPerVal(x, fm, per, kind) != null), s = aStats(counted, x => aPerVal(x, fm, per, kind));
+  const col = kind === 'all' ? '#A63603' : kind === 'driveways' ? '#495057' : AK_COL[kind];
+  let big = '';
+  if (me != null && s) {
     const pos = v => (Math.max(0, Math.min(1, (v - s.min) / ((s.max - s.min) || 1))) * 100).toFixed(1);
-    return `<div class="ast"><span>${lab}</span><b>${aFmtPer(me, mode, per)}</b></div><div class="arng"><span class="ln"></span><span class="tk" style="left:${pos(s.med)}%" title="median"></span><span class="tk mn" style="left:${pos(s.mean)}%" title="mean"></span><span class="me" style="left:${pos(me)}%"></span></div>` +
-      `<div class="muted asm">City: mean ${aFmtPer(s.mean, mode, per)} · median ${aFmtPer(s.med, mode, per)} · min ${aFmtPer(s.min, mode, per)} (${esc(aLabel(s.minR.area))}) · max ${aFmtPer(s.max, mode, per)} (${esc(aLabel(s.maxR.area))})</div>`;
-  }).join('');
-  return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}</span><div class="asay">${esc(aSentence(r))}</div>${seg}<div class="abars">${bars}</div>${statRows}` +
+    const few = per !== 'land' && per !== 'total' && aFew(r), rk = counted.sort((a, b) => aPerVal(b, fm, per, kind) - aPerVal(a, fm, per, kind)).indexOf(r) + 1;
+    const cv = aPerVal({ ...aCity, area: '' }, fm, per, kind);
+    big = `<div class="abig"><span>${esc(aPerName(mode, per))}</span><b style="color:${col}">${aFmtPer(me, fm, per)}</b></div>` +
+      (few ? `<div class="muted asm">Few homes here, so it's left out of the city's spread.</div>` :
+      `<div class="arng"><span class="ln"></span><span class="tk" style="left:${pos(s.med)}%" title="median"></span><span class="tk mn" style="left:${pos(s.mean)}%" title="mean"></span><span class="me" style="left:${pos(me)}%;background:${col}"></span></div>` +
+      `<div class="muted asm">${rk ? `${rk}${['th', 'st', 'nd', 'rd'][rk % 100 > 10 && rk % 100 < 14 ? 0 : Math.min(rk % 10, 4) % 4] || 'th'} of ${counted.length} · ` : ''}${per === 'total' ? '' : `city ${aFmtPer(cv, fm, per)} · `}median ${aFmtPer(s.med, fm, per)} · mean ${aFmtPer(s.mean, fm, per)}</div>`);
+  }
+  const others = [['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].filter(([p]) => p !== per)
+    .map(([p, l]) => { const v = aPerVal(r, fm, p, kind); return v == null ? '' : `<span>${l} <b>${aFmtPer(v, fm, p)}</b></span>`; }).join('');
+  const kindTag = kind === 'all' ? '' : ` · <b>${esc(AKINDS.find(k => k[0] === kind)[1])}</b>`;
+  return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span><div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
     `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
 }
 function areasTable() {
@@ -1135,7 +1174,7 @@ async function showAreas() {
   if (map.getSource('areas')) map.getSource('areas').setData(src);
   else {
     map.addSource('areas', { type: 'geojson', data: src });
-    map.addLayer({ id: 'areas-fill', type: 'fill', source: 'areas', paint: { 'fill-color': '#ccc', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15.5, 0.3] } }, 'streets');
+    map.addLayer({ id: 'areas-fill', type: 'fill', source: 'areas', paint: { 'fill-color': '#ccc', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, AREA_MAX_ZOOM - 0.5, 0.4, AREA_MAX_ZOOM, 0] } }, 'streets');
     map.addLayer({ id: 'areas-line', type: 'line', source: 'areas', paint: { 'line-color': '#fff', 'line-width': 1.2 } }, 'streets');
     map.addLayer({ id: 'areas-hl', type: 'line', source: 'areas', filter: ['==', ['get', 'x'], '_'], paint: { 'line-color': '#1b1f27', 'line-width': 2.5 } }, 'streets');
   }
@@ -1148,8 +1187,13 @@ function setByArea(on) {
   $('v-view').classList.toggle('on', !on); $('v-area').classList.toggle('on', on);
   $('areas').hidden = !on;
   for (const id of ['leg', 'all', 'none']) $(id).hidden = on;
-  // the street sides' top kinds would muddy the area colors
-  for (const l of ['tops', 'tops-2', 'tops-c', 'tops-c2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1);
+  // By area: the area menu sits right of the buttons, units moves to the Spaces | Length | Area row, CSV to the
+  // status line
+  $('a-set').hidden = $('a-csv').hidden = !on;
+  $('vsw').after($('a-set'));
+  if (on) $('a-mrow').append($('units')); else $('find-btn').before($('units'));
+  // the street sides' top kinds would muddy the area colors; they come back past AREA_MAX_ZOOM, where areas stop
+  for (const l of ['tops', 'tops-2', 'tops-c', 'tops-c2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? ['step', ['zoom'], 0, AREA_MAX_ZOOM, 1] : 1);
   // RPP (letters, blocks, areas) turns off while areas show, and comes back as it was
   for (const id of ['rpp', 'rpp-blocks', 'rpp-circles', 'rpp-areas']) {
     const b = $(id); if (!b) continue;
@@ -1370,12 +1414,12 @@ function refreshPopup() {
       // saved curbs click from SAVED_HOVER_ZOOM (a wider box, for fingers)
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= 14) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       return { z, sv, st };
     };
     map.on('click', e => {
       const { z, sv, st } = hitAt(e);
-      const ar = !z && !sv && !st && byArea && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
+      const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       setPin(z ? { zone: z.properties.id } : sv ? { saved: { properties: { ...sv.properties }, geometry: sv.geometry } } : st ? { cnn: st.properties.cnn } : ar ? { area: String(ar.properties[aDef()[1]]) } : null);
       pop.remove(); popWhat = null;
     });
@@ -1387,14 +1431,14 @@ function refreshPopup() {
       // saved curbs hover from SAVED_HOVER_ZOOM, with their rules from the rule sets
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= 14) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
       if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
       else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
       else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
       // By area: the area under the pointer, when nothing else is
-      const ar = !z && !sv && !st && byArea && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
+      const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       const an = ar ? String(ar.properties[aDef()[1]]) : null;
       if (an !== aHover) { aHover = an; if (!pinned?.area) map.setFilter('areas-hl', ['==', ['to-string', ['get', aDef()[1]]], an ?? '\u0000']); }
       if (ar && aRows?.some(x => x.area === an)) { popWhat = { area: an }; pop.setLngLat(e.lngLat).setHTML(areaCardHTML(an)).addTo(map); }

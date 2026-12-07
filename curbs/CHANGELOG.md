@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-areas-5)
+- The area card follows the figure picked (per home, per person, % land, total) and the kind: its sentence, a large figure with rank, city, median and mean, and the other three figures in a line.
+- "In view" is now **By streets**. In By area, the area menu sits next to the buttons, units move to the Spaces | Length | Area row, and CSV moves to the right of the status line.
+- The default set is labeled **Analysis neighborhoods**.
+- By area: area colors, hover and cards stop at zoom 15; street hover and street-side lines take over there.
+
 ## 2026-12-07 (curb-areas-4)
 - From zoom 13 to 14, each street is one centerline in its most common kind of curb (dashed with the second); street sides from 14 to 15.5.
 - Streets hover and pin from zoom 13 (14 in By area).

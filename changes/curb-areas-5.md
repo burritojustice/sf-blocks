@@ -1,0 +1,1 @@
+- Curbs page: area cards that follow the figure and kind picked, By streets / By area layout changes, Analysis neighborhoods named as the default, and areas handing over to streets at zoom 15.
