@@ -2,6 +2,14 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-areas-3)
+- By area: **Total** next to Per home / Per person / % land, for plain counts.
+- By area: a **kind** menu after Mix | Bars (All parking, Free, Permit, Paid, Accessible/motorcycle, Driveways, No parking). One kind shows its own totals or ratios as bars in its curb color, and the map uses that color. RPP areas map in grays.
+- By area turns the RPP layers off, and puts them back as they were when you leave it.
+- Lincoln Park, McLaren Park and the Presidio don't count homes or people either.
+- The area sentences say "than average" and name the city's average, so "more driveways" can't read as "the most". "It has almost no permit parking or driveways." replaces the old, wrong phrasing.
+- From zoom 13 to 15.5, each street side is a line in its most common kind of curb, dashed with the second kind when that's at least a quarter of the side.
+
 ## 2026-12-07 (#169)
 - Golden Gate Park and Treasure Island don't count homes or people: no per-home or per-person figures or sentence for them, and they stay out of the city's spread (their land still counts).
 - Names: "The Bayview", but "Bayview Hunters Point" and "Hunters Point" as written.
