@@ -4,10 +4,10 @@
   "Avenues": {
    "article": "The"
   },
-  "Bayview": {},
-  "Bayview Hunters Point": {
-   "short": "Bayview"
+  "Bayview": {
+   "article": "The"
   },
+  "Bayview Hunters Point": {},
   "Castro": {
    "article": "The"
   },

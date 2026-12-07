@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (#169)
+- Golden Gate Park and Treasure Island don't count homes or people: no per-home or per-person figures or sentence for them, and they stay out of the city's spread (their land still counts).
+- Names: "The Bayview", but "Bayview Hunters Point" and "Hunters Point" as written.
+
 ## 2026-12-07 (#168)
 - **By area** (next to In view): the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes, RPP areas, Planning and SF Find neighborhoods.
   - **Spaces, Length or Area** (curb length × 8 ft, SF Planning's standard stall width), **per home, per person or % of land**.

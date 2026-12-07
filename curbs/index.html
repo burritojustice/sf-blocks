@@ -962,10 +962,14 @@ const aVal = (r, mode) => mode === 'sp' ? aSpaces(r) : mode === 'len' ? aLen(r) 
 const aGroupVal = (r, g, mode) => mode === 'sp' ? r[g] : mode === 'len' ? r[g + '_m'] : r[g + '_m'] * PARK_W;
 function aPerVal(r, mode = aMode, per = aPer) {
   if (per === 'land') return r.land_m2 ? aLen(r) * PARK_W / r.land_m2 * 100 : null;
+  if (NO_RESIDENTS.has(r.area)) return null;
   const d = per === 'home' ? r.homes : r.people; return d ? aVal(r, mode) / d : null;
 }
 // rows that count for the city's spread: areas with people living there (parks and islands distort per-home figures)
-const aFew = r => r.homes < (aSet === 'census_tracts' ? 100 : 500);
+// areas whose homes and people aren't counted (John): left out of per-home and per-person figures and the city's
+// spread, and their cards don't show homes or people; also any area with few homes (parks)
+const NO_RESIDENTS = new Set(['Golden Gate Park', 'Treasure Island', 'Treasure Island/YBI']);
+const aFew = r => NO_RESIDENTS.has(r.area) || r.homes < (aSet === 'census_tracts' ? 100 : 500);
 const aCounted = (rows, per = aPer) => rows.filter(r => per === 'land' ? r.land_m2 > 0 : !aFew(r));
 function fmtArea(m2) {
   if (units === 'metric') return m2 >= 1e6 ? (m2 / 1e6).toFixed(2) + ' km²' : (m2 / 1e4).toFixed(1) + ' ha';
@@ -990,7 +994,7 @@ function aStats(rows, f) {
 // per home (0.88 vs. 0.49). It has a lot more free parking and more driveways, but less permit and metered parking
 // than the rest of SF." Parking is a mass noun (less); driveways are counted (fewer).
 function aSentence(r) {
-  if (!r.homes || !aCity) return '';
+  if (!r.homes || !aCity || NO_RESIDENTS.has(r.area)) return '';
   const c = aCity, sp = aSpaces(r) / r.homes, csp = (c.free + c.permit + c.paid + c.other) / c.homes, x = sp / csp, nums = `(${sp.toFixed(2)} vs. ${csp.toFixed(2)})`;
   const times = x >= 1.9 ? (Math.abs(x - 2) < 0.25 ? 'about twice' : `about ${Math.round(x * 2) / 2} times`) : `about ${x.toFixed(1)} times`;
   const lead = x >= 1.4 ? ` has ${times} the city's parking spaces per home ${nums}.` : x <= 0.4 ? ` has ${x < 0.22 ? 'a fraction' : 'about a ' + (x < 0.3 ? 'quarter' : 'third')} of the city's parking spaces per home ${nums}.` : x > 0.87 && x < 1.15 ? ` is close to the city average for parking spaces per home (${sp.toFixed(2)}).` : '';
@@ -1022,14 +1026,15 @@ function areaCardHTML(name, mode = aMode) {
   const bars = gs.map(g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(aGroupVal(r, g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${aFmt(aGroupVal(r, g, mode), mode)}</span></div>`).join('') +
     `<div class="abr tot"><span>Parking</span><span></span><span class="num">${aFmt(aVal(r, mode), mode)}</span></div>`;
   const statRows = [['Per home', 'home'], ['Per person', 'person']].concat(mode === 'area' ? [['Share of land', 'land']] : []).map(([lab, per]) => {
-    const me = aPerVal(r, mode, per), s = aStats(aCounted(aRows, per), x => aPerVal(x, mode, per)); if (me == null || !s) return '';
+    const me = aPerVal(r, mode, per), s = aStats(aCounted(aRows, per), x => aPerVal(x, mode, per)); if (!s || (me == null && per === 'land')) return '';
+    if (me == null) return '';
     if (per !== 'land' && aFew(r)) return `<div class="ast"><span>${lab}</span><b>${aFmtPer(me, mode, per)}</b></div><div class="muted asm">Few homes here, so it's left out of the city's spread.</div>`;
     const pos = v => (Math.max(0, Math.min(1, (v - s.min) / ((s.max - s.min) || 1))) * 100).toFixed(1);
     return `<div class="ast"><span>${lab}</span><b>${aFmtPer(me, mode, per)}</b></div><div class="arng"><span class="ln"></span><span class="tk" style="left:${pos(s.med)}%" title="median"></span><span class="tk mn" style="left:${pos(s.mean)}%" title="mean"></span><span class="me" style="left:${pos(me)}%"></span></div>` +
       `<div class="muted asm">City: mean ${aFmtPer(s.mean, mode, per)} · median ${aFmtPer(s.med, mode, per)} · min ${aFmtPer(s.min, mode, per)} (${esc(aLabel(s.minR.area))}) · max ${aFmtPer(s.max, mode, per)} (${esc(aLabel(s.maxR.area))})</div>`;
   }).join('');
   return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}</span><div class="asay">${esc(aSentence(r))}</div>${seg}<div class="abars">${bars}</div>${statRows}` +
-    `<div class="muted asm">${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · ${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
+    `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
 }
 function areasTable() {
   if (!aRows) { $('a-lst').innerHTML = '<span class="muted">Loading…</span>'; return; }
