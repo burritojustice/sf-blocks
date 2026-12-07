@@ -74,6 +74,19 @@ The legend counts the curb zones **in the map view**. Each zone is clipped at th
 
 It sorts by length, longest first. Click a header to sort by that column, and again to flip it. The boxes turn kinds on and off; All and None turn them all on or off. Clicking a kind's **name** works like Block Party's map key: the first click shows only that kind, the same one again shows all but it, and clicking another toggles that one.
 
+## By area
+
+**By area** (next to **In view** at the top of the legend) turns the legend into the curb census for a set of areas, from sf-blocks' `data/curbs/census/<set>.csv` and `city.json` (built weekly by **Curb facts**; see `data/curbs/README.md`).
+
+- **Areas:** neighborhoods (the city's 41 analysis neighborhoods), supervisor districts, census tracts, ZIP codes, RPP areas, Planning neighborhoods and SF Find neighborhoods. Boundaries from `data/boundaries/<set>.geojson`.
+- **Spaces · Length · Area:** parking spaces (free, permit, paid and accessible or motorcycle; not driveways), the curb they take, or the ground they take: curb length × 8 ft, the standard stall width in SF Planning Code section 155.
+- **Per home · Per person · % land:** homes and people from the 2020 census blocks; land from their `aland20`, water left out.
+- **Bars:** every area on one scale, split by free, permit and paid, with the city's median (solid) and mean (dashed) drawn down the column; the header gives median, mean, min and max with the areas' names. **Mix** shows each area's split at full width. Areas with fewer than 500 homes (100 for tracts) go last and gray for per-home and per-person figures, and stay out of the scale and the city's spread.
+- **Map:** areas colored by the same figure in five steps (quintiles of the counted areas); RPP colors step aside.
+- **Card** (hover, or tap and pin; the link keeps it as `?area=<set>:<name>`): a sentence comparing the area with all of SF per home, bars by kind (Spaces · Length · Area), and where it falls among the areas per home, per person and by share of land, with the city's mean, median, min and max.
+- **Sentences:** an opening line about spaces per home when it stands out (a fraction, about a quarter or a third, close to average, about 1.8 times, about twice), then the kinds that differ, more first, then "but" and the kinds with less, then the average ones. Ratios to the city per home: 2.5× and up "a lot more", 1.4× "more", 1.15× "slightly more", within about 13% "about average", then "slightly less", "less", "a lot less" and "almost no". Parking is a mass noun (less); driveways are counted (fewer). Names come from `data/names.json`: "The" (capitalized) or none, and a short spoken form ("Castro/Upper Market" → "The Castro").
+- **CSV:** the table with spaces, lengths, parking area, homes, people, land and the per-home, per-person and land figures.
+
 ## Address search
 
 **🔍** opens a box that takes an address ("1500 Mission St", "905A Valencia") or a street ("33rd Ave", "mission").
