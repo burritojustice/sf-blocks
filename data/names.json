@@ -1,0 +1,116 @@
+{
+ "_about": "How to say an area's name in a sentence, for any boundary set: article 'The' (capitalized, as in \"The Mission has…\") or none, and a short spoken form for long or joined names (\"Castro/Upper Market\" → \"The Castro\"). Names not listed take no article and are said as written. Checked by John 2026-12-07. Not the same as aliases.json, which maps other spellings to an area. See #167.",
+ "names": {
+  "Avenues": {
+   "article": "The"
+  },
+  "Bayview": {},
+  "Bayview Hunters Point": {
+   "short": "Bayview"
+  },
+  "Castro": {
+   "article": "The"
+  },
+  "Castro/Upper Market": {
+   "article": "The",
+   "short": "Castro"
+  },
+  "Crocker-Amazon": {},
+  "Dogpatch": {},
+  "Duboce Triangle": {},
+  "Embarcadero": {
+   "article": "The"
+  },
+  "Excelsior": {
+   "article": "The"
+  },
+  "Fillmore": {
+   "article": "The"
+  },
+  "Financial District/South Beach": {
+   "article": "The",
+   "short": "Financial District"
+  },
+  "Haight Ashbury": {
+   "article": "The",
+   "short": "Haight"
+  },
+  "Haight-Ashbury": {
+   "article": "The",
+   "short": "Haight"
+  },
+  "Hunters Point": {},
+  "Ingleside": {
+   "article": "The"
+  },
+  "Inner Mission": {
+   "article": "The"
+  },
+  "Inner Richmond": {
+   "article": "The"
+  },
+  "Inner Sunset": {
+   "article": "The"
+  },
+  "Lone Mountain/USF": {
+   "short": "Lone Mountain"
+  },
+  "Lower Haight": {
+   "article": "The"
+  },
+  "Marina": {
+   "article": "The"
+  },
+  "Mission": {
+   "article": "The"
+  },
+  "Mission Terrace": {},
+  "Oceanview/Merced/Ingleside": {
+   "short": "OMI"
+  },
+  "Outer Mission": {
+   "article": "The"
+  },
+  "Outer Richmond": {
+   "article": "The"
+  },
+  "Outer Sunset": {
+   "article": "The"
+  },
+  "Panhandle": {
+   "article": "The"
+  },
+  "Parkside": {
+   "article": "The"
+  },
+  "Portola": {
+   "article": "The"
+  },
+  "Presidio": {
+   "article": "The"
+  },
+  "Richmond": {
+   "article": "The"
+  },
+  "Seacliff": {
+   "short": "Sea Cliff"
+  },
+  "Silver Terrace": {},
+  "South of Market": {
+   "short": "SoMa"
+  },
+  "Sunset": {
+   "article": "The"
+  },
+  "Sunset/Parkside": {
+   "article": "The",
+   "short": "Sunset"
+  },
+  "Tenderloin": {
+   "article": "The"
+  },
+  "Western Addition": {
+   "article": "The"
+  }
+ }
+}

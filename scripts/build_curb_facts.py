@@ -336,17 +336,22 @@ class Areas:
 def block_row(k):
     """A block's (or area's) k → census numbers: spaces by group, driveways, curb meters."""
     row = {g: 0.0 for g in GROUPS}
+    row.update({g + '_m': 0.0 for g in GROUPS if g != 'no_parking'})
     row['curb_m'] = row['no_parking_m'] = 0.0
     for kind, (length_m, sp) in k.items():
         g = next((g for g, ks in GROUPS.items() if kind in ks), None)
         row['curb_m'] += length_m
         if g == 'no_parking': row['no_parking_m'] += length_m
-        elif g: row[g] += sp
+        elif g: row[g] += sp; row[g + '_m'] += length_m
     row['spaces'] = row['free'] + row['permit'] + row['paid'] + row['other']
     return row
 
 
-CENSUS_COLS = ['spaces', 'free', 'permit', 'paid', 'other', 'driveways', 'curb_m', 'no_parking_m']
+CENSUS_COLS = ['spaces', 'free', 'permit', 'paid', 'other', 'driveways', 'curb_m', 'no_parking_m',
+               'free_m', 'permit_m', 'paid_m', 'other_m', 'driveways_m']
+
+
+
 
 
 def write_census(out, blocks_out, pulled):
@@ -364,15 +369,17 @@ def write_census(out, blocks_out, pulled):
             r = block_row(d['k'])
             w.writerow([b, round(pts[b][1], 6), round(pts[b][0], 6)] + [round(r[c], 1) for c in CENSUS_COLS] + [' '.join(d.get('rpp', []))])
     # homes and people: 2020 census blocks, each into the area its middle is in
-    cb = [(middle(rings_of(f['geometry'])), f['properties'].get('housing20') or 0, f['properties'].get('pop20') or 0)
+    # and land: the census blocks' aland20 (water left out; area polygons can reach into the bay and ocean)
+    cb = [(middle(rings_of(f['geometry'])), f['properties'].get('housing20') or 0, f['properties'].get('pop20') or 0, f['properties'].get('aland20') or 0)
           for f in json.load(open(os.path.join(root, 'census_blocks.geojson')))['features']]
-    cb = [c for c in cb if c[1] or c[2]]
+    cb = [c for c in cb if c[1] or c[2] or c[3]]
     os.makedirs(os.path.join(out, 'census'), exist_ok=True)
     city = {c: 0.0 for c in CENSUS_COLS}
     for b in pts:
         r = block_row(blocks_out[b]['k'])
         for c in CENSUS_COLS: city[c] += r[c]
     city['homes'] = sum(c[1] for c in cb); city['people'] = sum(c[2] for c in cb)
+    city['land_m2'] = sum(c[3] for c in cb)
     summary = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'), 'city': {k: round(v) for k, v in city.items()}, 'sets': {}}
     # how far SFCTA's curb tracing has got: its length against the curb SFMTA has zones on
     sf = os.path.join(ROOT, 'data', 'layers', 'sfcta_curbs.geojson')
@@ -383,24 +390,24 @@ def write_census(out, blocks_out, pulled):
         km = sum(length(c) for f in json.load(open(sf))['features'] for c in lines(f['geometry'])) / 1000
         summary['sfcta'] = {'km': round(km), 'share': round(km / max(1, city['curb_m'] / 1000), 3)}
     for sid, areas in sets:
-        acc = collections.defaultdict(lambda: {c: 0.0 for c in CENSUS_COLS + ['homes', 'people', 'blocks']})
+        acc = collections.defaultdict(lambda: {c: 0.0 for c in CENSUS_COLS + ['homes', 'people', 'blocks', 'land']})
         for b, (x, y) in pts.items():
             a = areas.at(x, y)
             if a is None: continue
             r = block_row(blocks_out[b]['k'])
             for c in CENSUS_COLS: acc[a][c] += r[c]
             acc[a]['blocks'] += 1
-        for (x, y), homes, people in cb:
+        for (x, y), homes, people, aland in cb:
             a = areas.at(x, y)
             if a is None: continue
-            acc[a]['homes'] += homes; acc[a]['people'] += people
+            acc[a]['homes'] += homes; acc[a]['people'] += people; acc[a]['land'] += aland
         with open(os.path.join(out, 'census', sid + '.csv'), 'w', newline='') as f:
             w = csv.writer(f)
-            w.writerow(['area', 'blocks'] + CENSUS_COLS + ['no_parking_share', 'homes', 'people', 'spaces_per_home'])
+            w.writerow(['area', 'blocks'] + CENSUS_COLS + ['no_parking_share', 'homes', 'people', 'spaces_per_home', 'land_m2'])
             for a, v in sorted(acc.items()):
                 w.writerow([a, int(v['blocks'])] + [round(v[c]) for c in CENSUS_COLS] +
                            [round(v['no_parking_m'] / v['curb_m'], 3) if v['curb_m'] else '', int(v['homes']), int(v['people']),
-                            round(v['spaces'] / v['homes'], 2) if v['homes'] else ''])
+                            round(v['spaces'] / v['homes'], 2) if v['homes'] else '', round(v['land'])])
         summary['sets'][sid] = len(acc)
     with open(os.path.join(out, 'census', 'city.json'), 'w') as f:
         json.dump(summary, f, indent=1)
