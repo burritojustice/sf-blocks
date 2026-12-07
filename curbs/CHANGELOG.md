@@ -2,6 +2,13 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (#168)
+- **By area** (next to In view): the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes, RPP areas, Planning and SF Find neighborhoods.
+  - **Spaces, Length or Area** (curb length × 8 ft, SF Planning's standard stall width), **per home, per person or % of land**.
+  - The map colors each area; the list shows them as **Bars** on one scale with the city's median and mean drawn down the column (min and max in the header), or as each area's **Mix** of free, permit and paid. Areas with few homes (parks, islands) go last and gray, outside the city's spread. **CSV** downloads the table.
+  - Hover or tap an area for its **card**: a sentence comparing it with the rest of SF ("The Sunset has about 1.8 times the city's parking spaces per home (0.88 vs. 0.49). It has a lot more free parking and more driveways, but less permit and metered parking than the rest of SF."), bars by kind with Spaces · Length · Area, and where it falls among the city's areas per home, per person and by share of land. Click to pin; the link keeps it (`?area=<set>:<name>`).
+  - RPP colors step aside while areas show.
+
 ## 2026-12-07 (#162)
 - **Click or tap a saved curb** (from zoom 16) to pin it: the card shows its kind, length, spaces, rules and when SFMTA last updated it, and the link keeps it (`?zone=` with the zone id's first 6 characters), so it can be sent.
 - **Live curbs are a button, not a prompt.** Saved curbs show by default; **⟳ Live curbs** (from zoom 17 on a computer, 16.5 on a phone) switches to live curbs from SFMTA, and back.

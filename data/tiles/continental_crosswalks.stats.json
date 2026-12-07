@@ -1,0 +1,251 @@
+{
+ "id": "continental_crosswalks",
+ "records": 9678,
+ "built": "2026-12-07",
+ "fields": {
+  "nodelayer": {
+   "type": "category",
+   "n": 9674,
+   "missing": 4,
+   "distinct": 4,
+   "values": {
+    "INTERSECTIONS": 7669,
+    "ENDS": 1983,
+    "MIDBLOCK": 21,
+    "INTERSECTION": 1
+   }
+  },
+  "report_date": {
+   "type": "date",
+   "n": 3492,
+   "missing": 6186,
+   "min": "1899-12-30",
+   "max": "2023-07-05",
+   "mean": "1984-10-12",
+   "median": "2017-05-12",
+   "std_days": 19614.2,
+   "quantiles": {
+    "5": [
+     "1899-12-30",
+     "2016-04-08",
+     "2018-05-11",
+     "2020-06-12"
+    ],
+    "7": [
+     "1899-12-30",
+     "1899-12-30",
+     "2016-07-01",
+     "2017-12-27",
+     "2019-06-28",
+     "2020-12-18"
+    ],
+    "10": [
+     "1899-12-30",
+     "1899-12-30",
+     "2015-03-15",
+     "2016-04-08",
+     "2017-05-12",
+     "2018-05-11",
+     "2019-04-19",
+     "2020-06-12",
+     "2021-04-16"
+    ]
+   },
+   "by_year": {
+    "1899": 999,
+    "2015": 335,
+    "2016": 321,
+    "2017": 344,
+    "2018": 372,
+    "2019": 276,
+    "2020": 360,
+    "2021": 347,
+    "2022": 86,
+    "2023": 52
+   }
+  },
+  "yr_install": {
+   "type": "category",
+   "n": 9678,
+   "missing": 0,
+   "distinct": 11,
+   "values": {
+    "0": 7082,
+    "2018": 384,
+    "2020": 360,
+    "2021": 347,
+    "2017": 344,
+    "2015": 335,
+    "2016": 321,
+    "2019": 276,
+    "2022": 111,
+    "2023": 68,
+    "2024": 50
+   }
+  },
+  "continental": {
+   "type": "category",
+   "n": 9677,
+   "missing": 1,
+   "distinct": 2,
+   "values": {
+    "UNDETERMINED": 5892,
+    "YES": 3785
+   }
+  },
+  "longitude": {
+   "type": "number",
+   "n": 9678,
+   "missing": 0,
+   "min": -122.51195123,
+   "max": 0.0,
+   "mean": -122.3828,
+   "median": -122.42981322,
+   "std": 2.4888,
+   "quantiles": {
+    "5": [
+     -122.4644,
+     -122.4406,
+     -122.4195,
+     -122.4044
+    ],
+    "7": [
+     -122.4722,
+     -122.4526,
+     -122.4379,
+     -122.4221,
+     -122.4099,
+     -122.3994
+    ],
+    "10": [
+     -122.4797,
+     -122.4644,
+     -122.4511,
+     -122.4406,
+     -122.4298,
+     -122.4195,
+     -122.411,
+     -122.4044,
+     -122.3944
+    ]
+   }
+  },
+  "latitude": {
+   "type": "number",
+   "n": 9678,
+   "missing": 0,
+   "min": 0.0,
+   "max": 37.83213695,
+   "mean": 37.7416,
+   "median": 37.75549094,
+   "std": 0.768,
+   "quantiles": {
+    "5": [
+     37.7294,
+     37.7457,
+     37.7655,
+     37.7867
+    ],
+    "7": [
+     37.7233,
+     37.7353,
+     37.7484,
+     37.7627,
+     37.7781,
+     37.793
+    ],
+    "10": [
+     37.7182,
+     37.7294,
+     37.7363,
+     37.7457,
+     37.7555,
+     37.7655,
+     37.7766,
+     37.7867,
+     37.7976
+    ]
+   }
+  },
+  "last_repair_date": {
+   "type": "category",
+   "n": 195,
+   "missing": 9483,
+   "distinct": 4,
+   "values": {
+    "2023": 117,
+    "2024": 47,
+    "2022": 30,
+    "2021": 1
+   }
+  },
+  "analysis_neighborhood": {
+   "type": "category",
+   "n": 9553,
+   "missing": 125,
+   "distinct": 41,
+   "values": {
+    "Bayview Hunters Point": 781,
+    "West of Twin Peaks": 742,
+    "Sunset/Parkside": 622,
+    "Mission": 506,
+    "Bernal Heights": 422,
+    "Outer Mission": 362,
+    "Presidio": 330,
+    "Excelsior": 319,
+    "Financial District/South Beach": 318,
+    "South of Market": 284,
+    "Oceanview/Merced/Ingleside": 259,
+    "Inner Sunset": 259,
+    "Outer Richmond": 249,
+    "Portola": 233,
+    "Castro/Upper Market": 231,
+    "Potrero Hill": 228,
+    "Marina": 221,
+    "North Beach": 215,
+    "Noe Valley": 212,
+    "Russian Hill": 191,
+    "Nob Hill": 169,
+    "Lakeshore": 167,
+    "Chinatown": 167,
+    "Visitacion Valley": 166,
+    "Pacific Heights": 159,
+    "Western Addition": 151,
+    "Mission Bay": 145,
+    "Treasure Island": 145,
+    "Golden Gate Park": 139,
+    "Hayes Valley": 138,
+    "Lone Mountain/USF": 138,
+    "Twin Peaks": 138,
+    "Glen Park": 137,
+    "Inner Richmond": 130,
+    "Tenderloin": 123,
+    "Haight Ashbury": 116,
+    "Presidio Heights": 96,
+    "Seacliff": 60,
+    "McLaren Park": 36,
+    "Lincoln Park": 26,
+    "Japantown": 23
+   }
+  },
+  "supervisor_district": {
+   "type": "category",
+   "n": 9563,
+   "missing": 115,
+   "distinct": 11,
+   "values": {
+    "10": 1266,
+    "7": 1254,
+    "9": 967,
+    "8": 906,
+    "3": 906,
+    "2": 900,
+    "11": 877,
+    "6": 841,
+    "4": 652,
+    "1": 557,
+    "5": 437
+   }
+  }
+ }
+}
