@@ -1,1 +1,0 @@
-- **Sidewalk widths (2014)** (`sidewalk_widths`): 16,174 features from 16,174 rows, 0.5 MB `sidewalk_widths.pmtiles`; 0 rows outside the region or without a location. Data year: 2014.

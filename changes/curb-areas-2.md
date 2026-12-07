@@ -1,1 +1,0 @@
-- Curbs page: Golden Gate Park and Treasure Island don't count homes or people in By area; names.json: The Bayview, Bayview Hunters Point, Hunters Point.

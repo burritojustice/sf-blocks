@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.07.3
+- **Sidewalk widths (2014)** (`sidewalk_widths`): 16,174 features from 16,174 rows, 0.5 MB `sidewalk_widths.pmtiles`; 0 rows outside the region or without a location. Data year: 2014.
+- Curbs page: **By area**, the curb census by neighborhood, district, tract, ZIP or RPP area: spaces, length or area (8 ft wide), per home, per person or % of land, as a map, bars with the city's median and mean, and a card with a sentence comparing each area to SF. CSV download.
+- Curb census tables get curb length by kind (`free_m` … `driveways_m`) and land (`land_m2`, from the census blocks' `aland20`); `city.json` gets them too.
+- `data/names.json`: how to say area names in sentences ("The" or none, and short forms), checked by John (#167).
+- Curbs page: Golden Gate Park and Treasure Island don't count homes or people in By area; names.json: The Bayview, Bayview Hunters Point, Hunters Point.
+
 ## 2026.12.07.2
 - **Continental crosswalks** (`continental_crosswalks`): 9,676 features from 9,678 rows, 4.5 MB `continental_crosswalks.geojson`; 0 rows outside the region or without a location. Data year: current. Drawn as streets by CNN; 41 rows with a CNN that isn't in streets.json (kept at their own point when they have one).
 

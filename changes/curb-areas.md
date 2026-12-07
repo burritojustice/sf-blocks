@@ -1,3 +1,0 @@
-- Curbs page: **By area**, the curb census by neighborhood, district, tract, ZIP or RPP area: spaces, length or area (8 ft wide), per home, per person or % of land, as a map, bars with the city's median and mean, and a card with a sentence comparing each area to SF. CSV download.
-- Curb census tables get curb length by kind (`free_m` … `driveways_m`) and land (`land_m2`, from the census blocks' `aland20`); `city.json` gets them too.
-- `data/names.json`: how to say area names in sentences ("The" or none, and short forms), checked by John (#167).
