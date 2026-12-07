@@ -2,6 +2,13 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-areas-4)
+- From zoom 13 to 14, each street is one centerline in its most common kind of curb (dashed with the second); street sides from 14 to 15.5.
+- Streets hover and pin from zoom 13 (14 in By area).
+- RPP **Circles** button. With Blocks off, the letters sit in circles from zoom 15.
+- The zoom level shows under the zoom buttons, with a location button below.
+- The zoom notice no longer mentions live curbs.
+
 ## 2026-12-07 (curb-areas-3)
 - By area: **Total** next to Per home / Per person / % land, for plain counts.
 - By area: a **kind** menu after Mix | Bars (All parking, Free, Permit, Paid, Accessible/motorcycle, Driveways, No parking). One kind shows its own totals or ratios as bars in its curb color, and the map uses that color. RPP areas map in grays.

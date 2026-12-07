@@ -103,6 +103,7 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .seg button.on { background: var(--ink); color: #fff; }
 .leg[hidden], #areas[hidden], #all[hidden], #none[hidden] { display: none; }
 #areas .row { margin: 5px 0; gap: 6px; }
+.zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
 #a-set, #a-kind { font: inherit; font-size: 13px; padding: 3px 4px; }
 .akey { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 11.5px; }
 .akey i { display: inline-block; width: 16px; height: 10px; }
@@ -199,6 +200,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <span class="muted">RPP</span>
     <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 17)">Letters</button>
     <button id="rpp-blocks" aria-pressed="true" title="Residential permit areas block by block, zoom 13 to 17">Blocks</button>
+    <button id="rpp-circles" aria-pressed="true" title="Letters in a circle of their area's color: from zoom 17 while Blocks shows, from 15 when it's off">Circles</button>
     <button id="rpp-areas" aria-pressed="true" title="Whole residential permit areas, streets filled in, below zoom 13">Areas</button>
   </div>
   <div class="row one">
@@ -274,24 +276,27 @@ function needFacts() {
   if (factsWant) return; factsWant = true;
   fetch(BASE + 'data/curbs/facts_sides.json').then(r => r.ok ? r.json() : null).then(j => { facts = j; setTops(); legend(); status(); refreshPopup(); }).catch(e => console.warn('[facts]', e));
 }
-// Zoomed out (below TILE_MIN), each street side is a line beside the centerline in the color of its most common
+// From TOP_MIN_ZOOM to TOP_SIDES_ZOOM each street is one centerline in its top kind (both sides together); from
+// there to TILE_MIN each street side is a line beside the centerline in the color of its most common
 // kind of curb by length, and a dashed line over it in the second kind when that's at least TOP2_MIN of the side.
 // Sides are named by compass (north, east…); the line's offset goes to whichever side of its direction that is.
-const TOP2_MIN = 0.25, TOP_MIN_ZOOM = 13;
+const TOP2_MIN = 0.25, TOP_MIN_ZOOM = 13, TOP_SIDES_ZOOM = 14;
 function setTops() {
   if (!facts?.sides || !streets || !map.getSource('tops') || map._topsSet) return;
   map._topsSet = true;
   const SV = { north: [0, 1], south: [0, -1], east: [1, 0], west: [-1, 0] }, feats = [];
+  const tops = k => { const ks = Object.entries(k).filter(([x]) => x !== 'unknown').sort((x, y) => y[1][0] - x[1][0]), tot = ks.reduce((t, [, x]) => t + x[0], 0);
+    return ks.length && tot ? [ks[0][0], ks[1] && ks[1][1][0] / tot >= TOP2_MIN ? ks[1][0] : ''] : null; };
   for (const [cnn, sidesOf] of Object.entries(facts.sides)) {
     const st = streets.get(+cnn); if (!st) continue;
-    const a = st.m[0], b = st.m[st.m.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
+    const a = st.m[0], b = st.m[st.m.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], both = {};
     for (const [side, f] of Object.entries(sidesOf)) {
-      const v = SV[side]; if (!v) continue;
-      const ks = Object.entries(f.k).filter(([k]) => k !== 'unknown').sort((x, y) => y[1][0] - x[1][0]), tot = ks.reduce((t, [, x]) => t + x[0], 0);
-      if (!ks.length || !tot) continue;
-      const k2 = ks[1] && ks[1][1][0] / tot >= TOP2_MIN ? ks[1][0] : '';
-      feats.push({ type: 'Feature', properties: { cnn: +cnn, o: v[0] * dy - v[1] * dx >= 0 ? 1 : -1, k: ks[0][0], k2 }, geometry: { type: 'LineString', coordinates: st.ll } });
+      for (const [k, [len]] of Object.entries(f.k)) both[k] = [(both[k]?.[0] || 0) + len];
+      const v = SV[side], t = tops(f.k); if (!v || !t) continue;
+      feats.push({ type: 'Feature', properties: { cnn: +cnn, o: v[0] * dy - v[1] * dx >= 0 ? 1 : -1, k: t[0], k2: t[1] }, geometry: { type: 'LineString', coordinates: st.ll } });
     }
+    const t = tops(both);
+    if (t) feats.push({ type: 'Feature', properties: { cnn: +cnn, o: 0, k: t[0], k2: t[1] }, geometry: { type: 'LineString', coordinates: st.ll } });
   }
   map.getSource('tops').setData({ type: 'FeatureCollection', features: feats });
 }
@@ -475,7 +480,7 @@ function rulesHTML(z) {
 let streets = null, sIndex = null;
 // DPW class codes drawn at every zoom (freeways, highways, arterials, collectors, ramps); residential and
 // unclassed streets (5, 0) only from STREET_RES_ZOOM. Streets hover and pin from STREET_HOVER_ZOOM.
-const BIG_CLASS = new Set([1, 2, 3, 4, 6]), STREET_RES_ZOOM = 12, STREET_HOVER_ZOOM = 14;
+const BIG_CLASS = new Set([1, 2, 3, 4, 6]), STREET_RES_ZOOM = 12, STREET_HOVER_ZOOM = 13;
 const G = 60;
 const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(raw => {
   const S = raw.strings, F = Object.fromEntries(raw.seg_fields.map((f, i) => [f, i]));
@@ -892,7 +897,7 @@ function status() {
   $('zoomin').hidden = z >= MIN_ZOOM || byArea;
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
-  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · live curbs from zoom ${MIN_ZOOM} · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
+  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
@@ -1144,9 +1149,9 @@ function setByArea(on) {
   $('areas').hidden = !on;
   for (const id of ['leg', 'all', 'none']) $(id).hidden = on;
   // the street sides' top kinds would muddy the area colors
-  for (const l of ['tops', 'tops-2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1);
+  for (const l of ['tops', 'tops-2', 'tops-c', 'tops-c2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? 0 : 1);
   // RPP (letters, blocks, areas) turns off while areas show, and comes back as it was
-  for (const id of ['rpp', 'rpp-blocks', 'rpp-areas']) {
+  for (const id of ['rpp', 'rpp-blocks', 'rpp-circles', 'rpp-areas']) {
     const b = $(id); if (!b) continue;
     if (on) { b.dataset.was = b.getAttribute('aria-pressed'); if (b.dataset.was === 'true') b.click(); b.disabled = true; }
     else { b.disabled = false; if (b.dataset.was === 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); delete b.dataset.was; }
@@ -1258,6 +1263,10 @@ function refreshPopup() {
     center: h ? [+h[3], +h[2]] : [-122.4185, 37.7614], zoom: h ? +h[1] : 17, hash: true, attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  // the zoom level under the zoom buttons, then a location button
+  map.addControl({ onAdd(m) { const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group zlev'; d.title = 'Zoom level';
+    const up = () => { d.textContent = m.getZoom().toFixed(1); }; m.on('zoom', up); up(); return d; }, onRemove() {} }, 'top-right');
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: true }), 'top-right');
   pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
   map.on('load', () => {
     fixBasemap();
@@ -1282,15 +1291,18 @@ function refreshPopup() {
     // MIN_ZOOM, while the blocks are filled), then in a colored circle once the blocks give way to curbs
     map.addSource('rpp', { type: 'geojson', data: BASE + 'data/layers/rpp_labels.geojson' });
     map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
-    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
-    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 8, 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
+    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // each street side's top kind (and a dashed second kind), below TILE_MIN
     const kcol = g => ['match', ['get', g], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'];
-    const tw = ['interpolate', ['linear'], ['zoom'], TOP_MIN_ZOOM, 0.8, TILE_MIN, 2.2], toff = ['interpolate', ['linear'], ['zoom'], TOP_MIN_ZOOM, ['*', ['get', 'o'], 0.9], TILE_MIN, ['*', ['get', 'o'], 2.4]];
+    const tw = ['interpolate', ['linear'], ['zoom'], TOP_SIDES_ZOOM, 1.2, TILE_MIN, 2.2], toff = ['interpolate', ['linear'], ['zoom'], TOP_SIDES_ZOOM, ['*', ['get', 'o'], 1.3], TILE_MIN, ['*', ['get', 'o'], 2.4]];
     map.addSource('tops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'tops', type: 'line', source: 'tops', minzoom: TOP_MIN_ZOOM, maxzoom: TILE_MIN, paint: { 'line-color': kcol('k'), 'line-width': tw, 'line-offset': toff } });
-    map.addLayer({ id: 'tops-2', type: 'line', source: 'tops', minzoom: TOP_MIN_ZOOM, maxzoom: TILE_MIN, filter: ['!=', ['get', 'k2'], ''], paint: { 'line-color': kcol('k2'), 'line-width': tw, 'line-offset': toff, 'line-dasharray': [1.5, 1.5] } });
+    const cw = ['interpolate', ['linear'], ['zoom'], TOP_MIN_ZOOM, 1.4, TOP_SIDES_ZOOM, 2.2];
+    map.addLayer({ id: 'tops-c', type: 'line', source: 'tops', minzoom: TOP_MIN_ZOOM, maxzoom: TOP_SIDES_ZOOM, filter: ['==', ['get', 'o'], 0], paint: { 'line-color': kcol('k'), 'line-width': cw } });
+    map.addLayer({ id: 'tops-c2', type: 'line', source: 'tops', minzoom: TOP_MIN_ZOOM, maxzoom: TOP_SIDES_ZOOM, filter: ['all', ['==', ['get', 'o'], 0], ['!=', ['get', 'k2'], '']], paint: { 'line-color': kcol('k2'), 'line-width': cw, 'line-dasharray': [1.5, 1.5] } });
+    map.addLayer({ id: 'tops', type: 'line', source: 'tops', minzoom: TOP_SIDES_ZOOM, maxzoom: TILE_MIN, filter: ['!=', ['get', 'o'], 0], paint: { 'line-color': kcol('k'), 'line-width': tw, 'line-offset': toff } });
+    map.addLayer({ id: 'tops-2', type: 'line', source: 'tops', minzoom: TOP_SIDES_ZOOM, maxzoom: TILE_MIN, filter: ['all', ['!=', ['get', 'o'], 0], ['!=', ['get', 'k2'], '']], paint: { 'line-color': kcol('k2'), 'line-width': tw, 'line-offset': toff, 'line-dasharray': [1.5, 1.5] } });
     setTops();
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
@@ -1358,7 +1370,7 @@ function refreshPopup() {
       // saved curbs click from SAVED_HOVER_ZOOM (a wider box, for fingers)
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= 14) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       return { z, sv, st };
     };
     map.on('click', e => {
@@ -1375,7 +1387,7 @@ function refreshPopup() {
       // saved curbs hover from SAVED_HOVER_ZOOM, with their rules from the rule sets
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= 14) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
       if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
@@ -1433,8 +1445,17 @@ function refreshPopup() {
     const toggle = (id, layers) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; layers.forEach(l => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); setPressed(id, on); }; };
     // the curb lines (and their hover and pin highlights); loading, counts and the strip carry on
     toggle('curbs-on', map.getStyle().layers.filter(l => l.source === 'curbs' || l.source === 'saved' || l.source === 'tops').map(l => l.id));
-    toggle('rpp', ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']);
-    toggle('rpp-blocks', ['rpp-blocks-fill', 'rpp-blocks-line']);
+    // RPP letters: plain from 15, in circles from 17 while Blocks shows (the block fills already carry the color),
+    // from 15 when Blocks is off, never when Circles is off
+    const rppLetters = () => {
+      const on = id => $(id).getAttribute('aria-pressed') === 'true', lt = on('rpp'), bl = on('rpp-blocks'), ci = on('rpp-circles');
+      const from = !ci ? 24 : bl ? MIN_ZOOM : 15, vis = v => v ? 'visible' : 'none';
+      map.setLayerZoomRange('rpp-lab-plain', 15, from); map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
+      map.setLayoutProperty('rpp-areas-lab', 'visibility', vis(lt));
+      for (const l of ['rpp-lab-plain', 'rpp-dot', 'rpp-lab']) map.setLayoutProperty(l, 'visibility', vis(lt));
+      for (const l of ['rpp-blocks-fill', 'rpp-blocks-line']) map.setLayoutProperty(l, 'visibility', vis(bl));
+    };
+    for (const id of ['rpp', 'rpp-blocks', 'rpp-circles']) $(id).onclick = () => { setPressed(id, $(id).getAttribute('aria-pressed') !== 'true'); rppLetters(); };
     toggle('rpp-areas', ['rpp-areas-fill', 'rpp-areas-line']);
     // fold: phones start folded (one line: the status and a strip of curb colors in view); remembered
     let folded = matchMedia('(max-width: 600px)').matches;
