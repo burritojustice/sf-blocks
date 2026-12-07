@@ -2,6 +2,14 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-areas-6)
+- Area cards say "street parking", compare as "about 1.5x the city average of 2.5%", and compare totals in the same unit ("7% of the city's 755 acres").
+- A pinned area card sits bottom right and has its own Per home / Per person / % land / Total buttons.
+- Parks, the Presidio and the islands are left out of per-home and per-person figures in every area set, census tracts included.
+- The bar at the top says what's drawn at each zoom and mode, and notes the switch from areas to curbs at zoom 15.
+- Saved curbs get wider with a dark edge on hover again.
+- Area list values no longer wrap.
+
 ## 2026-12-07 (curb-areas-5)
 - The area card follows the figure picked (per home, per person, % land, total) and the kind: its sentence, a large figure with rank, city, median and mean, and the other three figures in a line.
 - "In view" is now **By streets**. In By area, the area menu sits next to the buttons, units move to the Spaces | Length | Area row, and CSV moves to the right of the status line.
