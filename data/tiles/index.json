@@ -351,6 +351,38 @@
       "source": "f343994458dd"
     },
     {
+      "id": "sidewalk_widths",
+      "label": "Sidewalk widths (2014)",
+      "year": "2014",
+      "file": "sidewalk_widths.pmtiles",
+      "format": "pmtiles",
+      "layer": "sidewalk_widths",
+      "bytes": 532534,
+      "features": 16174,
+      "records": 16174,
+      "geometry": "LineString",
+      "minzoom": 15,
+      "maxzoom": 15,
+      "detailzoom": 15,
+      "fields": {
+        "cnn": "id",
+        "street": "text",
+        "st_type": "text",
+        "class": "text",
+        "width_min": "text",
+        "width_reco": "text",
+        "sidewalk_f": "text",
+        "side": "text",
+        "analysis_neighborhood": "text",
+        "supervisor_district": "text"
+      },
+      "stats": "sidewalk_widths.stats.json",
+      "dataset": "4g86-grxu",
+      "page": "https://data.sf.gov/d/4g86-grxu",
+      "retrieved": "2026-12-07",
+      "source": "ec67ecdf23c6"
+    },
+    {
       "id": "street_sweeping",
       "label": "Street sweeping",
       "year": "current",

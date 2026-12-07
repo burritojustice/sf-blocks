@@ -1,0 +1,33 @@
+{
+  "id": "sidewalk_widths",
+  "label": "Sidewalk widths (2014)",
+  "dataset": "4g86-grxu",
+  "page": "https://data.sf.gov/d/4g86-grxu",
+  "year": "2014",
+  "fields": {
+    "cnn": "id:cnn",
+    "street": "text:street",
+    "st_type": "text:st_type",
+    "class": "text:class",
+    "width_min": "text:width_min",
+    "width_reco": "text:width_reco",
+    "sidewalk_f": "text:sidewalk_f",
+    "side": "text:side",
+    "analysis_neighborhood": "text:analysis_neighborhood",
+    "supervisor_district": "text:supervisor_district"
+  },
+  "categories": [
+    "st_type",
+    "class",
+    "width_min",
+    "width_reco",
+    "sidewalk_f",
+    "side",
+    "supervisor_district"
+  ],
+  "tiles": {
+    "minzoom": 15,
+    "maxzoom": 15
+  },
+  "format": "geojson"
+}
