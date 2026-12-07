@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.07.5
+- Curbs page, By area: Total counts, a kind menu with kind-colored maps, RPP layers off while areas show, three more parks without residents, and clearer sentences against the city average.
+- Curbs page: from zoom 13 to 15.5, street sides colored by their top kind of curb, dashed with the second.
+
 ## 2026.12.07.4
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-05 curb pull.
 

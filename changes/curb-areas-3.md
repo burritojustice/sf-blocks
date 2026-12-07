@@ -1,2 +1,0 @@
-- Curbs page, By area: Total counts, a kind menu with kind-colored maps, RPP layers off while areas show, three more parks without residents, and clearer sentences against the city average.
-- Curbs page: from zoom 13 to 15.5, street sides colored by their top kind of curb, dashed with the second.
