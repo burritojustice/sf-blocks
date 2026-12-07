@@ -414,7 +414,7 @@ def main():
     ap.add_argument('--policies', required=True, help="the pull's policies.json(.gz), or data/curbs/policies.json")
     ap.add_argument('--pulled', help='the pull date, YYYY-MM-DD (from its manifest.json if next to the zones)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'data', 'curbs'))
-    ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; i: zone id, first 6; u: last updated, YYYYMMDD; ps: rule set, in policy_sets.json), and policy_sets.json next to the facts')
+    ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; len: meters; i: zone id, first 6; u: last updated, YYYYMMDD; ps: rule set, in policy_sets.json), and policy_sets.json next to the facts')
     a = ap.parse_args()
     t0 = time.time()
     zones = json.load(opener(a.zones))
@@ -476,7 +476,7 @@ def main():
                     set_ids[pids] = len(sets); sets.append(list(pids))
                 # kept small (the tiles are about 20 MB): the page compares a live zone with its saved one by i, the
                 # rule set and the ends of the line; streets and blocks are in the facts files
-                p = {'k': bucket(r), 'sp': round(r['sp'], 1), 'i': z['curb_zone_id'][:6], 'ps': set_ids[pids]}
+                p = {'k': bucket(r), 'sp': round(r['sp'], 1), 'i': z['curb_zone_id'][:6], 'ps': set_ids[pids], 'len': round(r['len'], 1)}
                 if z.get('last_updated_date'): p['u'] = int(time.strftime('%Y%m%d', time.gmtime(z['last_updated_date'] / 1000)))
                 f.write(json.dumps({'type': 'Feature', 'properties': p,
                                     'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in r['c']]}},

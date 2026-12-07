@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (#162)
+- **Click or tap a saved curb** (from zoom 16) to pin it: the card shows its kind, length, spaces, rules and when SFMTA last updated it, and the link keeps it (`?zone=` with the zone id's first 6 characters), so it can be sent.
+- **Live curbs are a button, not a prompt.** Saved curbs show by default; **⟳ Live curbs** (from zoom 17 on a computer, 16.5 on a phone) switches to live curbs from SFMTA, and back.
+- Map controls and About take less room folded. On a phone, Map controls starts folded, and both stay in sight under the legend, which scrolls on its own.
+- About is a bulleted list.
+
 ## 2026-12-06 (#161)
 - Clicking a kind's name picks it again (only this kind, then all but it) when the saved curbs are showing; it only looked at live curbs.
 - The layer rows fold under **Map controls**, and its triangle and About's are full size (22 px in a 32 px target), like the panel's.
