@@ -1,6 +1,6 @@
 {
  "pulled": "2026-12-05",
- "built": "2026-12-06",
+ "built": "2026-12-07",
  "city": {
   "spaces": 199214,
   "free": 121798,
@@ -10,13 +10,19 @@
   "driveways": 141995,
   "curb_m": 2594038,
   "no_parking_m": 758616,
+  "free_m": 758253,
+  "permit_m": 382247,
+  "paid_m": 105758,
+  "other_m": 6728,
+  "driveways_m": 581743,
   "homes": 406628,
-  "people": 873965
+  "people": 873965,
+  "land_m2": 121507089
  },
  "sets": {
   "analysis_neighborhoods": 41,
   "supervisor_districts": 11,
-  "census_tracts": 241,
+  "census_tracts": 242,
   "zip_codes": 27,
   "rpp_areas": 32,
   "sf_find_neighborhoods": 117,
