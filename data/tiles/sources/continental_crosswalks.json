@@ -1,0 +1,49 @@
+{
+  "id": "continental_crosswalks",
+  "label": "Continental crosswalks",
+  "dataset": "g9zy-srvv",
+  "page": "https://data.sf.gov/d/g9zy-srvv",
+  "year": "current",
+  "fields": {
+    "objectid_12": "text:objectid_12",
+    "objectid_1": "text:objectid_1",
+    "nodelayer": "text:nodelayer",
+    "cnn": "id:cnn",
+    "streetname": "text:streetname",
+    "cross_street": "text:cross_street",
+    "report_date": "date:report_date",
+    "yr_install": "text:yr_install",
+    "continental": "text:continental",
+    "longitude": "num:longitude",
+    "latitude": "num:latitude",
+    "last_repair_date": "text:last_repair_date",
+    "analysis_neighborhood": "text:analysis_neighborhood",
+    "supervisor_district": "text:supervisor_district"
+  },
+  "categories": [
+    "nodelayer",
+    "yr_install",
+    "continental",
+    "last_repair_date",
+    "analysis_neighborhood",
+    "supervisor_district"
+  ],
+  "tiles": {
+    "minzoom": 15,
+    "maxzoom": 15
+  },
+  "format": "csv",
+  "point": {
+    "wkt": "shape"
+  },
+  "geometry": {
+    "cnn": "cnn"
+  },
+  "stack_by_cnn": {
+    "keep": [
+      "nodelayer",
+      "yr_install",
+      "continental"
+    ]
+  }
+}
