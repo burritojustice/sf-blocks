@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.07.4
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-05 curb pull.
+
 ## 2026.12.07.3
 - **Sidewalk widths (2014)** (`sidewalk_widths`): 16,174 features from 16,174 rows, 0.5 MB `sidewalk_widths.pmtiles`; 0 rows outside the region or without a location. Data year: 2014.
 - Curbs page: **By area**, the curb census by neighborhood, district, tract, ZIP or RPP area: spaces, length or area (8 ft wide), per home, per person or % of land, as a map, bars with the city's median and mean, and a card with a sentence comparing each area to SF. CSV download.
