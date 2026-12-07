@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.07.7
+- Curbs page: area cards that follow the figure and kind picked, By streets / By area layout changes, Analysis neighborhoods named as the default, and areas handing over to streets at zoom 15.
+
 ## 2026.12.07.6
 - Curbs page: top-kind street centerlines at zoom 13–14, street hover from 13, an RPP Circles button (circles from 15 with Blocks off), zoom level and location buttons, and a quieter zoom notice.
 
