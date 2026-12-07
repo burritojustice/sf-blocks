@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.07.8
+- Curbs page: area card wording (street parking, 1.5x the city average, totals in like units), pinned card bottom right with ratio buttons, parks left out in every area set, a zoom bar for each zoom and mode, saved-curb hover highlight, and no wrapping in the area list.
+
 ## 2026.12.07.7
 - Curbs page: area cards that follow the figure and kind picked, By streets / By area layout changes, Analysis neighborhoods named as the default, and areas handing over to streets at zoom 15.
 

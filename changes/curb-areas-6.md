@@ -1,1 +1,0 @@
-- Curbs page: area card wording (street parking, 1.5x the city average, totals in like units), pinned card bottom right with ratio buttons, parks left out in every area set, a zoom bar for each zoom and mode, saved-curb hover highlight, and no wrapping in the area list.
