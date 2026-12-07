@@ -1,1 +1,0 @@
-- **Continental crosswalks** (`continental_crosswalks`): 9,676 features from 9,678 rows, 4.5 MB `continental_crosswalks.geojson`; 0 rows outside the region or without a location. Data year: current. Drawn as streets by CNN; 41 rows with a CNN that isn't in streets.json (kept at their own point when they have one).

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.07.2
+- **Continental crosswalks** (`continental_crosswalks`): 9,676 features from 9,678 rows, 4.5 MB `continental_crosswalks.geojson`; 0 rows outside the region or without a location. Data year: current. Drawn as streets by CNN; 41 rows with a CNN that isn't in streets.json (kept at their own point when they have one).
+
 ## 2026.12.07
 - Curbs page: click or tap saved curbs to pin them (in the link); live curbs by a toggle button (17, or 16.5 on phones); tighter folds; Map controls in sight on phones; About as a list. Tiles carry each zone's length.
 
