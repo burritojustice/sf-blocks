@@ -1,1 +1,0 @@
-- Curbs page: top-kind street centerlines at zoom 13–14, street hover from 13, an RPP Circles button (circles from 15 with Blocks off), zoom level and location buttons, and a quieter zoom notice.

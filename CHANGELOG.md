@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.07.6
+- Curbs page: top-kind street centerlines at zoom 13–14, street hover from 13, an RPP Circles button (circles from 15 with Blocks off), zoom level and location buttons, and a quieter zoom notice.
+
 ## 2026.12.07.5
 - Curbs page, By area: Total counts, a kind menu with kind-colored maps, RPP layers off while areas show, three more parks without residents, and clearer sentences against the city average.
 - Curbs page: from zoom 13 to 15.5, street sides colored by their top kind of curb, dashed with the second.
