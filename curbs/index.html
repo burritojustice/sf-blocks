@@ -114,10 +114,11 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .akey .muted { margin: 0 3px; }
 .ahdr { font-size: 11.5px; margin: 2px 0 4px; }
 .alines { position: relative; }
-.alst { display: grid; grid-template-columns: minmax(0, 132px) 1fr 52px; gap: 2px 8px; align-items: center; font-size: 12.5px; max-height: 42vh; overflow: auto; }
+.alst { display: grid; grid-template-columns: minmax(0, 132px) 1fr auto; gap: 2px 8px; align-items: center; font-size: 12.5px; max-height: 42vh; overflow: auto; }
 .alst .an { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .alst .an:hover { text-decoration: underline; }
 .alst .tot { font-weight: 600; }
+.alst .num { white-space: nowrap; text-align: right; }
 .alst .few { color: #868e96; }
 .acol { position: relative; height: 14px; }
 .ab { position: absolute; left: 0; top: 2px; height: 10px; display: flex; border-radius: 2px; overflow: hidden; }
@@ -144,6 +145,8 @@ details.about > summary { list-style: none; cursor: pointer; color: var(--ink); 
 details.about > summary::-webkit-details-marker { display: none; }
 details.about .tri { display: inline-flex; min-width: 30px; height: 24px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; margin-left: -8px; transition: transform .15s; }
 details.about[open] .tri { transform: rotate(90deg); }
+#pin.abot { top: auto; bottom: 28px; }
+.aperc { margin: 4px 0 2px; } .aperc .seg button { font-size: 12px; padding: 2px 7px; }
 @media (max-width: 600px) { #pin { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; max-height: 45%; } }
 .nw { white-space: nowrap; }
 .rule { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
@@ -894,20 +897,49 @@ function legend() {
       `<label><input type="checkbox" data-k="${k}" ${off.has(k) ? '' : 'checked'}><span class="sw" style="background:${c}"></span><span class="lab" data-pick="${k}" title="Click: only this kind. Again: all but it.">${esc(l)}</span><span class="num">${cnt(k) == null ? '–' : cnt(k).toLocaleString()}</span><span class="num">${fmtTotal(m[k])}</span><span class="num">${pct(m[k] / total * 100)}</span></label>`).join('') +
     (total ? `<span class="tot"></span><span class="tot"></span><span class="tot">All zones</span><span class="num tot" title="Parking spaces, not counting driveways">${Math.round(count).toLocaleString()}</span><span class="num tot">${fmtTotal(total)}</span><span class="num tot">100%</span>` : '');
 }
+// the bar at the top of the map: what's drawn at this zoom, in each mode
+let lastZ = null, noteUntil = 0, noteTimer = null;
+function zoomLine(z) {
+  const on = id => $(id)?.getAttribute('aria-pressed') === 'true';
+  if (byArea && z < AREA_MAX_ZOOM) return `${aDef()[2]}: ${aPerName().replace(/^./, c => c.toLowerCase())} · curbs from zoom ${AREA_MAX_ZOOM}`;
+  if (z < TOP_MIN_ZOOM) return `${on('rpp-areas') && !byArea ? 'Residential permit (RPP) areas · ' : ''}curbs by street from zoom ${TOP_MIN_ZOOM}`.replace(/^c/, 'C');
+  if (z < TOP_SIDES_ZOOM) return `Streets in their most common curb · each side from zoom ${TOP_SIDES_ZOOM}`;
+  if (z < TILE_MIN) return `Each side in its most common curb · painted curbs from zoom ${TILE_MIN}`;
+  return `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''}`;
+}
+function zoomNote(msg, ms = 3500) {
+  noteUntil = Date.now() + ms; $('zoomin').textContent = msg; $('zoomin').hidden = false;
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => { noteUntil = 0; status(); }, ms);
+}
+function areaAtCenter() {
+  if (!map.getSource('areas')) return null;
+  const c = map.getCenter(), inRing = (p, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) o = !o; } return o; };
+  for (const f of map.querySourceFeatures('areas')) {
+    const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    if (polys.some(pl => inRing([c.lng, c.lat], pl[0]) && !pl.slice(1).some(h => inRing([c.lng, c.lat], h)))) return String(f.properties[aDef()[1]]);
+  }
+  return null;
+}
 function status() {
   if (!map) return;
   const z = map.getZoom();
-  $('zoomin').hidden = z >= MIN_ZOOM || byArea;
+  $('zoomin').hidden = z >= MIN_ZOOM;
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
-  if (z < MIN_ZOOM) $('zoomin').textContent = z >= TILE_MIN ? `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''} · now ${z.toFixed(1)}` : `Zoom in to ${TILE_MIN} to draw curbs · now ${z.toFixed(1)}`;
+  if (z < MIN_ZOOM && Date.now() > noteUntil) $('zoomin').textContent = zoomLine(z) + ` · now ${z.toFixed(1)}`;
+  // By area: crossing zoom 15 hands the map from the areas to the curbs, and back
+  if (byArea && lastZ != null && (lastZ < AREA_MAX_ZOOM) !== (z < AREA_MAX_ZOOM)) {
+    const an = areaAtCenter();
+    zoomNote(z >= AREA_MAX_ZOOM ? `Switching from ${an ? aLabel(an) : aDef()[2].toLowerCase()} to painted curbs at zoom ${AREA_MAX_ZOOM}` : `Back to ${aDef()[2].toLowerCase()} below zoom ${AREA_MAX_ZOOM}`);
+  }
+  lastZ = z;
   let wait = 0; for (const v of ruleState.values()) if (v === 'waiting' || v === 'retrying') wait++;
   toast(running + queue.length + boxWaits, wait);
   visitLine();
-  $('mini').textContent = z < MIN_ZOOM ? `Zoom in to ${MIN_ZOOM} to draw curbs` : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
+  $('mini').textContent = z < MIN_ZOOM ? zoomLine(z) : `${zones.size.toLocaleString()} zones` + (running + queue.length || wait ? ' · loading' : '');
   // one line, so the buttons under it don't jump as the counts change; the full text is in the tooltip
   const areas = running + queue.length, loading = [areas && `${areas} areas`, wait && `${wait} rule${wait === 1 ? '' : 's'}`, !streets && 'street grid'].filter(Boolean);
-  $('status').innerHTML = z < MIN_ZOOM || !liveOn ? (facts?.pulled ? `Saved curbs from ${facts.pulled} · ${ago(facts.pulled)}` : `<b>Zoom in</b> to ${TILE_MIN} to draw curbs (now ${z.toFixed(1)})`)
+  $('status').innerHTML = z < MIN_ZOOM || !liveOn ? (facts?.pulled ? `Saved curbs from ${facts.pulled} · ${ago(facts.pulled)}` : 'Loading the saved curbs…')
     : `${zones.size.toLocaleString()} zones` + (loading.length ? ` · ${loading.join(' · ')} loading${stalled ? ' (waiting on SFMTA)' : ''}` : ' loaded') + (failed ? ` · ${failed} not found` : '');
   $('status').title = $('status').textContent;
 }
@@ -1013,7 +1045,9 @@ function aPerVal(r, mode = aMode, per = aPer, kind = aKind) {
 // rows that count for the city's spread: areas with people living there (parks and islands distort per-home figures)
 // areas whose homes and people aren't counted (John): left out of per-home and per-person figures and the city's
 // spread, and their cards don't show homes or people; also any area with few homes (parks)
-const NO_RESIDENTS = new Set(['Golden Gate Park', 'Treasure Island', 'Treasure Island/YBI', 'Lincoln Park', 'McLaren Park', 'Presidio']);
+// parks, the Presidio and the islands, in every area set (census tracts 601 Presidio, 9802 Lincoln Park, 9803 Golden
+// Gate Park, 9804.01 the zoo and Lake Merced, 9809 Treasure Island)
+const NO_RESIDENTS = new Set(['Golden Gate Park', 'Treasure Island', 'Treasure Island/YBI', 'Yerba Buena Island', 'Lincoln Park', 'Lincoln Park / Ft. Miley', 'McLaren Park', 'Presidio', 'Presidio National Park', 'Candlestick Point SRA', '601', '9802', '9803', '9804.01', '9809']);
 const aFew = r => NO_RESIDENTS.has(r.area) || r.homes < (aSet === 'census_tracts' ? 100 : 500);
 const aCounted = (rows, per = aPer) => rows.filter(r => per === 'land' ? r.land_m2 > 0 : per === 'total' ? true : !aFew(r));
 function fmtArea(m2) {
@@ -1032,7 +1066,7 @@ function aFmtPer(v, mode = aMode, per = aPer) {
 }
 function aPerName(mode = aMode, per = aPer) {
   mode = aKind === 'no_parking' && mode === 'sp' ? 'len' : mode;
-  const what = aKind === 'all' ? { sp: 'Parking spaces', len: 'Parking curb', area: 'Parking area' }[mode]
+  const what = aKind === 'all' ? { sp: 'Street parking spaces', len: 'Street parking curb', area: 'Street parking area' }[mode]
     : aKind === 'driveways' ? { sp: 'Driveways', len: 'Driveway curb', area: 'Driveway area' }[mode]
     : `${AKINDS.find(k => k[0] === aKind)[1]} ${aKind === 'no_parking' ? 'curb' : 'parking'}${{ sp: ' spaces', len: '', area: ' area' }[mode]}`;
   return per === 'land' ? `% of land in ${what.toLowerCase().replace(/ area$/, '')}` : per === 'total' ? `${what}, total` : `${what} per ${per}`;
@@ -1050,14 +1084,10 @@ function aSentence(r, per = 'home') {
   const D = per === 'person' ? 'people' : 'homes', P = 'per ' + per, Pc = 'Per ' + per;
   if (!r[D] || !aCity || NO_RESIDENTS.has(r.area)) return '';
   const c = aCity, sp = aSpaces(r) / r[D], csp = (c.free + c.permit + c.paid + c.other) / c[D], x = sp / csp;
-  const name = aSay(r.area), nums = `(${sp.toFixed(2)}, against ${csp.toFixed(2)} for the city)`;
-  // 1. spaces per home against the city's average, said only as a comparison with the average
-  const times = x >= 1.9 ? (Math.abs(x - 2) < 0.25 ? 'about twice' : `about ${Math.round(x * 2) / 2} times`) : `about ${x.toFixed(1)} times`;
-  const lead = x >= 1.4 ? `${name} has ${times} the city's average parking spaces ${P} ${nums}.` :
-    x <= 0.4 ? `${name} has ${x < 0.22 ? 'a small fraction' : 'about a ' + (x < 0.3 ? 'quarter' : 'third')} of the city's average parking spaces ${P} ${nums}.` :
-    x < 0.87 ? `${name} has fewer parking spaces ${P} than the city average ${nums}.` :
-    x > 1.15 ? `${name} has more parking spaces ${P} than the city average ${nums}.` :
-    `${name} is close to the city average for parking spaces ${P} (${sp.toFixed(2)}).`;
+  const name = aSay(r.area);
+  // 1. spaces per home against the city's average: "The Sunset has 0.88 street parking spaces per home, about
+  //    1.8x the city average of 0.49."
+  const lead = `${name} has ${sp.toFixed(2)} street parking spaces ${P}, ${aX(x)} the city average of ${csp.toFixed(2)}.`;
   // 2. each kind per home against the city's average: "Per home, it has a lot more free parking and more
   //    driveways than average, but less permit and metered parking." Parking is a mass noun (less); driveways are
   //    counted (fewer). Kinds it has almost none of get their own sentence, and average ones a closing one.
@@ -1080,9 +1110,15 @@ function aSentence(r, per = 'home') {
 }
 // the card leads with the figure picked above the list (per home, per person, % land or total, for the kind
 // picked), then the other three, then the bars by kind
-const AK_NOUN = { all: 'parking spaces', free: 'free parking spaces', permit: 'permit parking spaces', paid: 'metered parking spaces', other: 'accessible and motorcycle spaces', driveways: 'driveways', no_parking: 'no-parking curb' };
-function aTimes(x) {
-  return x >= 1.9 ? (Math.abs(x - 2) < 0.25 ? 'about twice' : `about ${Math.round(x * 2) / 2} times`) : x >= 1.15 ? `about ${x.toFixed(1)} times` : x > 0.87 ? 'close to' : x >= 0.4 ? `about ${x >= 0.6 ? x.toFixed(1) + ' times' : x >= 0.45 ? 'half' : 'two fifths of'}` : x >= 0.22 ? `about a ${x < 0.3 ? 'quarter' : 'third'} of` : 'a small fraction of';
+const AK_NOUN = { all: 'street parking spaces', free: 'free parking spaces', permit: 'permit parking spaces', paid: 'metered parking spaces', other: 'accessible and motorcycle spaces', driveways: 'driveways', no_parking: 'no-parking curb' };
+// against the city average: "about 1.5x", "close to", "under 0.1x"
+const aX = x => x > 0.87 && x < 1.15 ? 'close to' : x < 0.1 ? 'under 0.1x' : `about ${x.toFixed(1)}x`;
+const aPoss = n => n + (/s$/.test(n) ? "'" : "'s");
+// a total in the same unit as another (acres with acres, not acres with square miles)
+function aFmtLike(v, ref, mode) {
+  if (mode !== 'area') return aFmt(v, mode);
+  const big = /sq mi|km²/.test(fmtArea(ref)); if (big) return fmtArea(v);
+  return units === 'metric' ? Math.round(v / 1e4).toLocaleString() + ' ha' : Math.round(v / 4046.86).toLocaleString() + ' acres';
 }
 function aLead(r, per, kind, mode) {
   const name = aSay(r.area), me = aPerVal(r, mode, per, kind), cv = aPerVal({ ...aCity, area: '' }, mode, per, kind);
@@ -1090,25 +1126,28 @@ function aLead(r, per, kind, mode) {
   if (kind === 'all' && mode === 'sp' && (per === 'home' || per === 'person')) return aSentence(r, per);
   const counted = aCounted(aRows, per).filter(x => aPerVal(x, mode, per, kind) != null).sort((a, b) => aPerVal(b, mode, per, kind) - aPerVal(a, mode, per, kind));
   const i = counted.indexOf(r), n = counted.length, set = aDef()[2].replace(/s$/, '').toLowerCase(), more = counted[0] && aLabel(counted[0].area);
-  const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${mode === 'sp' && kind !== 'no_parking' ? 'fewer' : 'less'} than any other ${set}` : '';
-  const noun = mode === 'sp' && kind !== 'no_parking' ? AK_NOUN[kind] : mode === 'area' ? `ground in ${kind === 'all' ? 'curb parking' : AK_NOUN[kind].replace(/ spaces$/, '')}` : `curb in ${kind === 'all' ? 'parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '')}`;
-  const x = cv ? me / cv : 1, t = aTimes(x), avg = t === 'close to' ? `close to the city's average (${aFmtPer(cv, mode, per)})` : `${t}${/of$|times$|twice$/.test(t) ? '' : ''} the city's average (${aFmtPer(cv, mode, per)})`;
+  const count = mode === 'sp' && kind !== 'no_parking';
+  const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${count ? 'fewer' : 'less'} than any other ${set}` : '';
+  const Rank = rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : '';
+  const thing = kind === 'all' ? 'street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
+  const noun = count ? AK_NOUN[kind] : mode === 'area' ? `ground in ${thing}` : `curb in ${thing}`;
+  const x = cv ? me / cv : 1;
   if (per === 'total') {
     const share = cv ? Math.round(me / cv * 100) : 0;
-    let out = `${name} has ${aFmtPer(me, mode, per)} ${mode === 'sp' && kind !== 'no_parking' ? noun : 'of ' + noun}${rank ? ', ' + rank : ''}: ${share < 1 ? 'under 1' : share}% of the city's ${aFmtPer(cv, mode, per)}.`;
+    let out = `${name} has ${aFmtPer(me, mode, per)} ${count ? noun : 'of ' + noun}${rank ? ', ' + rank : ''}: ${share < 1 ? 'under 1' : share}% of the city's ${aFmtLike(cv, me, mode)}.`;
     if (kind === 'all') { const t2 = aVal(r, mode, 'all') || 1, pc = g => Math.round(aGroupVal(r, g, mode) / t2 * 100); out += ` ${pc('free')}% of it is free, ${pc('permit')}% permit, ${pc('paid')}% metered.`; }
     return out;
   }
-  if (per === 'land') return `${kind === 'all' ? 'Curb parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/^./, c => c.toUpperCase())} takes ${aFmtPer(me, mode, per)} of ${name}'s land, ${t} the city's ${aFmtPer(cv, mode, per)}.${rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : ''} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.`;
-  return `${name} has ${aFmtPer(me, mode, per)} ${mode === 'sp' && kind !== 'no_parking' ? noun : 'of ' + noun} per ${per}, ${avg}.${rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : ''}`;
+  if (per === 'land') { const T = thing.replace(/^./, c => c.toUpperCase()); return `${T} ${/s$/.test(thing) ? 'take' : 'takes'} ${aFmtPer(me, mode, per)} of ${aPoss(name)} land, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.`; }
+  return `${name} has ${aFmtPer(me, mode, per)} ${count ? noun : 'of ' + noun} per ${per}, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank}`;
 }
-function areaCardHTML(name, mode = aMode) {
+function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const r = aRows?.find(x => x.area === name); if (!r) return '';
   const kind = aKind, per = aPer, fm = aModeNow(mode);
   const gs = [...AGROUPS, 'driveways'], mx = Math.max(...gs.map(g => aGroupVal(r, g, mode))) || 1;
   const seg = `<span class="seg">${[['sp', 'Spaces'], ['len', 'Length'], ['area', 'Area']].map(([m, l]) => `<button type="button" data-amode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</span>`;
   const bars = gs.map(g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(aGroupVal(r, g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${aFmt(aGroupVal(r, g, mode), mode)}</span></div>`).join('') +
-    `<div class="abr tot"><span>Parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>`;
+    `<div class="abr tot"><span>Street parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>`;
   // the picked figure, big, with where it falls among the areas
   const me = aPerVal(r, fm, per, kind), counted = aCounted(aRows, per).filter(x => aPerVal(x, fm, per, kind) != null), s = aStats(counted, x => aPerVal(x, fm, per, kind));
   const col = kind === 'all' ? '#A63603' : kind === 'driveways' ? '#495057' : AK_COL[kind];
@@ -1125,8 +1164,9 @@ function areaCardHTML(name, mode = aMode) {
   const others = [['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].filter(([p]) => p !== per)
     .map(([p, l]) => { const v = aPerVal(r, fm, p, kind); return v == null ? '' : `<span>${l} <b>${aFmtPer(v, fm, p)}</b></span>`; }).join('');
   const kindTag = kind === 'all' ? '' : ` · <b>${esc(AKINDS.find(k => k[0] === kind)[1])}</b>`;
-  return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span><div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
-    `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
+  const perSeg = pinnedCard ? `<div class="aperc"><span class="seg">${[['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].map(([p, l]) => `<button type="button" data-aper="${p}" class="${p === per ? 'on' : ''}">${l}</button>`).join('')}</span></div>` : '';
+  return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span>${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
+    `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Street parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
 }
 function areasTable() {
   if (!aRows) { $('a-lst').innerHTML = '<span class="muted">Loading…</span>'; return; }
@@ -1270,10 +1310,11 @@ function setLive(on) {
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
 let pinned = null;
-function pinHTML() { return pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? streetHTML(pinned.cnn) : ''; }
+function pinHTML() { return pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? streetHTML(pinned.cnn) : ''; }
 function setPin(what) {
   pinned = what;
   $('pin').hidden = !what;
+  $('pin').classList.toggle('abot', !!what?.area);
   if (what) $('pin-body').innerHTML = pinHTML();
   map.setFilter('curbs-pin', ['==', ['get', 'id'], what?.zone || '']); map.setFilter('curbs-pin-case', ['==', ['get', 'id'], what?.zone || '']);
   if (map.getLayer('saved-pin')) map.setFilter('saved-pin', ['==', ['get', 'i'], what?.saved?.properties.i || '']);
@@ -1353,6 +1394,8 @@ function refreshPopup() {
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
       paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4, 19, 5] } });
     savedOpacity();
+    map.addLayer({ id: 'saved-hover-case', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
+    map.addLayer({ id: 'saved-hover', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
     map.addLayer({ id: 'saved-pin', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' },
       paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 5, 19, 11], 'line-gap-width': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 5] } });
     // what's different from the saved pull: a halo under the live curbs (gone ones dashed), which can blink
@@ -1432,6 +1475,7 @@ function refreshPopup() {
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['saved'] })[0];
       const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const sf = ['==', ['get', 'i'], sv ? sv.properties.i : '']; map.setFilter('saved-hover', sf); map.setFilter('saved-hover-case', sf);
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
       if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
@@ -1445,7 +1489,7 @@ function refreshPopup() {
       else if (!z && !sv && !st) { popWhat = null; pop.remove(); }
       map.getCanvas().style.cursor = z || st || ar ? 'pointer' : sv ? 'help' : '';
     });
-    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); });
+    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
@@ -1462,17 +1506,22 @@ function refreshPopup() {
     for (const [id, set] of [['a-mode', v => { aMode = v; if (v !== 'area' && aPer === 'land') aPer = 'home'; }], ['a-per', v => { aPer = v; if (v === 'land') aMode = 'area'; }], ['a-view', v => { aView = v; }]])
       $(id).addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; set(b.dataset.v);
         for (const [i, val] of [['a-mode', aMode], ['a-per', aPer], ['a-view', aView]]) $(i).querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === val));
-        areasTable(); areasPaint(); saveAreas(); refreshPopup(); });
+        areasTable(); areasPaint(); saveAreas(); refreshPopup(); status(); if (pinned?.area) { pinned.amode = aMode; $('pin-body').innerHTML = pinHTML(); } });
     $('a-csv').onclick = areasCSV;
     $('a-kind').innerHTML = AKINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
-    $('a-kind').onchange = () => { aKind = $('a-kind').value; areasTable(); areasPaint(); saveAreas(); };
+    $('a-kind').onchange = () => { aKind = $('a-kind').value; areasTable(); areasPaint(); saveAreas(); status(); refreshPopup(); if (pinned?.area) $('pin-body').innerHTML = pinHTML(); };
+    $('ctl').addEventListener('click', () => setTimeout(status));
     $('a-lst').addEventListener('click', e => {
       const n = e.target.closest('[data-area]')?.dataset.area; if (!n || n === 'San Francisco') return;
       setPin({ area: n });
       const fs = map.querySourceFeatures('areas', { filter: ['==', ['to-string', ['get', aDef()[1]]], n] });
       if (fs.length) { const b = new maplibregl.LngLatBounds(); fs.forEach(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach(p => p[0].forEach(c => b.extend(c)))); map.fitBounds(b, { padding: 60, maxZoom: 15 }); }
     });
-    $('pin').addEventListener('click', e => { const b = e.target.closest('[data-amode]'); if (!b || !pinned?.area) return; pinned.amode = b.dataset.amode; $('pin-body').innerHTML = pinHTML(); });
+    $('pin').addEventListener('click', e => {
+      if (!pinned?.area) return;
+      const p = e.target.closest('[data-aper]'); if (p) { $('a-per').querySelector(`[data-v="${p.dataset.aper}"]`).click(); pinned.amode = aMode; $('pin-body').innerHTML = pinHTML(); return; }
+      const b = e.target.closest('[data-amode]'); if (!b) return; pinned.amode = b.dataset.amode; $('pin-body').innerHTML = pinHTML();
+    });
     addEventListener('resize', () => { if (byArea) areasTable(); });
     {
       const a = Q.get('area'), i = a ? a.indexOf(':') : -1;
