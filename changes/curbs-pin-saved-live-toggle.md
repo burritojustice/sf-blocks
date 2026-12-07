@@ -1,0 +1,1 @@
+- Curbs page: click or tap saved curbs to pin them (in the link); live curbs by a toggle button (17, or 16.5 on phones); tighter folds; Map controls in sight on phones; About as a list. Tiles carry each zone's length.
