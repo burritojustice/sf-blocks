@@ -1,1 +1,0 @@
-- Curbs page: a full-width By streets / By areas switch with the controls regrouped, No parking in area cards, one RPP circle per area at zoom 13–15, and RPP area outlines on hover.
