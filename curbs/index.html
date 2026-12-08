@@ -59,7 +59,9 @@ button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color:
 @media (prefers-reduced-motion: reduce) { #loading .spin { animation: none; } }
 #loading-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #loading .busy { color: #b02525; }
-@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; } #loading { bottom: 76px; font-size: 12.5px; padding: 6px 12px; } }
+#zoomin { transition: opacity .4s; max-width: calc(100% - 120px); text-align: center; }
+#zoomin.fade { opacity: 0; pointer-events: none; }
+@media (max-width: 600px) { #zoomin { top: auto; bottom: 28px; left: 12px; right: 12px; transform: none; max-width: none; border-radius: 12px; } body.pin-open #zoomin { display: none; } #loading { bottom: 76px; font-size: 12.5px; padding: 6px 12px; } }
 .leg label { display: contents; cursor: pointer; }
 .leg input { margin: 0; }
 .sw { width: 22px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px #0003; }
@@ -113,6 +115,7 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
 .ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
 .ntbl td:last-child { color: #6b7280; }
+.atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
 .ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .aclk { font-size: 11px; white-space: nowrap; }
 .atop { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; }
 .aalso { margin-top: 1px; }
@@ -960,8 +963,15 @@ function zoomLine(z) {
   if (z < TILE_MIN) return `Each side in its most common curb · painted curbs from zoom ${TILE_MIN}`;
   return `Saved curbs${facts?.pulled ? ' from ' + facts.pulled : ''}`;
 }
+// the bar shows when what it says changes, then fades after ZOOM_SHOW ms
+const ZOOM_SHOW = 4000; let zoomFade = null;
+function zoomSay(t, ms = ZOOM_SHOW) {
+  const el = $('zoomin'); if (el.textContent === t && el.classList.contains('fade')) return;
+  if (el.textContent !== t) el.textContent = t;
+  el.classList.remove('fade'); clearTimeout(zoomFade); zoomFade = setTimeout(() => el.classList.add('fade'), ms);
+}
 function zoomNote(msg, ms = 3500) {
-  noteUntil = Date.now() + ms; $('zoomin').textContent = msg; $('zoomin').hidden = false;
+  noteUntil = Date.now() + ms; $('zoomin').hidden = false; zoomSay(msg, ms);
   clearTimeout(noteTimer); noteTimer = setTimeout(() => { noteUntil = 0; status(); }, ms);
 }
 function areaAtCenter() {
@@ -979,7 +989,7 @@ function status() {
   $('zoomin').hidden = z >= MIN_ZOOM;
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
-  if (z < MIN_ZOOM && Date.now() > noteUntil) $('zoomin').textContent = zoomLine(z);
+  if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z));
   // By area: crossing zoom 15 hands the map from the areas to the curbs, and back
   if (byArea && lastZ != null && (lastZ < AREA_MAX_ZOOM) !== (z < AREA_MAX_ZOOM)) {
     const an = areaAtCenter();
@@ -1244,9 +1254,13 @@ function areaCardHTML(name, mode = aMode, pinnedCard = false) {
     gs.map(g => `<tr class="${g === 'driveways' ? 'dw' : g === 'no_parking' ? 'np dw' : ''}"><td><i style="background:${AG_COL[g]}"></i>${AG_NAME[g]}</td>${['sp', 'len', 'area'].map(m => `<td>${g === 'no_parking' && m === 'sp' ? '–' : sh(gv(g, m), m)}</td>`).join('')}</tr>`).join('').replace(/(<tr class="np dw">)/, `<tr class="tot"><td>Street parking</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aVal(r, m, 'all'), m)}</td>`).join('')}</tr>$1`) + `</table>`;
   const perSeg = pinnedCard ? `<div class="aperc"><span class="seg">${[['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].map(([p, l]) => `<button type="button" data-aper="${p}" class="${p === per ? 'on' : ''}">${l}</button>`).join('')}</span></div>` : '';
   const head = `<div class="ahead"><span><b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span></span>${pinnedCard ? '' : '<span class="muted aclk">click to pin</span>'}</div>`;
-  if (!pinnedCard) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
-    return head + `<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${bigTop}<div class="atop"><div>${bigRest}${also}</div>${pie()}</div><div class="aoth">${others}</div>${table}`; }
-  return head + `${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}${also}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
+  // a pinned card can pick the kind too (on phones it's the easiest place to)
+  const kindSel = `<select class="akind" data-akind aria-label="Kind of curb">${AKINDS.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const tools = pinnedCard ? `<div class="atools">${seg}${kindSel}</div>` : '';
+  // hover, and pinned on phones (no hover there): the pie and the table of all three measures
+  if (!pinnedCard || PHONE) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
+    return head + `${perSeg}${tools}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${bigTop}<div class="atop"><div>${bigRest}${also}</div>${pie()}</div><div class="aoth">${others}</div>${table}`; }
+  return head + `${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}${also}<div class="aoth">${others}</div>${tools}<div class="abars">${bars}</div>` +
     `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Footprint is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
 }
 function areasTable() {
@@ -1523,6 +1537,7 @@ function setPin(what) {
   pinned = what;
   $('pin').hidden = !what;
   $('pin').classList.toggle('abot', !!what?.area);
+  document.body.classList.toggle('pin-open', !!what);
   if (what) $('pin-body').innerHTML = pinHTML();
   map.setFilter('curbs-pin', ['==', ['get', 'id'], what?.zone || '']); map.setFilter('curbs-pin-case', ['==', ['get', 'id'], what?.zone || '']);
   if (map.getLayer('saved-pin')) map.setFilter('saved-pin', ['==', ['get', 'i'], what?.saved?.properties.i || '']);
@@ -1765,6 +1780,7 @@ function refreshPopup() {
       const p = e.target.closest('[data-aper]'); if (p) { $('a-per').querySelector(`[data-v="${p.dataset.aper}"]`).click(); pinned.amode = aMode; $('pin-body').innerHTML = pinHTML(); return; }
       const b = e.target.closest('[data-amode]'); if (!b) return; pinned.amode = b.dataset.amode; $('pin-body').innerHTML = pinHTML();
     });
+    $('pin').addEventListener('change', e => { const s = e.target.closest('[data-akind]'); if (!s) return; $('a-kind').value = s.value; $('a-kind').dispatchEvent(new Event('change')); });
     addEventListener('resize', () => { if (byArea) areasTable(); });
     {
       const a = Q.get('area'), i = a ? a.indexOf(':') : -1;

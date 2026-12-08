@@ -1,0 +1,1 @@
+- Curbs page: pie and table in pinned area cards on phones, a kind menu in pinned area cards, and a zoom bar that fades and stays out of the way of cards on phones.
