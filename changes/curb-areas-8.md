@@ -1,0 +1,1 @@
+- Curbs page: area hover card with a pie and a three-measure table, "Footprint" for the parking area measure, rounded sentences with driveways added, and corner search ("27th and Sanchez").
