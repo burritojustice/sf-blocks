@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.15
+- Curbs page: hard curblines on by themselves from zoom 18, in Compare, drawn as fine dots.
+
 ## 2026.12.08.14
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 
