@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.08.12
+- Curb facts: changes.geojson carries SFMTA's street and cross streets for each change.
+- Curbs page: Kind | Rules | Both for changes, a List table of them (go to, CSV), and a note to zoom out when By areas is picked zoomed in.
+
 ## 2026.12.08.11
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 

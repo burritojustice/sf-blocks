@@ -1,2 +1,0 @@
-- Curb facts: changes.geojson carries SFMTA's street and cross streets for each change.
-- Curbs page: Kind | Rules | Both for changes, a List table of them (go to, CSV), and a note to zoom out when By areas is picked zoomed in.
