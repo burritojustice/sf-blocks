@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-mobile-card)
+- On phones, a pinned area card shows the pie and the three-measure table (no hover there).
+- Pinned area cards have a kind menu next to Spaces | Length | Footprint, so the kind can be picked without opening the panel.
+- The zoom bar fades a few seconds after it changes. On phones it spans the width and hides while a card is pinned.
+
 ## 2026-12-08 (curb-corners)
 - **Intersections** hover and pin (zoom 15 and in; the link keeps `?node=`). The card shows how many approaches are daylighted under AB 413, and a small drawing of the corner with the curb nearest it on each side in its color (approach sides thick, ✕ where parking reaches the crosswalk). It also lists the curb within 100 ft of the corner (red, crosswalk zones, bus zones, driveway cuts, loading, parking spaces) and the citywide share.
 
