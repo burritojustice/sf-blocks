@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.5
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.08.4
 - Curb rules refreshed from SFMTA's Digital Curb (2026-12-07): 14,560 of 17,511 rules in `data/curbs/policies.json`, for 366,052 zones. The full pull is in R2 (`sf-blocks-raw/curbs/2026-12-07/`).
 
