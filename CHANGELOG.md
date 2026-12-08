@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.16
+- Curbs page: a note when the hard curblines come on at zoom 18, and their colors on their buttons.
+
 ## 2026.12.08.15
 - Curbs page: hard curblines on by themselves from zoom 18, in Compare, drawn as fine dots.
 

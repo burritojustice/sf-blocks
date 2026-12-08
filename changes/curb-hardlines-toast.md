@@ -1,1 +1,0 @@
-- Curbs page: a note when the hard curblines come on at zoom 18, and their colors on their buttons.
