@@ -1,0 +1,2 @@
+- Curb facts: `data/curbs/history/`, each pull's changes kept, with an index.
+- Curbs page: changes over the last pull, last 4 or all, each curb's change history in its card, and "SFMTA's date" in place of "Updated".

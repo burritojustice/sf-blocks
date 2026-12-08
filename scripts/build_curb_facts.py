@@ -447,6 +447,26 @@ def write_changes(a, Z, P, pulled):
                    'features': feats}, f, separators=(',', ':'))
         f.write('\n')
     print(f"  changes since {since or 'the pull before'}: {n['new']:,} new, {n['changed']:,} changed, {n['gone']:,} gone")
+    # the history: one file per pull (rules-only changes keep only their ends, to stay small) and an index
+    if pulled:
+        hdir = os.path.join(a.out, 'history'); os.makedirs(hdir, exist_ok=True)
+        hist = []
+        for f in feats:
+            p = f['properties']
+            if p['s'] == 'changed' and p.get('why') == 'rules':
+                c = f['geometry']['coordinates']; f = {**f, 'geometry': {'type': 'LineString', 'coordinates': [c[0], c[-1]]}}
+            hist.append(f)
+        with open(os.path.join(hdir, f'{pulled}.geojson'), 'w') as f:
+            json.dump({'type': 'FeatureCollection', 'pulled': pulled, 'since': since, 'features': hist}, f, separators=(',', ':'))
+            f.write('\n')
+        ip = os.path.join(hdir, 'index.json')
+        idx = json.load(open(ip)) if os.path.exists(ip) else {'note': 'one file per pull: <pulled>.geojson, the curbs that changed since the pull before (same fields as changes.geojson; rules-only changes keep only their ends)', 'pulls': []}
+        kind = sum(1 for f in feats if f['properties']['s'] == 'changed' and f['properties'].get('why') != 'rules')
+        row = {'pulled': pulled, 'since': since, 'new': n['new'], 'gone': n['gone'], 'changed_kind': kind, 'changed_rules': n['changed'] - kind}
+        idx['pulls'] = sorted([r for r in idx['pulls'] if r['pulled'] != pulled] + [row], key=lambda r: r['pulled'])
+        with open(ip, 'w') as f:
+            json.dump(idx, f, indent=1)
+            f.write('\n')
 
 
 def bucket(r):
