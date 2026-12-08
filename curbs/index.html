@@ -750,6 +750,7 @@ function redraw() {
     feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: c.map(p => [p[0], p[1]]) }, properties: { id: z.curb_zone_id, kind, sweep, permit: kind === 'limited' && rppOf(z).size > 0, len: lenOf(c), spaces: z._sp ?? (kind === 'driveway' && !drivewayCounts(z) ? 0 : z.num_spaces || 0) } });
   }
   lastFeats = liveOn ? feats : [];
+  if (!map.getSource('curbs')) return;   // the map's layers aren't added yet (Safari can get here first); load runs redraw again
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: lastFeats });
   if (streets && map.getSource('streets') && !map._streetsSet) {
     map._streetsSet = true;
@@ -1130,7 +1131,7 @@ function aLead(r, per, kind, mode) {
   const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${count ? 'fewer' : 'less'} than any other ${set}` : '';
   const Rank = rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : '';
   const thing = kind === 'all' ? 'street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
-  const noun = count ? AK_NOUN[kind] : mode === 'area' ? `ground in ${thing}` : `curb in ${thing}`;
+  const noun = count ? AK_NOUN[kind] : mode === 'area' ? `land in ${thing}` : `curb in ${thing}`;
   const x = cv ? me / cv : 1;
   if (per === 'total') {
     const share = cv ? Math.round(me / cv * 100) : 0;
@@ -1389,6 +1390,7 @@ function refreshPopup() {
     map.addLayer({ id: 'tops', type: 'line', source: 'tops', minzoom: TOP_SIDES_ZOOM, maxzoom: TILE_MIN, filter: ['!=', ['get', 'o'], 0], paint: { 'line-color': kcol('k'), 'line-width': tw, 'line-offset': toff } });
     map.addLayer({ id: 'tops-2', type: 'line', source: 'tops', minzoom: TOP_SIDES_ZOOM, maxzoom: TILE_MIN, filter: ['all', ['!=', ['get', 'o'], 0], ['!=', ['get', 'k2'], '']], paint: { 'line-color': kcol('k2'), 'line-width': tw, 'line-offset': toff, 'line-dasharray': [1.5, 1.5] } });
     setTops();
+    redrawSoon();   // anything that arrived before the layers existed
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
