@@ -1,0 +1,1 @@
+- Curbs page: hard curblines on by themselves from zoom 18, in Compare, drawn as fine dots.
