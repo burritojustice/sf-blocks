@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.08.7
+- Curb facts: `changes.geojson`, the curbs new, changed or gone since the pull before (`build_curb_facts.py --prev-zones`; the Action finds the pull before in R2).
+- Curbs page: a Changes row (halos, Next ›, Blink, hover) and no RPP hover outline.
+
 ## 2026.12.08.6
 - Curbs page: a full-width By streets / By areas switch with the controls regrouped, No parking in area cards, one RPP circle per area at zoom 13–15, and RPP area outlines on hover.
 

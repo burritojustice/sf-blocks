@@ -1,2 +1,0 @@
-- Curb facts: `changes.geojson`, the curbs new, changed or gone since the pull before (`build_curb_facts.py --prev-zones`; the Action finds the pull before in R2).
-- Curbs page: a Changes row (halos, Next ›, Blink, hover) and no RPP hover outline.
