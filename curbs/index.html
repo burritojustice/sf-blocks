@@ -98,6 +98,13 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #diff-toast button[hidden] { display: none; }
 #diff-toast button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 .seg { display: inline-flex; border: 1px solid #c9ced6; border-radius: 7px; overflow: hidden; vertical-align: middle; }
+#vsw { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; margin: 2px 0 6px; }
+#vsw button { border: 0; border-radius: 0; margin: 0; padding: 5px 9px; text-align: left; background: #fff; line-height: 1.25; }
+#vsw button + button { border-left: 1px solid var(--ink); }
+#vsw b { display: block; font-size: 14px; font-weight: 600; } #vsw small { font-size: 11px; color: #6b7280; }
+#vsw button.on { background: var(--ink); color: #fff; } #vsw button.on small { color: #c9ced6; }
+.akrow { justify-content: flex-end; margin-top: 2px; }
+#a-kind { max-width: 130px; }
 .seg button { border: 0; border-radius: 0; margin: 0; padding: 3px 8px; font-size: 12.5px; background: transparent; }
 .seg button + button { border-left: 1px solid #c9ced6; }
 .seg button.on { background: var(--ink); color: #fff; }
@@ -181,21 +188,23 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div id="strip-em" aria-hidden="true"></div>
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
-  <div class="row">
-    <select id="a-set" aria-label="Areas" hidden title="Which areas: the city's 41 analysis neighborhoods by default"></select><span class="seg" id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view">By streets</button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area">By areas</button></span>
+  <div id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view"><b>By streets</b><small>every curb in view</small></button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area"><b>By areas</b><small>neighborhoods, districts, ZIPs</small></button></div>
+  <div class="row" id="top-row">
+    <select id="a-set" aria-label="Areas" hidden title="Which areas: the city's 41 analysis neighborhoods by default"></select>
     <button id="all">All</button><button id="none">None</button>
     <span class="sp"></span>
     <button id="units" title="Switch units">ft · mi</button>
     <button id="find-btn" type="button" aria-expanded="false" title="Find an address or street" aria-label="Find an address or street">🔍</button>
   </div>
+  <select id="a-kind" aria-label="Kind of curb" hidden></select>
   <form id="find" autocomplete="off" hidden><input id="find-q" type="search" list="find-streets" placeholder="Address, street or corner, e.g. 27th and Sanchez" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
   <div id="find-msg"></div>
   <div class="leg" id="leg"></div>
   <div id="areas" hidden>
     <div class="row" id="a-mrow"><span class="seg" id="a-mode"><button type="button" data-v="sp">Spaces</button><button type="button" data-v="len">Length</button><button type="button" data-v="area" title="The ground parking takes: curb length × 8 ft">Footprint</button></span><span class="sp"></span></div>
-    <div class="row"><span class="seg" id="a-per"><button type="button" data-v="home">Per home</button><button type="button" data-v="person">Per person</button><button type="button" data-v="land" title="Share of the land taken by curb parking, at 8 ft wide">% land</button><button type="button" data-v="total" title="Totals, not ratios">Total</button></span></div>
-    <div class="row"><span class="seg" id="a-view"><button type="button" data-v="mix" title="Each area's mix of free, permit and paid parking">Mix</button><button type="button" data-v="bars" title="Bars on one scale, with the city's median and mean">Bars</button></span><select id="a-kind" aria-label="Kind of curb"></select><span class="akey" id="a-key"></span></div>
+    <div class="row" id="a-prow"><span class="seg" id="a-per"><button type="button" data-v="home">Per home</button><button type="button" data-v="person">Per person</button><button type="button" data-v="land" title="Share of the land taken by curb parking, at 8 ft wide">% land</button><button type="button" data-v="total" title="Totals, not ratios">Total</button></span><span class="sp"></span><span class="seg" id="a-view"><button type="button" data-v="mix" title="Each area's mix of free, permit and paid parking">Mix</button><button type="button" data-v="bars" title="Bars on one scale, with the city's median and mean">Bars</button></span></div>
+    <div class="row akrow"><span class="akey" id="a-key"></span></div>
     <div class="muted ahdr" id="a-hdr"></div>
     <div class="alines"><div class="alst" id="a-lst"></div><div id="a-vls"></div></div>
     <div class="muted asm"><span id="a-swk"><span class="sw2" style="background:#74C0FC"></span>free <span class="sw2" style="background:#087F5B"></span>permit <span class="sw2" style="background:#7048E8"></span>paid · </span>│ median ┆ mean · tap an area for its card</div>
@@ -1034,8 +1043,11 @@ const AREA_SETS = [
 ];
 // By area: area colors, hover and cards to zoom 15, where streets and sides take over (one area fills the view)
 const AREA_MAX_ZOOM = 15;
-const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96' };
-const AG_NAME = { free: 'Free', permit: 'Permit', paid: 'Paid', other: 'Accessible, moto', driveways: 'Driveways' };
+const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96', no_parking: '#E03131' };
+// the kinds an area card lists: parking, then no parking and driveways (accessible and motorcycle spaces count in
+// the street parking total)
+const ACARD = ['free', 'permit', 'paid', 'no_parking', 'driveways'];
+const AG_NAME = { free: 'Free', permit: 'Permit', paid: 'Paid', other: 'Accessible, moto', driveways: 'Driveways', no_parking: 'No parking' };
 const RAMP = ['#FFF5EB', '#FDD0A2', '#FDAE6B', '#F16913', '#A63603'];
 // RPP areas get a neutral ramp, so their colors don't read as one kind of curb (or clash with the permit green)
 const RAMP_RPP = ['#F1F3F5', '#CED4DA', '#ADB5BD', '#868E96', '#495057'];
@@ -1190,10 +1202,9 @@ function aLead0(r, per, kind, mode) {
 function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const r = aRows?.find(x => x.area === name); if (!r) return '';
   const kind = aKind, per = aPer, fm = aModeNow(mode);
-  const gs = [...AGROUPS, 'driveways'], mx = Math.max(...gs.map(g => aGroupVal(r, g, mode))) || 1;
+  const gs = ACARD, gv = (g, m) => g === 'no_parking' && m === 'sp' ? 0 : aGroupVal(r, g, m) || 0, mx = Math.max(...gs.map(g => gv(g, mode))) || 1;
   const seg = `<span class="seg">${[['sp', 'Spaces'], ['len', 'Length'], ['area', 'Footprint']].map(([m, l]) => `<button type="button" data-amode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</span>`;
-  const bars = gs.map(g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(aGroupVal(r, g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${aFmt(aGroupVal(r, g, mode), mode)}</span></div>`).join('') +
-    `<div class="abr tot"><span>Street parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>`;
+  const bar = g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(gv(g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${g === 'no_parking' && mode === 'sp' ? '–' : aFmt(gv(g, mode), mode)}</span></div>`, bars = ['free', 'permit', 'paid'].map(bar).join('') + `<div class="abr tot"><span>Street parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>` + ['no_parking', 'driveways'].map(bar).join('');
   // the picked figure, big, with where it falls among the areas
   const me = aPerVal(r, fm, per, kind), counted = aCounted(aRows, per).filter(x => aPerVal(x, fm, per, kind) != null), s = aStats(counted, x => aPerVal(x, fm, per, kind));
   const col = kind === 'all' ? '#A63603' : kind === 'driveways' ? '#495057' : AK_COL[kind];
@@ -1215,14 +1226,14 @@ function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const also = alsoM ? `<div class="muted asm aalso">${alsoM}</div>` : '';
   // hover: a pie beside the figure and a table of all three measures; pinned: the buttons and the bars
   const pie = () => {
-    const vals = gs.map(g => [aGroupVal(r, g, mode), AG_COL[g]]), T = vals.reduce((a, [v]) => a + v, 0) || 1; let a0 = -Math.PI / 2, d = '';
+    const vals = gs.map(g => [gv(g, mode), AG_COL[g]]), T = vals.reduce((a, [v]) => a + v, 0) || 1; let a0 = -Math.PI / 2, d = '';
     for (const [v, c] of vals) { if (!v) continue; const a1 = a0 + v / T * 2 * Math.PI, l = a1 - a0 > Math.PI ? 1 : 0, P = a => `${(40 * Math.cos(a)).toFixed(2)} ${(40 * Math.sin(a)).toFixed(2)}`;
       d += v / T > 0.9999 ? `<circle r="40" fill="${c}"/>` : `<path d="M0 0L${P(a0)}A40 40 0 ${l} 1 ${P(a1)}Z" fill="${c}" stroke="#fff" stroke-width="1"/>`; a0 = a1; }
     return `<svg class="apie" viewBox="-42 -42 84 84" width="84" height="84" aria-hidden="true">${d}<circle r="17" fill="#fff"/></svg>`;
   };
   const sh = (v, m) => m === 'area' ? fmtArea(v).replace(' acres', ' ac') : aFmt(v, m);
   const table = `<table class="atbl"><tr><th></th><th>Spaces</th><th>Length</th><th>Footprint</th></tr>` +
-    gs.map(g => `<tr class="${g === 'driveways' ? 'dw' : ''}"><td><i style="background:${AG_COL[g]}"></i>${AG_NAME[g]}</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aGroupVal(r, g, m), m)}</td>`).join('')}</tr>`).join('').replace(/(<tr class="dw">)/, `<tr class="tot"><td>Street parking</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aVal(r, m, 'all'), m)}</td>`).join('')}</tr>$1`) + `</table>`;
+    gs.map(g => `<tr class="${g === 'driveways' ? 'dw' : g === 'no_parking' ? 'np dw' : ''}"><td><i style="background:${AG_COL[g]}"></i>${AG_NAME[g]}</td>${['sp', 'len', 'area'].map(m => `<td>${g === 'no_parking' && m === 'sp' ? '–' : sh(gv(g, m), m)}</td>`).join('')}</tr>`).join('').replace(/(<tr class="np dw">)/, `<tr class="tot"><td>Street parking</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aVal(r, m, 'all'), m)}</td>`).join('')}</tr>$1`) + `</table>`;
   const perSeg = pinnedCard ? `<div class="aperc"><span class="seg">${[['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].map(([p, l]) => `<button type="button" data-aper="${p}" class="${p === per ? 'on' : ''}">${l}</button>`).join('')}</span></div>` : '';
   const head = `<div class="ahead"><span><b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span></span>${pinnedCard ? '' : '<span class="muted aclk">click to pin</span>'}</div>`;
   if (!pinnedCard) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
@@ -1284,6 +1295,37 @@ async function showAreas() {
   areasTable(); areasPaint(); saveAreas();
   if (pinned?.area) setPin(pinned);
 }
+// RPP areas, read once: one point per area for its circle, and the polygons for the hover outline
+let rppAreas = null;
+function loadRppAreas() {
+  fetch(BASE + 'data/boundaries/rpp_areas.geojson').then(r => r.json()).then(j => {
+    rppAreas = j.features;
+    const pts = j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: poleOf(f.geometry) } }));
+    map.getSource('rpp-pts')?.setData({ type: 'FeatureCollection', features: pts });
+  }).catch(e => console.warn('[rpp areas]', e));
+}
+const ringArea = ring => { let a = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]); return Math.abs(a / 2); };
+function inPoly(p, poly) { const inR = ring => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) o = !o; } return o; };
+  return inR(poly[0]) && !poly.slice(1).some(inR); }
+// a point well inside the biggest piece: the inside grid point farthest from its edges (two passes)
+function poleOf(g) {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates, poly = polys.reduce((a, b) => ringArea(b[0]) > ringArea(a[0]) ? b : a);
+  const segDist = (p, a, b) => { const k = Math.cos(p[1] * Math.PI / 180), dx = (b[0] - a[0]) * k, dy = b[1] - a[1], px = (p[0] - a[0]) * k, py = p[1] - a[1], t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - t * dx, py - t * dy); };
+  const edge = p => Math.min(...poly.flatMap(r => r.slice(1).map((q, i) => segDist(p, r[i], q))));
+  let [x0, y0, x1, y1] = poly[0].reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [180, 90, -180, -90]), best = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const n = 14, dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const p = [x0 + i * dx, y0 + j * dy]; if (!inPoly(p, poly)) continue; const d = edge(p); if (!best || d > best[1]) best = [p, d]; }
+    if (!best) break;
+    [x0, y0, x1, y1] = [best[0][0] - dx, best[0][1] - dy, best[0][0] + dx, best[0][1] + dy];
+  }
+  return best ? best[0] : poly[0][0];
+}
+function rppAt(ll) {
+  if (!rppAreas) return null;
+  for (const f of rppAreas) { const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; if (polys.some(pl => inPoly(ll, pl))) return f.properties.rppeligib; }
+  return null;
+}
 const OUR_SOURCES = new Set(['streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 function setByArea(on) {
   byArea = on;
@@ -1293,7 +1335,10 @@ function setByArea(on) {
   // By area: the area menu sits right of the buttons, units moves to the Spaces | Length | Area row, CSV to the
   // status line
   $('a-set').hidden = $('a-csv').hidden = !on;
-  $('vsw').after($('a-set'));
+  // By areas: the area set and kind menus take the top row (left of 🔍), units move to the Spaces | Length |
+  // Footprint row
+  $('a-kind').hidden = !on;
+  $('a-set').after($('a-kind'));
   if (on) $('a-mrow').append($('units')); else $('find-btn').before($('units'));
   // RPP and the street-side lines need the map's layers and the RPP buttons' handlers; on a reload with areas on
   // this runs before they exist, so it waits for the map
@@ -1446,6 +1491,13 @@ function refreshPopup() {
     map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
     map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 15, 8, 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
     map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 7, 15, 11, 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    // one circle per RPP area (13 to 15, with Blocks off), at the middle of its biggest piece; and the area's
+    // outline in its color under the pointer
+    map.addSource('rpp-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'rpp-adot', type: 'circle', source: 'rpp-pts', minzoom: 13, maxzoom: 15, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 10, 15, 13], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8 } });
+    map.addLayer({ id: 'rpp-alab', type: 'symbol', source: 'rpp-pts', minzoom: 13, maxzoom: 15, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 15, 16], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    map.addLayer({ id: 'rpp-hl', type: 'line', source: 'rpp-areas', filter: ['==', ['get', 'rppeligib'], '\u0000'], paint: { 'line-color': ['coalesce', ['get', 'color'], '#888'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 4] } });
+    loadRppAreas();
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // each street side's top kind (and a dashed second kind), below TILE_MIN
     const kcol = g => ['match', ['get', g], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'];
@@ -1561,7 +1613,13 @@ function refreshPopup() {
       else if (!z && !sv && !st) { popWhat = null; pop.remove(); }
       map.getCanvas().style.cursor = z || st || ar ? 'pointer' : sv ? 'help' : '';
     });
-    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
+    // the RPP area under the pointer, outlined in its color, while RPP letters or areas show (not By areas)
+    let rppHov = null;
+    map.on('mousemove', e => {
+      const on = id => $(id).getAttribute('aria-pressed') === 'true', k = !byArea && (on('rpp') || on('rpp-areas')) ? rppAt([e.lngLat.lng, e.lngLat.lat]) : null;
+      if (k !== rppHov) { rppHov = k; map.setFilter('rpp-hl', ['==', ['get', 'rppeligib'], k ?? '\u0000']); }
+    });
+    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); rppHov = null; map.setFilter('rpp-hl', ['==', ['get', 'rppeligib'], '\u0000']); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
@@ -1614,12 +1672,13 @@ function refreshPopup() {
     // from 15 when Blocks is off, never when Circles is off
     const rppLetters = () => {
       const on = id => $(id).getAttribute('aria-pressed') === 'true', lt = on('rpp'), bl = on('rpp-blocks'), ci = on('rpp-circles');
-      // Blocks off (the default): circled letters from 13, in place of the one letter per area
-      const from = !ci ? 24 : bl ? MIN_ZOOM : 13, vis = v => v ? 'visible' : 'none';
-      map.setLayerZoomRange('rpp-areas-lab', 0, from === 13 ? 13 : 15);
+      // Blocks off (the default): the area's letter below 13, one circle per area 13 to 15, then a circle per block.
+      // Blocks on: the area's letter to 15, plain block letters over the fills, circles once the curbs draw.
+      const one = ci && !bl, from = !ci ? 24 : bl ? MIN_ZOOM : 15, vis = v => v ? 'visible' : 'none';
+      map.setLayerZoomRange('rpp-areas-lab', 0, one ? 13 : 15);
       map.setLayerZoomRange('rpp-lab-plain', 15, Math.max(15, from)); map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
-      map.setLayoutProperty('rpp-areas-lab', 'visibility', vis(lt));
-      for (const l of ['rpp-lab-plain', 'rpp-dot', 'rpp-lab']) map.setLayoutProperty(l, 'visibility', vis(lt));
+      for (const l of ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']) map.setLayoutProperty(l, 'visibility', vis(lt));
+      for (const l of ['rpp-adot', 'rpp-alab']) map.setLayoutProperty(l, 'visibility', vis(lt && one));
       for (const l of ['rpp-blocks-fill', 'rpp-blocks-line']) map.setLayoutProperty(l, 'visibility', vis(bl));
     };
     for (const id of ['rpp', 'rpp-blocks', 'rpp-circles']) $(id).onclick = () => { setPressed(id, $(id).getAttribute('aria-pressed') !== 'true'); rppLetters(); };
