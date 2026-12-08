@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-areas-9)
+- By streets / By areas is a full-width switch, each side with a line saying what it shows. In By areas, the area set and kind menus sit under it beside 🔍, units sit on the Spaces | Length | Footprint row, and Mix | Bars on the Per home … Total row.
+- Area cards list No parking (length and footprint) in place of accessible and motorcycle spaces, which still count in the street parking total.
+- RPP: one circle per area from zoom 13 to 15 (with Blocks off), then a circle per block. Hovering an RPP area outlines it in its color.
+
 ## 2026-12-08 (curb-areas-8)
 - The area hover card has a pie by kind beside the figure, the figure's other two measures in small type, a table of spaces, length and footprint for each kind, and "click to pin". The pinned card keeps the buttons and bars.
 - "Area" (the measure) is now **Footprint**: Spaces | Length | Footprint.
