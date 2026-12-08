@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.10
+- Curbs page: pie and table in pinned area cards on phones, a kind menu in pinned area cards, and a zoom bar that fades and stays out of the way of cards on phones.
+
 ## 2026.12.08.9
 - Curb facts: `facts_nodes.json`, the curb at each intersection and AB 413 daylighting by approach.
 - Curbs page: intersection hover and pinned cards.
