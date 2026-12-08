@@ -76,7 +76,7 @@ It sorts by length, longest first. Click a header to sort by that column, and ag
 
 ## By area
 
-**By area** (next to **By streets** at the top of the legend, with the area menu beside it; units move to the Spaces · Length · Area row and **CSV** to the status line) turns the legend into the curb census for a set of areas, from sf-blocks' `data/curbs/census/<set>.csv` and `city.json` (built weekly by **Curb facts**; see `data/curbs/README.md`).
+**By areas** (next to **By streets** at the top of the legend, with the area menu beside it; units move to the Spaces · Length · Area row and **CSV** to the status line) turns the legend into the curb census for a set of areas, from sf-blocks' `data/curbs/census/<set>.csv` and `city.json` (built weekly by **Curb facts**; see `data/curbs/README.md`).
 
 - **Areas:** analysis neighborhoods (the city's 41, the default), supervisor districts, census tracts, ZIP codes, RPP areas, Planning neighborhoods and SF Find neighborhoods. Boundaries from `data/boundaries/<set>.geojson`.
 - **Spaces · Length · Area:** parking spaces (free, permit, paid and accessible or motorcycle; not driveways), the curb they take, or the ground they take: curb length × 8 ft, the standard stall width in SF Planning Code section 155.
