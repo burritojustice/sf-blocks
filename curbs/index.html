@@ -122,6 +122,7 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #chg-tbl tr[data-i] { cursor: pointer; } #chg-tbl tr[data-i]:hover, #chg-tbl tr.on { background: #fff4e6; }
 #chg-tbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 @media (max-width: 600px) { #chg-list { left: 12px; right: 12px; width: auto; max-height: 40%; } }
+.cmpsw { display: inline-block; width: 16px; height: 8px; border-radius: 4px; margin: 0 5px 1px 0; vertical-align: middle; background: radial-gradient(circle, var(--c) 1.3px, transparent 1.6px) 1px 50% / 4px 8px repeat-x, #fff; box-shadow: 0 0 0 1px #c9ced6; }
 .zhist { margin: 4px 0 2px; padding: 4px 6px; background: #fff4e6; border-radius: 6px; font-size: 12.5px; line-height: 1.5; }
 #chg-since { font: inherit; font-size: 12.5px; padding: 2px 4px; }
 .ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
@@ -256,8 +257,8 @@ details.about[open] .tri { transform: rotate(90deg); }
   </div>
   <div class="row one">
     <span class="muted">Hard curblines</span>
-    <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF): the curb itself, as a thin gray line">SFMTA 2016</button>
-    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, in progress: the share is its length against the curb SFMTA has zones on">SFCTA 2026<span id="sfcta-share"></span></button>
+    <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF): the curb itself, as a thin gray line"><i class="cmpsw" style="--c:#111"></i>SFMTA 2016</button>
+    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, in progress: the share is its length against the curb SFMTA has zones on"><i class="cmpsw" style="--c:#C2255C"></i>SFCTA 2026<span id="sfcta-share"></span></button>
     <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
   <div class="row">
@@ -1787,6 +1788,7 @@ function refreshPopup() {
       if (!cmpAuto || map.getZoom() < CMP_AUTO_ZOOM || comparing) return;
       comparing = true; setPressed('cmp-on', true);
       Object.keys(CMP).forEach(id => showCmp(id, true, true));
+      zoomNote('Hard curblines on: SFMTA 2016 (black dots), SFCTA 2026 (magenta). Turn them off in Map controls.', 6000);
     };
     map.on('zoomend', autoCmp); autoCmp();
     const manual = () => { if (!cmpAuto) return; cmpAuto = false; Object.keys(CMP).forEach(id => map.getLayer(id) && map.setLayerZoomRange(id, 0, 24)); };
