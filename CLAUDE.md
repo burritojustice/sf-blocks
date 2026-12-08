@@ -49,6 +49,15 @@ The **main copy** of San Francisco's map data: boundaries, aliases, city layers,
 - **`data/boundaries/`** is built by `scripts/get_layers.py` from `sources.json` (ported from Joiner's `get_layers.mjs`, which is retired; for the same input it writes the same bytes). It sorts the way JavaScript's `Intl.Collator('en', {numeric: true})` does and writes numbers the way `JSON.stringify` does, so keep those helpers if you change it. DataSF is blocked from Claude's sandbox: rebuild from exports with `--file <id>=<path>`.
 - **The CSV's `nhood`** is DPW's realtor-style neighborhood. `analysis_neighborhood` is the city's own assignment, and boundary streets can sit on either side.
 
+## Curbs (#108)
+
+- **What:** `curbs/index.html` is the SF Curbs & Parking map (one file, MapLibre). User docs in `curbs/README.md`, its changelog in `curbs/CHANGELOG.md` (add an entry for every curbs change, as well as `changes/<branch>.md`), and what we've learned about SFMTA's data in `curbs/DATA-NOTES.md` (add to it when the data surprises you).
+- **Data flow:** **Curb pull** (`curb-pull.yml`, weekly, `scripts/pull_curbs.py`) pulls SFMTA's zones and rules into R2 `sf-blocks-raw/curbs/<date>/` and `latest/` (4.5 hours; carries on in a new run; opens a PR for `data/curbs/policies.json`). **Curb facts** (`curb-facts.yml`, `scripts/build_curb_facts.py`) builds `data/curbs/` (facts by street side and block, census by area, intersections, changes and history) and `curb_zones.pmtiles` to R2, then opens a data PR. John merges; re-run Curb facts after a build change.
+- **Serving:** the tiles come from the Worker **sf-blocks-files** (`files/worker.js`, R2 binding `RAW`); deploy with the Cloudflare API (`PUT /accounts/{id}/workers/scripts/sf-blocks-files`, keep the binding). Live zones go through the CORS gateway (`gateway/`).
+- **From this sandbox:** `services.sfmta.com` answers curl, so a zone or rule can be checked live. R2 objects can be listed through the Cloudflare tool, but it can't return gzipped files; use the Action to read pulls.
+- **Testing:** headless Playwright scripts in the scratchpad (not committed): serve the repo on port 8766 with a range-capable server, route the CDN libraries to local copies, stub the Protomaps style, and pass `?tiles=` a local copy of `curb_zones.pmtiles`. `--use-gl=swiftshader`.
+- **Words:** "Footprint" is curb length × 8 ft; "areas" are places (neighborhoods, districts, tracts, ZIPs, RPP areas); "on-street parking", not "parking". Exclude parks, the Presidio and the islands from per-home and per-person figures (`NO_RESIDENTS`).
+
 ## Gotchas
 
 - **Network from Claude's sandbox:** DataSF, Protomaps and jsDelivr are blocked here even when allowed in claude.ai settings, and the Terrarium S3 bucket too, so `--download` and `--slopes` hang there. Ask John for the CSVs, or run `--areas` alone and merge the new fields into the existing slopes `streets.json`.

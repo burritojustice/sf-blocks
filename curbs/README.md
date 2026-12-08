@@ -2,7 +2,7 @@
 
 https://burritojustice.github.io/sf-blocks/curbs/
 
-A map for checking SFMTA's Digital Curb data. As you move the map, it loads the curb zones in view from SFMTA's Digital Curb API, through our [CORS gateway](../gateway/), and colors each one by its main rule. Hover a curb for its rules, or a street for what's along each side. The citywide curb layer for our other maps is planned in #108; this page is for seeing what the data looks like first.
+A map for checking SFMTA's Digital Curb data. As you move the map, it loads the curb zones in view from SFMTA's Digital Curb API, through our [CORS gateway](../gateway/), and colors each one by its main rule. Hover a curb for its rules, or a street for what's along each side. It also shows the curb by area (spaces, curb length and footprint per home, per person or by share of land), intersections with AB 413 daylighting, and what changed between weekly pulls (#108). What we've learned about the data, and its problems, is in [DATA-NOTES.md](DATA-NOTES.md).
 
 ## What a zone is
 

@@ -43,7 +43,9 @@ Another city can start its own repo with the same layout (nyc-blocks, london-blo
 | `scripts/match_blocks.py` | Matches free-text locations to blocks; also a library used by sf-striping |
 | `scripts/match_polygons.py` | Polygons (GeoJSON) → the blocks and intersections inside them |
 | `wof-descender/` | **Descender**: the descendants of any Who's On First place (SF neighbourhoods, Arizona counties, London boroughs) with their shapes, as GeoJSON or CSV with WKT. A script, `descender.py`, and a web page: https://burritojustice.github.io/sf-blocks/wof-descender/ |
-| `curbs/` | **Curbs**: a test map of SFMTA's Digital Curb zones, loaded live through the CORS gateway and colored by their main rule: https://burritojustice.github.io/sf-blocks/curbs/ |
+| `curbs/` | **SF Curbs & Parking**: SFMTA's Digital Curb zones by kind, street by street and by area (spaces, curb length and footprint per home, per person or by share of land), intersections and AB 413 daylighting, and changes between weekly pulls: https://burritojustice.github.io/sf-blocks/curbs/. Notes on the data: `curbs/DATA-NOTES.md` |
+| `data/curbs/` | The weekly curb facts the page reads (built by the **Curb facts** Action from the **Curb pull** in R2); see its README |
+| `files/` | **sf-blocks-files**: a Cloudflare Worker serving big built files (the curb tiles) from R2 |
 | `gateway/` | **CORS gateway**: a Cloudflare Worker that lets our pages read listed APIs that don't send CORS headers (SFMTA's Digital Curb, the WOF Spelunker) |
 | `docs/apps-and-data.md` | What's in this repo, how Joiner, Block Party and sf-striping use it, Airtable, and the roadmap, with a diagram |
 | `VERSION` | Date-style version of the data and code, e.g. `2026.10.27` |
