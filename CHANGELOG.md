@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.2
+- Curbs page: RPP hidden on reload with areas on, "By areas", basemap street names above the curb lines, and "acres of on-street parking".
+
 ## 2026.12.08
 - Curbs page: fixes for Safari past zoom 15.5 (the saved-curbs Worker returns 304 for cache checks instead of 412; deployed), and "acres of land" in area totals.
 
