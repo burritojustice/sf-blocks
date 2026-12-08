@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-changes)
+- **Changes** row in Map controls: curbs new, changed or gone since the pull before. It draws a green halo on new curbs, orange on changed ones and dashed red where a curb is gone, with dots below zoom 15. **Next ›** goes to each change in turn, **Blink** blinks them, and hovering one says what changed (e.g. "Changed: Yellow: loading → Metered (new rules)").
+- RPP: no hover outline; the letters and circles stay.
+
 ## 2026-12-08 (curb-areas-9)
 - By streets / By areas is a full-width switch, each side with a line saying what it shows. In By areas, the area set and kind menus sit under it beside 🔍, units sit on the Spaces | Length | Footprint row, and Mix | Bars on the Per home … Total row.
 - Area cards list No parking (length and footprint) in place of accessible and motorcycle spaces, which still count in the street parking total.

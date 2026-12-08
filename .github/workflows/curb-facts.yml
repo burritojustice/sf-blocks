@@ -29,6 +29,16 @@ jobs:
           mkdir -p /tmp/curbs
           for f in zones.json.gz policies.json.gz manifest.json; do aws s3 cp "$BUCKET/curbs/latest/$f" /tmp/curbs/ --endpoint-url "$R2"; done
           python3 -c "import json;m=json.load(open('/tmp/curbs/manifest.json'));print('pulled',m['pulled'],'partial',m.get('partial'));open('/tmp/day','w').write(m['pulled'])"
+      - name: The pull before (for changes.geojson)
+        run: |
+          mkdir -p /tmp/prev
+          # the newest dated pull before this one that has zones
+          day=$(cat /tmp/day)
+          prev=$(aws s3 ls "$BUCKET/curbs/" --endpoint-url "$R2" | awk '$1 == "PRE" {print $2}' | tr -d / | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort | awk -v d="$day" '$1 < d' | tail -1)
+          if [ -n "$prev" ] && aws s3 cp "$BUCKET/curbs/$prev/zones.json.gz" /tmp/prev/ --endpoint-url "$R2"; then
+            aws s3 cp "$BUCKET/curbs/$prev/manifest.json" /tmp/prev/ --endpoint-url "$R2" || true
+            echo "Changes since $prev"
+          else echo "No pull before $day"; fi
       - name: tippecanoe
         id: tc
         uses: actions/cache@v4
@@ -42,7 +52,7 @@ jobs:
           make -C ~/tippecanoe-src -j4 > /dev/null
           mkdir -p ~/tippecanoe && cp ~/tippecanoe-src/tippecanoe ~/tippecanoe-src/tile-join ~/tippecanoe-src/tippecanoe-decode ~/tippecanoe/
       - name: Build
-        run: python3 scripts/build_curb_facts.py --zones /tmp/curbs/zones.json.gz --policies /tmp/curbs/policies.json.gz --zones-out /tmp/curb_zones.geojsonl | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/build_curb_facts.py --zones /tmp/curbs/zones.json.gz --policies /tmp/curbs/policies.json.gz --zones-out /tmp/curb_zones.geojsonl $([ -f /tmp/prev/zones.json.gz ] && echo --prev-zones /tmp/prev/zones.json.gz) | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tiles to R2
         run: |
           ~/tippecanoe/tippecanoe -q -o /tmp/curb_zones.pmtiles --force -l zones -Z12 -z16 --drop-densest-as-needed --extend-zooms-if-still-dropping -P /tmp/curb_zones.geojsonl

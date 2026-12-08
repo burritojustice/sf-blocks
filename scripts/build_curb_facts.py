@@ -279,6 +279,52 @@ def build(zones, P, st, idx, blocks):
     return Z
 
 
+def write_changes(a, Z, P, pulled):
+    """changes.geojson: zones new since the pull before, gone since, or changed (kind, rules, or moved more than
+    MOVED_M at an end). The pull before is classified with this pull's rules, so a rule that's gone reads unknown."""
+    MOVED_M = 2.0
+    prev = json.load(opener(a.prev_zones))
+    man = os.path.join(os.path.dirname(a.prev_zones), 'manifest.json')
+    since = json.load(open(man)).get('pulled') if os.path.exists(man) else None
+    def cls(z):
+        kind, _ = kind_of(z, P)
+        return 'permit' if kind == 'limited' and rpp_of(z, P) else kind
+    def ends_moved(c0, c1):
+        return length([c0[0][:2], c1[0][:2]]) > MOVED_M or length([c0[-1][:2], c1[-1][:2]]) > MOVED_M
+    def pids(z): return sorted(i for i in z.get('curb_policy_ids') or [] if not i.startswith(BASE_POLICY))
+    old = {}
+    for z in prev:
+        g = z.get('geometry') or {}
+        if g.get('type') == 'LineString' and len(g.get('coordinates') or []) >= 2:
+            old[z['curb_zone_id']] = z
+    now, feats, n = set(), [], collections.Counter()
+    def feat(s, z, c, k, k0=None, why=None):
+        p = {'s': s, 'k': k, 'i': z['curb_zone_id'][:6], 'len': round(length(c), 1)}
+        if k0 is not None: p['k0'] = k0
+        if why: p['why'] = why
+        if z.get('last_updated_date'): p['u'] = int(time.strftime('%Y%m%d', time.gmtime(z['last_updated_date'] / 1000)))
+        n[s] += 1
+        return {'type': 'Feature', 'properties': p, 'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in c]}}
+    for r in Z:
+        z = r['z']; zid = z['curb_zone_id']; now.add(zid); k = bucket(r)
+        o = old.get(zid)
+        if o is None:
+            feats.append(feat('new', z, r['c'], k)); continue
+        k0, why = cls(o), []
+        if k0 != k: why.append('kind')
+        if pids(o) != pids(z): why.append('rules')
+        if ends_moved(o['geometry']['coordinates'], r['c']): why.append('moved')
+        if why: feats.append(feat('changed', z, r['c'], k, k0, ','.join(why)))
+    for zid, o in old.items():
+        if zid not in now: feats.append(feat('gone', o, o['geometry']['coordinates'], cls(o)))
+    with open(os.path.join(a.out, 'changes.geojson'), 'w') as f:
+        json.dump({'type': 'FeatureCollection', 'pulled': pulled, 'since': since,
+                   'note': "curbs new, gone or changed since the pull before (s); k: kind now (for gone, before); k0: kind before; why: kind, rules, moved; i: zone id, first 6; u: SFMTA's last update, YYYYMMDD",
+                   'features': feats}, f, separators=(',', ':'))
+        f.write('\n')
+    print(f"  changes since {since or 'the pull before'}: {n['new']:,} new, {n['changed']:,} changed, {n['gone']:,} gone")
+
+
 def bucket(r):
     return 'permit' if r['permit'] else r['kind']
 
@@ -421,6 +467,7 @@ def main():
     ap.add_argument('--policies', required=True, help="the pull's policies.json(.gz), or data/curbs/policies.json")
     ap.add_argument('--pulled', help='the pull date, YYYY-MM-DD (from its manifest.json if next to the zones)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'data', 'curbs'))
+    ap.add_argument('--prev-zones', help="the pull before's zones.json(.gz): writes changes.geojson, the curbs that are new, gone or changed since then")
     ap.add_argument('--zones-out', help='also write every zone, classified, as newline GeoJSON for tippecanoe (k: kind, permit split out; sp: spaces; len: meters; i: zone id, first 6; u: last updated, YYYYMMDD; ps: rule set, in policy_sets.json), and policy_sets.json next to the facts')
     a = ap.parse_args()
     t0 = time.time()
@@ -492,6 +539,8 @@ def main():
             json.dump({'pulled': pulled, 'note': "rule sets for curb_zones.pmtiles' ps: each a zone's curb_policy_ids (without the base policy)", 'sets': sets}, f, separators=(',', ':'))
             f.write('\n')
         print(f'  {len(sets):,} rule sets')
+    if a.prev_zones:
+        write_changes(a, Z, P, pulled)
     census = write_census(a.out, blocks_out, pulled)
     c = census['city']
     print(f"  census: {c['spaces']:,} parking spaces (free {c['free']:,}, permit {c['permit']:,}, paid {c['paid']:,}, other {c['other']:,}), "

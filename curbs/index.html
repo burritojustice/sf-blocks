@@ -218,6 +218,12 @@ details.about[open] .tri { transform: rotate(90deg); }
     <button id="grid" aria-pressed="true">Street lines</button>
     <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
+  <div class="row" id="chg-row" hidden>
+    <span class="muted">Changes</span>
+    <button id="chg-btn" aria-pressed="false" title="Curbs new, changed or gone since the pull before, from SFMTA's Digital Curb"></button>
+    <button id="chg-next" type="button" title="Go to the next change">Next ›</button>
+    <button id="chg-blink" aria-pressed="false" title="Blink the changes">Blink</button>
+  </div>
   <div class="row">
     <span class="muted">RPP</span>
     <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 17)">Letters</button>
@@ -1295,7 +1301,7 @@ async function showAreas() {
   areasTable(); areasPaint(); saveAreas();
   if (pinned?.area) setPin(pinned);
 }
-// RPP areas, read once: one point per area for its circle, and the polygons for the hover outline
+// RPP areas, read once: one point per area for its circle
 let rppAreas = null;
 function loadRppAreas() {
   fetch(BASE + 'data/boundaries/rpp_areas.geojson').then(r => r.json()).then(j => {
@@ -1321,12 +1327,52 @@ function poleOf(g) {
   }
   return best ? best[0] : poly[0][0];
 }
-function rppAt(ll) {
-  if (!rppAreas) return null;
-  for (const f of rppAreas) { const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; if (polys.some(pl => inPoly(ll, pl))) return f.properties.rppeligib; }
-  return null;
+// Changes since the pull before (data/curbs/changes.geojson, from the Curb facts build): a halo on each new or
+// changed curb, dashed red where one is gone, a dot under zoom 15 so they can be found, Next › to visit them
+let changes = null, chgOn = false, chgAt = -1, chgTimer = null;
+const CHG_COL = { new: '#2F9E44', changed: '#F08C00', gone: '#E03131' };
+const kindName = k => k === 'permit' ? 'Permit' : KINDS.find(x => x[0] === k)?.[1] || k;
+function loadChanges() {
+  fetch(BASE + 'data/curbs/changes.geojson').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j?.features) return;
+    changes = j;
+    const n = c => j.features.filter(f => f.properties.s === c).length, tot = j.features.length;
+    for (const f of j.features) { const c = f.geometry.coordinates; f.properties.mid = JSON.stringify(c[Math.floor(c.length / 2)]); }
+    map.getSource('changes')?.setData(j);
+    map.getSource('changes-pts')?.setData({ type: 'FeatureCollection', features: j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: JSON.parse(f.properties.mid) } })) });
+    $('chg-row').hidden = false;
+    $('chg-btn').textContent = tot ? `Since ${j.since || 'the last pull'} · ${tot.toLocaleString()}` : `None since ${j.since || 'the last pull'}`;
+    $('chg-btn').title = `${n('new')} new, ${n('changed')} changed, ${n('gone')} gone since ${j.since || 'the pull before'} (pull of ${j.pulled})`;
+    $('chg-btn').disabled = $('chg-next').disabled = $('chg-blink').disabled = !tot;
+  }).catch(() => {});
 }
-const OUR_SOURCES = new Set(['streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
+function setChanges(on) {
+  chgOn = on; setPressed('chg-btn', on);
+  for (const l of ['changes-halo', 'changes-gone', 'changes-dot']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+  if (!on) setChgBlink(false);
+}
+function setChgBlink(on) {
+  clearInterval(chgTimer); setPressed('chg-blink', on); let hi = true;
+  const op = v => { for (const l of ['changes-halo', 'changes-dot']) if (map.getLayer(l)) map.setPaintProperty(l, l === 'changes-dot' ? 'circle-opacity' : 'line-opacity', v); };
+  if (on) chgTimer = setInterval(() => { hi = !hi; op(hi ? 0.95 : 0.1); }, 450); else op(0.85);
+}
+function nextChange() {
+  if (!changes?.features.length) return;
+  if (!chgOn) setChanges(true);
+  chgAt = (chgAt + 1) % changes.features.length;
+  const f = changes.features[chgAt], c = f.geometry.coordinates, b = new maplibregl.LngLatBounds();
+  for (const p of c) b.extend(p);
+  map.fitBounds(b, { padding: 120, maxZoom: 18.5, minZoom: 17 });
+  $('chg-next').textContent = `Next › ${chgAt + 1}/${changes.features.length}`;
+  map.once('moveend', () => { popWhat = { change: f.properties }; pop.setMaxWidth('240px').setLngLat(JSON.parse(f.properties.mid)).setHTML(changeHTML(f.properties)).addTo(map); });
+}
+function changeHTML(p) {
+  const when = p.u ? ` · SFMTA updated ${String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')}` : '';
+  const what = p.s === 'new' ? `New: ${esc(kindName(p.k))}` : p.s === 'gone' ? `Gone: ${esc(kindName(p.k))}` :
+    `Changed: ${p.k0 !== p.k ? `${esc(kindName(p.k0))} → ${esc(kindName(p.k))}` : esc(kindName(p.k))}${p.why ? ` <span class="muted">(${esc(p.why.replace('rules', 'new rules').replace(/,/g, ', '))})</span>` : ''}`;
+  return `<b style="color:${CHG_COL[p.s]}">${what}</b><div class="muted">${aFmt(p.len, 'len')} · since ${esc(changes?.since || 'the pull before')}${when}</div>`;
+}
+const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 function setByArea(on) {
   byArea = on;
   $('v-view').classList.toggle('on', !on); $('v-area').classList.toggle('on', on);
@@ -1447,6 +1493,7 @@ function refreshPopup() {
   if (popWhat.zone) pop.setHTML(zoneHTML(popWhat.zone));
   else if (popWhat.saved) pop.setHTML(savedHTML(popWhat.saved));
   else if (popWhat.area) pop.setHTML(areaCardHTML(popWhat.area));
+  else if (popWhat.change) pop.setHTML(changeHTML(popWhat.change));
   else if (popWhat.cnn != null && streets) pop.setHTML(streetHTML(popWhat.cnn));
 }
 (async () => {
@@ -1491,13 +1538,17 @@ function refreshPopup() {
     map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
     map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 15, 8, 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
     map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 7, 15, 11, 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
-    // one circle per RPP area (13 to 15, with Blocks off), at the middle of its biggest piece; and the area's
-    // outline in its color under the pointer
+    // one circle per RPP area (13 to 15, with Blocks off), at the middle of its biggest piece
     map.addSource('rpp-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'rpp-adot', type: 'circle', source: 'rpp-pts', minzoom: 13, maxzoom: 15, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 10, 15, 13], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8 } });
     map.addLayer({ id: 'rpp-alab', type: 'symbol', source: 'rpp-pts', minzoom: 13, maxzoom: 15, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 15, 16], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
-    map.addLayer({ id: 'rpp-hl', type: 'line', source: 'rpp-areas', filter: ['==', ['get', 'rppeligib'], '\u0000'], paint: { 'line-color': ['coalesce', ['get', 'color'], '#888'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 4] } });
     loadRppAreas();
+    map.addSource('changes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('changes-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'changes-halo', type: 'line', source: 'changes', filter: ['!=', ['get', 's'], 'gone'], layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 's'], 'new', CHG_COL.new, CHG_COL.changed], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 5, 17, 12, 19, 22], 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'changes-gone', type: 'line', source: 'changes', filter: ['==', ['get', 's'], 'gone'], layout: { visibility: 'none', 'line-cap': 'butt' }, paint: { 'line-color': CHG_COL.gone, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 19, 6], 'line-dasharray': [1.5, 1] } });
+    map.addLayer({ id: 'changes-dot', type: 'circle', source: 'changes-pts', maxzoom: 15, layout: { visibility: 'none' }, paint: { 'circle-color': ['match', ['get', 's'], 'new', CHG_COL.new, 'gone', CHG_COL.gone, CHG_COL.changed], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-opacity': 0.85 } });
+    loadChanges();
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // each street side's top kind (and a dashed second kind), below TILE_MIN
     const kcol = g => ['match', ['get', g], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'];
@@ -1602,7 +1653,10 @@ function refreshPopup() {
       const sf = ['==', ['get', 'i'], sv ? sv.properties.i : '']; map.setFilter('saved-hover', sf); map.setFilter('saved-hover-case', sf);
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
-      if (z) { popWhat = { zone: z.properties.id }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
+      // a change, while Changes is on, wins the popup (the curb under it still highlights)
+      const ch = chgOn && map.queryRenderedFeatures([[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]], { layers: ['changes-halo', 'changes-gone', 'changes-dot'] })[0];
+      if (ch) { popWhat = { change: ch.properties }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(changeHTML(ch.properties)).addTo(map); }
+      else if (z) { popWhat = { zone: z.properties.id }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
       else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
       else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
       // By area: the area under the pointer, when nothing else is
@@ -1613,13 +1667,7 @@ function refreshPopup() {
       else if (!z && !sv && !st) { popWhat = null; pop.remove(); }
       map.getCanvas().style.cursor = z || st || ar ? 'pointer' : sv ? 'help' : '';
     });
-    // the RPP area under the pointer, outlined in its color, while RPP letters or areas show (not By areas)
-    let rppHov = null;
-    map.on('mousemove', e => {
-      const on = id => $(id).getAttribute('aria-pressed') === 'true', k = !byArea && (on('rpp') || on('rpp-areas')) ? rppAt([e.lngLat.lng, e.lngLat.lat]) : null;
-      if (k !== rppHov) { rppHov = k; map.setFilter('rpp-hl', ['==', ['get', 'rppeligib'], k ?? '\u0000']); }
-    });
-    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); rppHov = null; map.setFilter('rpp-hl', ['==', ['get', 'rppeligib'], '\u0000']); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
+    map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
@@ -1659,6 +1707,9 @@ function refreshPopup() {
       if (byArea) setByArea(true);
     }
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
+    $('chg-btn').onclick = () => setChanges(!chgOn);
+    $('chg-next').onclick = nextChange;
+    $('chg-blink').onclick = () => { if (!chgOn) setChanges(true); setChgBlink($('chg-blink').getAttribute('aria-pressed') !== 'true'); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
     $('find-msg').addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) goToHit(pendingHits[+b.dataset.hit], +$('find-q').value.match(/\d+/)[0]); const c = e.target.closest('[data-corner]'); if (c) window._goCorner(pendingCorners[+c.dataset.corner]); });
     // Find folds away next to the units button, so the legend stays near the top

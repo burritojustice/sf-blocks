@@ -24,3 +24,4 @@ The full weekly pull, as published, is in the R2 bucket `sf-blocks-raw`, under `
 | `manifest.json` | When, counts, requests, retries, and what failed |
 
 `scripts/pull_curbs.py` does the pull (standard library only). The zones endpoint stops at 500 zones per answer, so it asks in 0.01° squares and splits any full one in four. See #108.
+- `changes.geojson`: curbs new, gone or changed since the pull before (`s`: new, changed, gone; `k` kind now, or before for gone; `k0` kind before; `why`: kind, rules, moved; `i` zone id, first 6; `u` SFMTA's last update). Written by `build_curb_facts.py --prev-zones`, which the Curb facts Action passes the newest earlier dated pull in R2.
