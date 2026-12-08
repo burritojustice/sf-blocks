@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-changes-2)
+- Changes: **Kind | Rules | Both**. Kind (the default) shows new and gone curbs, a different kind, or moved; Rules shows the same kind with new rules.
+- Changes: **List** opens a table (change, where, length, SFMTA's date), biggest news first. Clicking a row goes to that curb; it also downloads as CSV.
+- Picking By areas while zoomed in past 15 says to zoom out.
+
 ## 2026-12-08 (curb-mobile-card)
 - On phones, a pinned area card shows the pie and the three-measure table (no hover there).
 - Pinned area cards have a kind menu next to Spaces | Length | Footprint, so the kind can be picked without opening the panel.

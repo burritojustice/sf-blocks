@@ -424,6 +424,8 @@ def write_changes(a, Z, P, pulled):
         p = {'s': s, 'k': k, 'i': z['curb_zone_id'][:6], 'len': round(length(c), 1)}
         if k0 is not None: p['k0'] = k0
         if why: p['why'] = why
+        for key, f in (('st', 'street_name'), ('from', 'cross_street_start_name'), ('to', 'cross_street_end_name')):
+            if z.get(f): p[key] = z[f]
         if z.get('last_updated_date'): p['u'] = int(time.strftime('%Y%m%d', time.gmtime(z['last_updated_date'] / 1000)))
         n[s] += 1
         return {'type': 'Feature', 'properties': p, 'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in c]}}
@@ -441,7 +443,7 @@ def write_changes(a, Z, P, pulled):
         if zid not in now: feats.append(feat('gone', o, o['geometry']['coordinates'], cls(o)))
     with open(os.path.join(a.out, 'changes.geojson'), 'w') as f:
         json.dump({'type': 'FeatureCollection', 'pulled': pulled, 'since': since,
-                   'note': "curbs new, gone or changed since the pull before (s); k: kind now (for gone, before); k0: kind before; why: kind, rules, moved; i: zone id, first 6; u: SFMTA's last update, YYYYMMDD",
+                   'note': "curbs new, gone or changed since the pull before (s); k: kind now (for gone, before); k0: kind before; why: kind, rules, moved; i: zone id, first 6; u: SFMTA's last update, YYYYMMDD; st, from, to: SFMTA's street and cross streets",
                    'features': feats}, f, separators=(',', ':'))
         f.write('\n')
     print(f"  changes since {since or 'the pull before'}: {n['new']:,} new, {n['changed']:,} changed, {n['gone']:,} gone")
