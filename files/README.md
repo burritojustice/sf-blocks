@@ -7,4 +7,4 @@ A Cloudflare Worker, **sf-blocks-files**, that serves big built files from the R
 - CORS for burritojustice.github.io, civic-joy-fund.github.io and localhost.
 - `latest` files are cached an hour, dated ones a week.
 
-Deploy: upload `worker.js` as the module `worker.js` of the Worker `sf-blocks-files`, with an R2 binding `RAW` to `sf-blocks-raw` (Cloudflare dashboard, or the API's `PUT /accounts/{id}/workers/scripts/sf-blocks-files`). The R2 bucket itself stays private.
+Deploy: upload `worker.js` as the module `worker.js` of the Worker `sf-blocks-files`, with an R2 binding `RAW` to `sf-blocks-raw` (Cloudflare dashboard, or the API's `PUT /accounts/{id}/workers/scripts/sf-blocks-files`). The R2 bucket itself stays private. Only `If-Match` is passed to R2 as a condition (412 when the file changed); a browser's `If-None-Match` gets 304 when nothing changed, and `If-Modified-Since` is ignored.

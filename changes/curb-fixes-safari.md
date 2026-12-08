@@ -1,0 +1,1 @@
+- Curbs page: fixes for Safari past zoom 15.5 (the saved-curbs Worker returns 304 for cache checks instead of 412; deployed), and "acres of land" in area totals.

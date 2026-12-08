@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-fixes-safari)
+- Safari: zooming past 15.5 no longer throws. The saved-curbs file server answered Safari's cache checks with 412; it now answers 304 (deployed). The page also skips drawing curbs until its layers exist.
+- Area totals say "acres of land in street parking", not "of ground".
+
 ## 2026-12-07 (curb-areas-6)
 - Area cards say "street parking", compare as "about 1.5x the city average of 2.5%", and compare totals in the same unit ("7% of the city's 755 acres").
 - A pinned area card sits bottom right and has its own Per home / Per person / % land / Total buttons.
