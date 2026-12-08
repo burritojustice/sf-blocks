@@ -104,10 +104,17 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .leg[hidden], #areas[hidden], #all[hidden], #none[hidden] { display: none; }
 #areas .row { margin: 5px 0; gap: 6px; }
 .zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
-.abig { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 0; } .abig b { font-size: 18px; font-weight: 600; }
+.ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .aclk { font-size: 11px; white-space: nowrap; }
+.atop { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; }
+.aalso { margin-top: 1px; }
+.atbl { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.atbl th { font-weight: 600; font-size: 11px; color: #6b7280; text-align: right; padding: 1px 0 1px 8px; } .atbl td { text-align: right; padding: 1px 0 1px 8px; }
+.atbl td:first-child { text-align: left; padding-left: 0; } .atbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.atbl tr.tot td { font-weight: 600; border-top: 1px solid #e9ecef; } .atbl tr.dw td { color: #6b7280; }
+.abig { white-space: nowrap; gap: 8px; } .abig { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 0; } .abig b { font-size: 18px; font-weight: 600; }
 .aoth { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 6px; padding-top: 4px; border-top: 1px solid #e9ecef; font-size: 12px; color: #6b7280; } .aoth b { color: #1b1f27; font-weight: 600; }
 #a-csv { margin-left: auto; }
-#a-set { flex: 0 1 auto; min-width: 0; max-width: 175px; }
+#a-set { flex: 0 1 auto; min-width: 0; max-width: 150px; }
 #a-set, #a-kind { font: inherit; font-size: 13px; padding: 3px 4px; }
 .akey { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 11.5px; }
 .akey i { display: inline-block; width: 16px; height: 10px; }
@@ -181,12 +188,12 @@ details.about[open] .tri { transform: rotate(90deg); }
     <button id="units" title="Switch units">ft · mi</button>
     <button id="find-btn" type="button" aria-expanded="false" title="Find an address or street" aria-label="Find an address or street">🔍</button>
   </div>
-  <form id="find" autocomplete="off" hidden><input id="find-q" type="search" list="find-streets" placeholder="Address or street, e.g. 1500 Mission St" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
+  <form id="find" autocomplete="off" hidden><input id="find-q" type="search" list="find-streets" placeholder="Address, street or corner, e.g. 27th and Sanchez" aria-label="Address or street" autocomplete="off"><button type="submit">Go</button></form>
   <datalist id="find-streets"></datalist>
   <div id="find-msg"></div>
   <div class="leg" id="leg"></div>
   <div id="areas" hidden>
-    <div class="row" id="a-mrow"><span class="seg" id="a-mode"><button type="button" data-v="sp">Spaces</button><button type="button" data-v="len">Length</button><button type="button" data-v="area">Area</button></span><span class="sp"></span></div>
+    <div class="row" id="a-mrow"><span class="seg" id="a-mode"><button type="button" data-v="sp">Spaces</button><button type="button" data-v="len">Length</button><button type="button" data-v="area" title="The ground parking takes: curb length × 8 ft">Footprint</button></span><span class="sp"></span></div>
     <div class="row"><span class="seg" id="a-per"><button type="button" data-v="home">Per home</button><button type="button" data-v="person">Per person</button><button type="button" data-v="land" title="Share of the land taken by curb parking, at 8 ft wide">% land</button><button type="button" data-v="total" title="Totals, not ratios">Total</button></span></div>
     <div class="row"><span class="seg" id="a-view"><button type="button" data-v="mix" title="Each area's mix of free, permit and paid parking">Mix</button><button type="button" data-v="bars" title="Bars on one scale, with the city's median and mean">Bars</button></span><select id="a-kind" aria-label="Kind of curb"></select><span class="akey" id="a-key"></span></div>
     <div class="muted ahdr" id="a-hdr"></div>
@@ -617,12 +624,13 @@ async function addrPoints(name) {
 async function findAddress(q) {
   const idx = namesIndex();
   if (!idx) { $('find-msg').textContent = 'The street list is still loading; try again in a moment.'; return; }
-  const m = /^\s*(\d+)\s*([A-Z])?\s+(.+)$/i.exec(q), num = m ? +m[1] : null, suf = m?.[2]?.toUpperCase() || '', name = normStreet(m ? m[3] : q);
-  // the street: exact, else without its suffix (Mission → MISSION ST), else the first that starts with it
-  let names = idx.has(name) ? [name] : [...idx.keys()].filter(n => n.replace(/ \S+$/, '') === name);
-  if (!names.length) names = [...idx.keys()].filter(n => n.startsWith(name + ' ') || n === name);
-  if (!names.length) { $('find-msg').textContent = `No street called "${q.trim()}".`; return; }
   const title = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  // an intersection: "27th and Sanchez", "33rd Ave & Santiago St", "Mission at 16th", "Fell / Divisadero"
+  const x = /^\s*(.+?)\s+(?:and|at|&|\/|@)\s+(.+?)\s*$/i.exec(q) || /^\s*(.+?)\s*[&/@]\s*(.+?)\s*$/.exec(q);
+  if (x) return findCorner(idx, x[1], x[2], title);
+  const m = /^\s*(\d+)\s*([A-Z])?\s+(.+)$/i.exec(q), num = m ? +m[1] : null, suf = m?.[2]?.toUpperCase() || '';
+  const names = namesFor(idx, m ? m[3] : q);
+  if (!names.length) { $('find-msg').textContent = `No street called "${q.trim()}".`; return; }
   if (num == null) {
     const segs = names.flatMap(n => idx.get(n)), b = new maplibregl.LngLatBounds();
     for (const s of segs) for (const p of s.ll) b.extend(p);
@@ -655,7 +663,34 @@ async function findAddress(q) {
   }
   goToHit(hits[0], num);
 }
-let pendingHits = [];
+// the street names a query could mean: exact, else without its suffix (Mission → MISSION ST), else the first that
+// starts with it
+function namesFor(idx, q) {
+  const name = normStreet(q);
+  let names = idx.has(name) ? [name] : [...idx.keys()].filter(n => n.replace(/ \S+$/, '') === name);
+  if (!names.length) names = [...idx.keys()].filter(n => n.startsWith(name + ' ') || n === name);
+  return names;
+}
+// where two streets meet: block ends within CORNER_M of each other, one per corner (a street that bends back can
+// meet the other more than once, and 27th St and 27th Ave are different streets)
+const CORNER_M = 12;
+function findCorner(idx, qa, qb, title) {
+  const A = namesFor(idx, qa), B = namesFor(idx, qb);
+  if (!A.length || !B.length) { $('find-msg').textContent = `No street called "${(A.length ? qb : qa).trim()}".`; return; }
+  const ends = n => idx.get(n).flatMap(s => [s.ll[0], s.ll[s.ll.length - 1]]), out = [];
+  for (const a of A) for (const b of B) {
+    if (a === b) continue;
+    const eb = ends(b);
+    for (const p of ends(a)) for (const q of eb) if (lenOf([p, q]) <= CORNER_M && !out.some(o => lenOf([o.ll, p]) < 60)) out.push({ a, b, ll: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] });
+  }
+  if (!out.length) { $('find-msg').textContent = `${title(A[0])} and ${title(B[0])} don't meet.`; return; }
+  const go = c => { map.flyTo({ center: c.ll, zoom: Math.max(map.getZoom(), 18) }); addrMarker?.remove(); const el = document.createElement('div'); el.className = 'addr-pin'; addrMarker = new maplibregl.Marker({ element: el }).setLngLat(c.ll).addTo(map); $('find-msg').textContent = `${title(c.a)} and ${title(c.b)}`; };
+  if (out.length === 1) return go(out[0]);
+  pendingCorners = out;
+  $('find-msg').innerHTML = 'Which corner? ' + out.map((c, i) => `<button type="button" class="pick" data-corner="${i}">${esc(title(c.a))} &amp; ${esc(title(c.b))}${out.filter(o => o.a === c.a && o.b === c.b).length > 1 ? ' (' + (i + 1) + ')' : ''}</button>`).join(' ');
+  window._goCorner = go;
+}
+let pendingHits = [], pendingCorners = [];
 function goToHit(hit, num) {
   const title = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   const s = hit.exact ? streets.get(hit.cnn) : hit.s, ll = hit.exact ? hit.ll : pointAlong(hit.s, hit.t);
@@ -1000,7 +1035,7 @@ const AREA_SETS = [
 // By area: area colors, hover and cards to zoom 15, where streets and sides take over (one area fills the view)
 const AREA_MAX_ZOOM = 15;
 const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96' };
-const AG_NAME = { free: 'Free', permit: 'Permit', paid: 'Paid', other: 'Accessible, motorcycle', driveways: 'Driveways' };
+const AG_NAME = { free: 'Free', permit: 'Permit', paid: 'Paid', other: 'Accessible, moto', driveways: 'Driveways' };
 const RAMP = ['#FFF5EB', '#FDD0A2', '#FDAE6B', '#F16913', '#A63603'];
 // RPP areas get a neutral ramp, so their colors don't read as one kind of curb (or clash with the permit green)
 const RAMP_RPP = ['#F1F3F5', '#CED4DA', '#ADB5BD', '#868E96', '#495057'];
@@ -1067,10 +1102,10 @@ function aFmtPer(v, mode = aMode, per = aPer) {
 }
 function aPerName(mode = aMode, per = aPer) {
   mode = aKind === 'no_parking' && mode === 'sp' ? 'len' : mode;
-  const what = aKind === 'all' ? { sp: 'Street parking spaces', len: 'Street parking curb', area: 'Street parking area' }[mode]
-    : aKind === 'driveways' ? { sp: 'Driveways', len: 'Driveway curb', area: 'Driveway area' }[mode]
-    : `${AKINDS.find(k => k[0] === aKind)[1]} ${aKind === 'no_parking' ? 'curb' : 'parking'}${{ sp: ' spaces', len: '', area: ' area' }[mode]}`;
-  return per === 'land' ? `% of land in ${what.toLowerCase().replace(/ area$/, '')}` : per === 'total' ? `${what}, total` : `${what} per ${per}`;
+  const what = aKind === 'all' ? { sp: 'Street parking spaces', len: 'Street parking curb', area: 'Street parking footprint' }[mode]
+    : aKind === 'driveways' ? { sp: 'Driveways', len: 'Driveway curb', area: 'Driveway footprint' }[mode]
+    : `${AKINDS.find(k => k[0] === aKind)[1]} ${aKind === 'no_parking' ? 'curb' : 'parking'}${{ sp: ' spaces', len: '', area: ' footprint' }[mode]}`;
+  return per === 'land' ? `% of land in ${what.toLowerCase().replace(/ footprint$/, '')}` : per === 'total' ? `${what}, total` : `${what} per ${per}`;
 }
 function aStats(rows, f) {
   const v = rows.map(r => [f(r), r]).filter(x => x[0] != null).sort((a, b) => a[0] - b[0]);
@@ -1121,7 +1156,17 @@ function aFmtLike(v, ref, mode) {
   const big = /sq mi|km²/.test(fmtArea(ref)); if (big) return fmtArea(v);
   return units === 'metric' ? Math.round(v / 1e4).toLocaleString() + ' ha' : Math.round(v / 4046.86).toLocaleString() + ' acres';
 }
-function aLead(r, per, kind, mode) {
+function aLead(r, per, kind, mode) { return aRound(aLead0(r, per, kind, mode)); }
+// lengths and footprints of 10 or more as whole numbers in sentences (45 acres, not 44.7)
+const aRound = t => t.replace(/(\d[\d,]*\.\d+)(?= (acres|mi|km|ha)\b)/g, m => +m.replace(/,/g, '') >= 10 ? Math.round(+m.replace(/,/g, '')).toLocaleString() : m);
+// what driveways add to a total or a share of land, in the same measure
+function aDrive(r, mode, per) {
+  const d = r.driveways || 0; if (!d) return '';
+  if (mode === 'sp') return ` There are also ${d.toLocaleString()} driveways.`;
+  if (mode === 'len') return ` There are also ${aFmt(r.driveways_m, 'len')} of driveway curb cuts (${d.toLocaleString()} driveways).`;
+  return per === 'land' ? ` Driveway curb cuts take another ${fmtArea(r.driveways_m * PARK_W)}.` : ` Another ${fmtArea(r.driveways_m * PARK_W)} go${/^1(\.0)? /.test(fmtArea(r.driveways_m * PARK_W)) ? 'es' : ''} to driveway curb cuts.`;
+}
+function aLead0(r, per, kind, mode) {
   const name = aSay(r.area), me = aPerVal(r, mode, per, kind), cv = aPerVal({ ...aCity, area: '' }, mode, per, kind);
   if (me == null) return '';
   if (kind === 'all' && mode === 'sp' && (per === 'home' || per === 'person')) return aSentence(r, per);
@@ -1130,23 +1175,23 @@ function aLead(r, per, kind, mode) {
   const count = mode === 'sp' && kind !== 'no_parking';
   const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${count ? 'fewer' : 'less'} than any other ${set}` : '';
   const Rank = rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : '';
-  const thing = kind === 'all' ? 'street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
-  const noun = count ? AK_NOUN[kind] : mode === 'area' ? (kind === 'all' ? 'on-street parking' : thing) : `curb in ${thing}`;
+  const thing = kind === 'all' ? 'on-street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
+  const noun = count ? AK_NOUN[kind] : mode === 'area' ? thing : `${thing.replace(/^driveways$/, 'driveway')} curb`;
   const x = cv ? me / cv : 1;
   if (per === 'total') {
     const share = cv ? Math.round(me / cv * 100) : 0;
     let out = `${name} has ${aFmtPer(me, mode, per)} ${count ? noun : 'of ' + noun}${rank ? ', ' + rank : ''}: ${share < 1 ? 'under 1' : share}% of the city's ${aFmtLike(cv, me, mode)}.`;
-    if (kind === 'all') { const t2 = aVal(r, mode, 'all') || 1, pc = g => Math.round(aGroupVal(r, g, mode) / t2 * 100); out += ` ${pc('free')}% of it is free, ${pc('permit')}% permit, ${pc('paid')}% metered.`; }
+    if (kind === 'all') { const t2 = aVal(r, mode, 'all') || 1, pc = g => Math.round(aGroupVal(r, g, mode) / t2 * 100); out += ` ${pc('free')}% of it is free, ${pc('permit')}% permit, ${pc('paid')}% metered.` + aDrive(r, mode, per); }
     return out;
   }
-  if (per === 'land') { const T = thing.replace(/^./, c => c.toUpperCase()); return `${T} ${/s$/.test(thing) ? 'take' : 'takes'} ${aFmtPer(me, mode, per)} of ${aPoss(name)} land, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.`; }
+  if (per === 'land') { const T = thing.replace(/^./, c => c.toUpperCase()); return `${T} ${/s$/.test(thing) ? 'take' : 'takes'} ${aFmtPer(me, mode, per)} of ${aPoss(name)} land, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.${kind === 'all' ? aDrive(r, 'area', 'land') : ''}`; }
   return `${name} has ${aFmtPer(me, mode, per)} ${count ? noun : 'of ' + noun} per ${per}, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank}`;
 }
 function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const r = aRows?.find(x => x.area === name); if (!r) return '';
   const kind = aKind, per = aPer, fm = aModeNow(mode);
   const gs = [...AGROUPS, 'driveways'], mx = Math.max(...gs.map(g => aGroupVal(r, g, mode))) || 1;
-  const seg = `<span class="seg">${[['sp', 'Spaces'], ['len', 'Length'], ['area', 'Area']].map(([m, l]) => `<button type="button" data-amode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+  const seg = `<span class="seg">${[['sp', 'Spaces'], ['len', 'Length'], ['area', 'Footprint']].map(([m, l]) => `<button type="button" data-amode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</span>`;
   const bars = gs.map(g => `<div class="abr"><span>${AG_NAME[g]}</span><span class="atrk"><i style="width:${(aGroupVal(r, g, mode) / mx * 100).toFixed(1)}%;background:${AG_COL[g]}"></i></span><span class="num">${aFmt(aGroupVal(r, g, mode), mode)}</span></div>`).join('') +
     `<div class="abr tot"><span>Street parking</span><span></span><span class="num">${aFmt(aVal(r, mode, 'all'), mode)}</span></div>`;
   // the picked figure, big, with where it falls among the areas
@@ -1165,9 +1210,25 @@ function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const others = [['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].filter(([p]) => p !== per)
     .map(([p, l]) => { const v = aPerVal(r, fm, p, kind); return v == null ? '' : `<span>${l} <b>${aFmtPer(v, fm, p)}</b></span>`; }).join('');
   const kindTag = kind === 'all' ? '' : ` · <b>${esc(AKINDS.find(k => k[0] === kind)[1])}</b>`;
+  // the other two measures of the same total, small, under the big figure (27 acres → 6,743 spaces · 27 mi)
+  const alsoM = ['sp', 'len', 'area'].filter(m => m !== fm).map(m => { const v = aPerVal(r, m, per, kind); return v == null ? '' : aFmtPer(v, m, per) + (m === 'sp' && kind !== 'driveways' ? ' spaces' : m === 'sp' ? ' driveways' : m === 'len' ? ' of curb' : ' footprint'); }).filter(Boolean).join(' · ');
+  const also = alsoM ? `<div class="muted asm aalso">${alsoM}</div>` : '';
+  // hover: a pie beside the figure and a table of all three measures; pinned: the buttons and the bars
+  const pie = () => {
+    const vals = gs.map(g => [aGroupVal(r, g, mode), AG_COL[g]]), T = vals.reduce((a, [v]) => a + v, 0) || 1; let a0 = -Math.PI / 2, d = '';
+    for (const [v, c] of vals) { if (!v) continue; const a1 = a0 + v / T * 2 * Math.PI, l = a1 - a0 > Math.PI ? 1 : 0, P = a => `${(40 * Math.cos(a)).toFixed(2)} ${(40 * Math.sin(a)).toFixed(2)}`;
+      d += v / T > 0.9999 ? `<circle r="40" fill="${c}"/>` : `<path d="M0 0L${P(a0)}A40 40 0 ${l} 1 ${P(a1)}Z" fill="${c}" stroke="#fff" stroke-width="1"/>`; a0 = a1; }
+    return `<svg class="apie" viewBox="-42 -42 84 84" width="84" height="84" aria-hidden="true">${d}<circle r="17" fill="#fff"/></svg>`;
+  };
+  const sh = (v, m) => m === 'area' ? fmtArea(v).replace(' acres', ' ac') : aFmt(v, m);
+  const table = `<table class="atbl"><tr><th></th><th>Spaces</th><th>Length</th><th>Footprint</th></tr>` +
+    gs.map(g => `<tr class="${g === 'driveways' ? 'dw' : ''}"><td><i style="background:${AG_COL[g]}"></i>${AG_NAME[g]}</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aGroupVal(r, g, m), m)}</td>`).join('')}</tr>`).join('').replace(/(<tr class="dw">)/, `<tr class="tot"><td>Street parking</td>${['sp', 'len', 'area'].map(m => `<td>${sh(aVal(r, m, 'all'), m)}</td>`).join('')}</tr>$1`) + `</table>`;
   const perSeg = pinnedCard ? `<div class="aperc"><span class="seg">${[['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']].map(([p, l]) => `<button type="button" data-aper="${p}" class="${p === per ? 'on' : ''}">${l}</button>`).join('')}</span></div>` : '';
-  return `<b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span>${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
-    `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Street parking area is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
+  const head = `<div class="ahead"><span><b>${esc(aLabel(name))}</b> <span class="muted">· ${esc(aDef()[2].replace(/s$/, '').toLowerCase())}${kindTag}</span></span>${pinnedCard ? '' : '<span class="muted aclk">click to pin</span>'}</div>`;
+  if (!pinnedCard) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
+    return head + `<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${bigTop}<div class="atop"><div>${bigRest}${also}</div>${pie()}</div><div class="aoth">${others}</div>${table}`; }
+  return head + `${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}${also}<div class="aoth">${others}</div>${seg}<div class="abars">${bars}</div>` +
+    `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Footprint is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
 }
 function areasTable() {
   if (!aRows) { $('a-lst').innerHTML = '<span class="muted">Loading…</span>'; return; }
@@ -1489,14 +1550,14 @@ function refreshPopup() {
       const sf = ['==', ['get', 'i'], sv ? sv.properties.i : '']; map.setFilter('saved-hover', sf); map.setFilter('saved-hover-case', sf);
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
-      if (z) { popWhat = { zone: z.properties.id }; pop.setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
-      else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
-      else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
+      if (z) { popWhat = { zone: z.properties.id }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
+      else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
+      else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
       // By area: the area under the pointer, when nothing else is
       const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       const an = ar ? String(ar.properties[aDef()[1]]) : null;
       if (an !== aHover) { aHover = an; if (!pinned?.area) map.setFilter('areas-hl', ['==', ['to-string', ['get', aDef()[1]]], an ?? '\u0000']); }
-      if (ar && aRows?.some(x => x.area === an)) { popWhat = { area: an }; pop.setLngLat(e.lngLat).setHTML(areaCardHTML(an)).addTo(map); }
+      if (ar && aRows?.some(x => x.area === an)) { popWhat = { area: an }; pop.setMaxWidth("330px").setLngLat(e.lngLat).setHTML(areaCardHTML(an)).addTo(map); }
       else if (!z && !sv && !st) { popWhat = null; pop.remove(); }
       map.getCanvas().style.cursor = z || st || ar ? 'pointer' : sv ? 'help' : '';
     });
@@ -1541,7 +1602,7 @@ function refreshPopup() {
     }
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
-    $('find-msg').addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) goToHit(pendingHits[+b.dataset.hit], +$('find-q').value.match(/\d+/)[0]); });
+    $('find-msg').addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) goToHit(pendingHits[+b.dataset.hit], +$('find-q').value.match(/\d+/)[0]); const c = e.target.closest('[data-corner]'); if (c) window._goCorner(pendingCorners[+c.dataset.corner]); });
     // Find folds away next to the units button, so the legend stays near the top
     $('find-btn').onclick = () => { const open = $('find').hidden; $('find').hidden = !open; $('find-btn').setAttribute('aria-expanded', open); if (open) $('find-q').focus(); else $('find-msg').textContent = ''; };
     $('find').addEventListener('submit', e => { e.preventDefault(); const q = $('find-q').value.trim(); if (q) findAddress(q); });

@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-areas-8)
+- The area hover card has a pie by kind beside the figure, the figure's other two measures in small type, a table of spaces, length and footprint for each kind, and "click to pin". The pinned card keeps the buttons and bars.
+- "Area" (the measure) is now **Footprint**: Spaces | Length | Footprint.
+- Lengths and footprints of 10 or more are whole numbers in the sentences. Totals and % land add driveways ("Another 13 acres go to driveway curb cuts", "There are also 13 mi of driveway curb cuts (5,174 driveways)").
+- Search finds corners: "27th and Sanchez", "33rd & Santiago", "Mission at 16th", "Fell / Divisadero".
+
 ## 2026-12-08 (curb-rpp-circles)
 - RPP: Blocks starts off, and circled letters show from zoom 13 (in place of one letter per area). With Blocks on, circles still start at 17.
 - The bar at the top no longer repeats the zoom ("now 13.0"); it's under the zoom buttons.
