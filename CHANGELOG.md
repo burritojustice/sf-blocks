@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.4
+- Curb rules refreshed from SFMTA's Digital Curb (2026-12-07): 14,560 of 17,511 rules in `data/curbs/policies.json`, for 366,052 zones. The full pull is in R2 (`sf-blocks-raw/curbs/2026-12-07/`).
+
 ## 2026.12.08.3
 - Curbs page: RPP Blocks off by default with circled letters from zoom 13, and no zoom number in the top bar.
 - Curbs page: area hover card with a pie and a three-measure table, "Footprint" for the parking area measure, rounded sentences with driveways added, and corner search ("27th and Sanchez").
