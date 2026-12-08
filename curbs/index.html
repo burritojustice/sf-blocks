@@ -122,6 +122,8 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #chg-tbl tr[data-i] { cursor: pointer; } #chg-tbl tr[data-i]:hover, #chg-tbl tr.on { background: #fff4e6; }
 #chg-tbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 @media (max-width: 600px) { #chg-list { left: 12px; right: 12px; width: auto; max-height: 40%; } }
+.zhist { margin: 4px 0 2px; padding: 4px 6px; background: #fff4e6; border-radius: 6px; font-size: 12.5px; line-height: 1.5; }
+#chg-since { font: inherit; font-size: 12.5px; padding: 2px 4px; }
 .ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
 .ntbl td:last-child { color: #6b7280; }
 .atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
@@ -236,6 +238,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div class="row" id="chg-row" hidden>
     <span class="muted">Changes</span>
     <button id="chg-btn" aria-pressed="false" title="Curbs new, changed or gone since the pull before, from SFMTA's Digital Curb"></button>
+    <select id="chg-since" aria-label="Changes over" hidden></select>
     <span class="seg" id="chg-mode"><button type="button" data-v="kind" class="on" title="New, gone, a different kind of curb, or moved">Kind</button><button type="button" data-v="rules" title="Same kind, new rules (hours, limits, prices)">Rules</button><button type="button" data-v="both">Both</button></span>
   </div>
   <div class="row" id="chg-row2" hidden>
@@ -1370,17 +1373,47 @@ const CHG_FILT = { kind: ['any', ['!=', ['get', 's'], 'changed'], ['!=', ['get',
 // biggest news first: kind changes, new, gone, then moved and rules
 const chgRank = p => p.s === 'changed' && /kind/.test(p.why || '') ? 0 : p.s === 'new' ? 1 : p.s === 'gone' ? 2 : /moved/.test(p.why || '') ? 3 : 4;
 let chgList = [];
+// the history (data/curbs/history/: one file per pull, and index.json); without it, just changes.geojson
+let chgHist = null, chgRange = 'last';
+const zoneHist = new Map();   // zone id (first 6) → [{ p: pull, s, k0, k, why }], newest first
 function loadChanges() {
-  fetch(BASE + 'data/curbs/changes.geojson').then(r => r.ok ? r.json() : null).then(j => {
-    if (!j?.features) return;
-    changes = j;
-    for (const f of j.features) { const c = f.geometry.coordinates; f.properties.mid = JSON.stringify(c[Math.floor(c.length / 2)]); }
-    j.features.sort((a, b) => chgRank(a.properties) - chgRank(b.properties) || b.properties.len - a.properties.len);
-    map.getSource('changes')?.setData(j);
-    map.getSource('changes-pts')?.setData({ type: 'FeatureCollection', features: j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: JSON.parse(f.properties.mid) } })) });
-    $('chg-row').hidden = $('chg-row2').hidden = false;
-    setChgMode(chgMode);
+  fetch(BASE + 'data/curbs/history/index.json').then(r => r.ok ? r.json() : null).then(async idx => {
+    if (idx?.pulls?.length) {
+      const files = await Promise.all(idx.pulls.map(x => fetch(BASE + `data/curbs/history/${x.pulled}.geojson`).then(r => r.ok ? r.json() : null).catch(() => null)));
+      chgHist = idx.pulls.map((x, k) => ({ ...x, j: files[k] })).filter(x => x.j);
+      for (const x of chgHist) for (const f of x.j.features) { f.properties.p = x.pulled; f.properties.since = x.since; }
+      for (const x of [...chgHist].reverse()) for (const f of x.j.features) { const q = f.properties; (zoneHist.get(q.i) || zoneHist.set(q.i, []).get(q.i)).push({ p: q.p, s: q.s, k0: q.k0, k: q.k, why: q.why }); }
+      const last = chgHist[chgHist.length - 1], first = chgHist[0];
+      $('chg-since').innerHTML = [['last', `Last pull`], ...(chgHist.length > 4 ? [['4', 'Last 4 pulls']] : []), ...(chgHist.length > 1 ? [['all', `All since ${first.since}`]] : [])].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      $('chg-since').hidden = chgHist.length < 2;
+      setChgRange('last');
+      refreshPopup();
+      return;
+    }
+    const j = await fetch(BASE + 'data/curbs/changes.geojson').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (j?.features) { for (const f of j.features) { f.properties.p = j.pulled; f.properties.since = j.since; } showChanges(j); }
   }).catch(() => {});
+}
+// the changes over a range of pulls: a curb that changed more than once shows its latest change
+function setChgRange(v) {
+  chgRange = v;
+  const list = v === 'all' ? chgHist : chgHist.slice(v === '4' ? -4 : -1), seen = new Map();
+  for (const x of [...list].reverse()) for (const f of x.j.features) if (!seen.has(f.properties.i)) seen.set(f.properties.i, f);
+  showChanges({ type: 'FeatureCollection', since: list[0].since, pulled: list[list.length - 1].pulled, pulls: list.length, features: [...seen.values()] });
+}
+function showChanges(j) {
+  changes = j;
+  for (const f of j.features) { const c = f.geometry.coordinates; f.properties.mid = JSON.stringify(c[Math.floor(c.length / 2)]); }
+  j.features.sort((a, b) => chgRank(a.properties) - chgRank(b.properties) || (b.properties.p || '').localeCompare(a.properties.p || '') || b.properties.len - a.properties.len);
+  map.getSource('changes')?.setData(j);
+  map.getSource('changes-pts')?.setData({ type: 'FeatureCollection', features: j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: JSON.parse(f.properties.mid) } })) });
+  $('chg-row').hidden = $('chg-row2').hidden = false;
+  setChgMode(chgMode);
+}
+// a curb's changes in our pulls, for its card
+function histHTML(i) {
+  const h = zoneHist.get(i); if (!h?.length) return '';
+  return '<div class="zhist">' + h.map(e => `<div><span class="muted">${e.s === 'new' ? 'New' : e.s === 'gone' ? 'Gone' : 'Changed'} in the ${e.p} pull:</span> ${esc(e.s === 'changed' && e.k0 !== e.k ? `${kindName(e.k0)} → ${kindName(e.k)}` : e.s === 'changed' ? 'new rules' : kindName(e.k))}</div>`).join('') + '</div>';
 }
 function setChgMode(m) {
   chgMode = m; chgAt = -1;
@@ -1388,6 +1421,7 @@ function setChgMode(m) {
   chgList = changes ? changes.features.filter(f => chgShown(f.properties)) : [];
   const n = s => chgList.filter(f => f.properties.s === s).length, tot = chgList.length, since = changes?.since || 'the last pull';
   $('chg-btn').textContent = tot ? `Since ${since} · ${tot.toLocaleString()}` : `None since ${since}`;
+  $('chg-since').value = chgRange;
   $('chg-btn').title = `${n('new')} new, ${n('changed')} changed, ${n('gone')} gone since ${since} (pull of ${changes?.pulled})`;
   $('chg-next').textContent = 'Next ›';
   $('chg-next').disabled = $('chg-blink').disabled = $('chg-list-btn').disabled = !tot;
@@ -1429,20 +1463,20 @@ const chgWhat = p => p.s === 'new' ? `New ${kindName(p.k)}` : p.s === 'gone' ? `
 const chgDate = p => p.u ? String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
 function chgTable() {
   $('chg-list-title').textContent = `Changes since ${changes?.since || 'the last pull'} · ${chgList.length.toLocaleString()} (${{ kind: 'kind', rules: 'rules only', both: 'all' }[chgMode]})`;
-  $('chg-tbl').innerHTML = `<tr><th>Change</th><th>Where</th><th>Length</th><th>SFMTA</th></tr>` + chgList.map((f, i) => { const p = f.properties;
-    return `<tr data-i="${i}" class="${i === chgAt ? 'on' : ''}"><td><i style="background:${CHG_COL[p.s]}"></i>${esc(chgWhat(p))}</td><td>${esc(chgWhere(p))}</td><td>${aFmt(p.len, 'len')}</td><td>${chgDate(p)}</td></tr>`; }).join('');
+  $('chg-tbl').innerHTML = `<tr><th>Change</th><th>Where</th><th>Length</th><th title="The pull that caught it">Seen</th></tr>` + chgList.map((f, i) => { const p = f.properties;
+    return `<tr data-i="${i}" class="${i === chgAt ? 'on' : ''}"><td><i style="background:${CHG_COL[p.s]}"></i>${esc(chgWhat(p))}</td><td>${esc(chgWhere(p))}</td><td>${aFmt(p.len, 'len')}</td><td>${p.p || ''}</td></tr>`; }).join('');
 }
 function chgCSV() {
-  const rows = [['change', 'kind_before', 'kind_now', 'why', 'street', 'from', 'to', 'where', 'length_m', 'sfmta_updated', 'zone', 'lon', 'lat']]
-    .concat(chgList.map(f => { const p = f.properties, [x, y] = JSON.parse(p.mid); return [p.s, p.k0 || '', p.k, p.why || '', p.st || '', p.from || '', p.to || '', chgWhere(p), p.len, chgDate(p), p.i, x, y]; }));
+  const rows = [['change', 'kind_before', 'kind_now', 'why', 'street', 'from', 'to', 'where', 'length_m', 'seen_in_pull', 'since_pull', 'sfmta_date', 'zone', 'lon', 'lat']]
+    .concat(chgList.map(f => { const p = f.properties, [x, y] = JSON.parse(p.mid); return [p.s, p.k0 || '', p.k, p.why || '', p.st || '', p.from || '', p.to || '', chgWhere(p), p.len, p.p || '', p.since || '', chgDate(p), p.i, x, y]; }));
   const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `curb-changes-${changes?.since}-to-${changes?.pulled}.csv`; a.click();
 }
 function changeHTML(p) {
-  const when = p.u ? ` · SFMTA updated ${String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')}` : '';
+  const when = p.u ? ` · SFMTA's date ${String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')}` : '';
   const what = p.s === 'new' ? `New: ${esc(kindName(p.k))}` : p.s === 'gone' ? `Gone: ${esc(kindName(p.k))}` :
     `Changed: ${p.k0 !== p.k ? `${esc(kindName(p.k0))} → ${esc(kindName(p.k))}` : esc(kindName(p.k))}${p.why ? ` <span class="muted">(${esc(p.why.replace('rules', 'new rules').replace(/,/g, ', '))})</span>` : ''}`;
-  return `<b style="color:${CHG_COL[p.s]}">${what}</b><div class="muted">${aFmt(p.len, 'len')} · since ${esc(changes?.since || 'the pull before')}${when}</div>`;
+  return `<b style="color:${CHG_COL[p.s]}">${what}</b><div class="muted">${aFmt(p.len, 'len')} · seen in the ${esc(p.p || changes?.pulled || '')} pull, since ${esc(p.since || changes?.since || 'the one before')}${when}</div>`;
 }
 // --- intersections: the curb at each corner, and AB 413 daylighting (no parking within 20 ft of the approach
 // side of a crosswalk) ---------------------------------------------------------------------------------------
@@ -1562,7 +1596,7 @@ function zoneHTML(id) {
   const s = streets && z._cnn != null && streets.get(z._cnn);
   return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
-    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>Updated ${dated(z.last_updated_date)}` : '') + '</span>' + diffLine(id) + rulesHTML(z);
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>SFMTA's date ${dated(z.last_updated_date)}` : '') + '</span>' + histHTML(String(id).slice(0, 6)) + diffLine(id) + rulesHTML(z);
 }
 // a saved curb (from the tiles): kind, length, spaces, when SFMTA last updated it, and its rules from the rule set
 function savedHTML(f) {
@@ -1571,7 +1605,7 @@ function savedHTML(f) {
   const ids = ruleSets?.[p.ps];
   const rules = ids ? rulesHTML({ curb_policy_ids: ids }) : `<div class="rule muted">${ruleSetsWant ? 'Loading its rules…' : ''}</div>`;
   return `<b>${esc(p.k === 'permit' ? 'Time limit, permit area' : NAME[kind] || p.k)}</b> · ${fmtZone(p.len ?? lenOf(coords))}` + (p.sp >= 0.5 ? ` · ${Math.round(p.sp)} space${Math.round(p.sp) === 1 ? '' : 's'}` : '') +
-    `<br><span class="muted">${p.u ? `Updated ${dated(p.u)} · ` : ''}saved from the ${esc(facts?.pulled || 'weekly')} pull</span>` + rules;
+    `<br><span class="muted">${p.u ? `SFMTA's date ${dated(p.u)} · ` : ''}saved from the ${esc(facts?.pulled || 'weekly')} pull</span>` + histHTML(p.i) + rules;
 }
 function savedOpacity() { if (map.getLayer('saved')) map.setPaintProperty('saved', 'line-opacity', liveOn ? ['step', ['zoom'], 1, MIN_ZOOM, 0] : 1); }
 function setLive(on) {
@@ -1847,6 +1881,7 @@ function refreshPopup() {
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('chg-btn').onclick = () => setChanges(!chgOn);
     $('chg-next').onclick = nextChange;
+    $('chg-since').onchange = () => setChgRange($('chg-since').value);
     $('chg-mode').onclick = e => { const b = e.target.closest('button'); if (b) setChgMode(b.dataset.v); };
     $('chg-list-btn').onclick = () => { const open = $('chg-list').hidden; $('chg-list').hidden = !open; $('chg-list-btn').setAttribute('aria-expanded', String(open)); if (open) { if (!chgOn) setChanges(true); streetsReady.then(chgTable); chgTable(); } };
     $('chg-list-x').onclick = () => { $('chg-list').hidden = true; $('chg-list-btn').setAttribute('aria-expanded', 'false'); };

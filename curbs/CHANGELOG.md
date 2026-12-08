@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-history)
+- Changes keep a history: each Curb facts run saves that pull's changes in `data/curbs/history/`. A menu next to Changes picks the last pull, the last 4 pulls or all of them; a curb that changed more than once shows its latest change.
+- A curb's card lists its changes in our pulls ("Changed in the 2026-12-07 pull: Yellow: loading → White: passengers").
+- SFMTA's last-updated date is labeled "SFMTA's date": it often doesn't move when a curb's rules change. The changes list shows the pull that caught each change ("Seen").
+
 ## 2026-12-08 (curb-changes-2)
 - Changes: **Kind | Rules | Both**. Kind (the default) shows new and gone curbs, a different kind, or moved; Rules shows the same kind with new rules.
 - Changes: **List** opens a table (change, where, length, SFMTA's date), biggest news first. Clicking a row goes to that curb; it also downloads as CSV.
