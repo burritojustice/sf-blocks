@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.08.3
+- Curbs page: RPP Blocks off by default with circled letters from zoom 13, and no zoom number in the top bar.
+- Curbs page: area hover card with a pie and a three-measure table, "Footprint" for the parking area measure, rounded sentences with driveways added, and corner search ("27th and Sanchez").
+
 ## 2026.12.08.2
 - Curbs page: RPP hidden on reload with areas on, "By areas", basemap street names above the curb lines, and "acres of on-street parking".
 
