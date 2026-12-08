@@ -1005,7 +1005,7 @@ function areaAtCenter() {
 function status() {
   if (!map) return;
   const z = map.getZoom();
-  $('zoomin').hidden = z >= MIN_ZOOM;
+  $('zoomin').hidden = z >= MIN_ZOOM && Date.now() > noteUntil;   // a note (zoomNote) shows at any zoom
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
   if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z));
