@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.08.9
+- Curb facts: `facts_nodes.json`, the curb at each intersection and AB 413 daylighting by approach.
+- Curbs page: intersection hover and pinned cards.
+
 ## 2026.12.08.8
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 

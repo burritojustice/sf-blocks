@@ -1,2 +1,0 @@
-- Curb facts: `facts_nodes.json`, the curb at each intersection and AB 413 daylighting by approach.
-- Curbs page: intersection hover and pinned cards.
