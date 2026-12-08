@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.8
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.08.7
 - Curb facts: `changes.geojson`, the curbs new, changed or gone since the pull before (`build_curb_facts.py --prev-zones`; the Action finds the pull before in R2).
 - Curbs page: a Changes row (halos, Next ›, Blink, hover) and no RPP hover outline.
