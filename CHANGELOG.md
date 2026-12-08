@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08
+- Curbs page: fixes for Safari past zoom 15.5 (the saved-curbs Worker returns 304 for cache checks instead of 412; deployed), and "acres of land" in area totals.
+
 ## 2026.12.07.8
 - Curbs page: area card wording (street parking, 1.5x the city average, totals in like units), pinned card bottom right with ratio buttons, parks left out in every area set, a zoom bar for each zoom and mode, saved-curb hover highlight, and no wrapping in the area list.
 
