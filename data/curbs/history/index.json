@@ -1,0 +1,13 @@
+{
+ "note": "one file per pull: <pulled>.geojson, the curbs that changed since the pull before (same fields as changes.geojson; rules-only changes keep only their ends)",
+ "pulls": [
+  {
+   "pulled": "2026-12-07",
+   "since": "2026-12-05",
+   "new": 9,
+   "gone": 0,
+   "changed_kind": 22,
+   "changed_rules": 425
+  }
+ ]
+}
