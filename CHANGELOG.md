@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.08.13
+- Curb facts: `data/curbs/history/`, each pull's changes kept, with an index.
+- Curbs page: changes over the last pull, last 4 or all, each curb's change history in its card, and "SFMTA's date" in place of "Updated".
+
 ## 2026.12.08.12
 - Curb facts: changes.geojson carries SFMTA's street and cross streets for each change.
 - Curbs page: Kind | Rules | Both for changes, a List table of them (go to, CSV), and a note to zoom out when By areas is picked zoomed in.
