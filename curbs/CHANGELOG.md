@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-hardlines-toast)
+- When the hard curblines come on at zoom 18, the bar says so and that they can be turned off in Map controls.
+- The SFMTA 2016 and SFCTA 2026 buttons show their colors (black and magenta dots).
+
 ## 2026-12-08 (curb-hardlines-18)
 - From zoom 18, the SFMTA 2016 and SFCTA 2026 hard curblines come on by themselves, in Compare (until you use their buttons).
 - In Compare they're fine dots, so they don't look like the basemap's dashed street lines.
