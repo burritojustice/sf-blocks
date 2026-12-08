@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.14
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.08.13
 - Curb facts: `data/curbs/history/`, each pull's changes kept, with an index.
 - Curbs page: changes over the last pull, last 4 or all, each curb's change history in its card, and "SFMTA's date" in place of "Updated".
