@@ -113,6 +113,15 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .leg[hidden], #areas[hidden], #all[hidden], #none[hidden] { display: none; }
 #areas .row { margin: 5px 0; gap: 6px; }
 .zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
+#chg-list { position: absolute; right: 12px; bottom: 28px; z-index: 4; width: 440px; max-width: calc(100% - 24px); max-height: 45%; display: flex; flex-direction: column; background: rgba(255, 255, 255, .95); border-radius: 12px; box-shadow: 0 2px 12px #0003; font-size: 12.5px; }
+#chg-list[hidden] { display: none; }
+#chg-list .clhd { display: flex; gap: 6px; align-items: center; padding: 8px 10px 6px; border-bottom: 1px solid #e9ecef; } #chg-list .clhd .x { border: 0; background: none; font-size: 18px; padding: 0 4px; }
+#chg-list .clbody { overflow: auto; }
+#chg-tbl { width: 100%; border-collapse: collapse; } #chg-tbl th { position: sticky; top: 0; background: #fff; text-align: left; font-weight: 600; font-size: 11px; color: #6b7280; padding: 4px 8px; }
+#chg-tbl td { padding: 3px 8px; border-top: 1px solid #f1f3f5; vertical-align: top; } #chg-tbl td:nth-child(3), #chg-tbl td:nth-child(4) { white-space: nowrap; color: #6b7280; }
+#chg-tbl tr[data-i] { cursor: pointer; } #chg-tbl tr[data-i]:hover, #chg-tbl tr.on { background: #fff4e6; }
+#chg-tbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+@media (max-width: 600px) { #chg-list { left: 12px; right: 12px; width: auto; max-height: 40%; } }
 .ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
 .ntbl td:last-child { color: #6b7280; }
 .atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
@@ -186,6 +195,7 @@ details.about[open] .tri { transform: rotate(90deg); }
 <div id="zoomin" hidden>Zoom in to 15.5 to draw curbs</div>
 <div id="diff-toast" hidden role="status"><span id="diff-text"></span><span class="acts"><button id="diff-show" type="button">Show them</button><button id="diff-blink" type="button" aria-pressed="false">Blink</button><button id="diff-ok" type="button">OK</button></span></div>
 
+<div id="chg-list" hidden><div class="clhd"><b id="chg-list-title"></b><span class="sp"></span><button type="button" id="chg-csv" title="Download the list as CSV">CSV</button><button type="button" class="x" id="chg-list-x" aria-label="Close">×</button></div><div class="clbody"><table id="chg-tbl"></table></div></div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs &amp; Parking</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▸</span></button>
@@ -226,6 +236,11 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div class="row" id="chg-row" hidden>
     <span class="muted">Changes</span>
     <button id="chg-btn" aria-pressed="false" title="Curbs new, changed or gone since the pull before, from SFMTA's Digital Curb"></button>
+    <span class="seg" id="chg-mode"><button type="button" data-v="kind" class="on" title="New, gone, a different kind of curb, or moved">Kind</button><button type="button" data-v="rules" title="Same kind, new rules (hours, limits, prices)">Rules</button><button type="button" data-v="both">Both</button></span>
+  </div>
+  <div class="row" id="chg-row2" hidden>
+    <span class="muted"></span>
+    <button id="chg-list-btn" type="button" aria-expanded="false" title="A table of the changes; click one to go there">List</button>
     <button id="chg-next" type="button" title="Go to the next change">Next ›</button>
     <button id="chg-blink" aria-pressed="false" title="Blink the changes">Blink</button>
   </div>
@@ -1345,22 +1360,40 @@ function poleOf(g) {
 }
 // Changes since the pull before (data/curbs/changes.geojson, from the Curb facts build): a halo on each new or
 // changed curb, dashed red where one is gone, a dot under zoom 15 so they can be found, Next › to visit them
-let changes = null, chgOn = false, chgAt = -1, chgTimer = null;
+let changes = null, chgOn = false, chgAt = -1, chgTimer = null, chgMode = 'kind';
 const CHG_COL = { new: '#2F9E44', changed: '#F08C00', gone: '#E03131' };
 const kindName = k => k === 'permit' ? 'Permit' : KINDS.find(x => x[0] === k)?.[1] || k;
+// Kind: what you'd see on the street (new, gone, a different kind, moved); Rules: same kind, new rules; Both
+const chgKindOf = p => p.s !== 'changed' || p.why !== 'rules';
+const chgShown = p => chgMode === 'both' || (chgMode === 'kind') === chgKindOf(p);
+const CHG_FILT = { kind: ['any', ['!=', ['get', 's'], 'changed'], ['!=', ['get', 'why'], 'rules']], rules: ['all', ['==', ['get', 's'], 'changed'], ['==', ['get', 'why'], 'rules']], both: ['has', 's'] };
+// biggest news first: kind changes, new, gone, then moved and rules
+const chgRank = p => p.s === 'changed' && /kind/.test(p.why || '') ? 0 : p.s === 'new' ? 1 : p.s === 'gone' ? 2 : /moved/.test(p.why || '') ? 3 : 4;
+let chgList = [];
 function loadChanges() {
   fetch(BASE + 'data/curbs/changes.geojson').then(r => r.ok ? r.json() : null).then(j => {
     if (!j?.features) return;
     changes = j;
-    const n = c => j.features.filter(f => f.properties.s === c).length, tot = j.features.length;
     for (const f of j.features) { const c = f.geometry.coordinates; f.properties.mid = JSON.stringify(c[Math.floor(c.length / 2)]); }
+    j.features.sort((a, b) => chgRank(a.properties) - chgRank(b.properties) || b.properties.len - a.properties.len);
     map.getSource('changes')?.setData(j);
     map.getSource('changes-pts')?.setData({ type: 'FeatureCollection', features: j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: JSON.parse(f.properties.mid) } })) });
-    $('chg-row').hidden = false;
-    $('chg-btn').textContent = tot ? `Since ${j.since || 'the last pull'} · ${tot.toLocaleString()}` : `None since ${j.since || 'the last pull'}`;
-    $('chg-btn').title = `${n('new')} new, ${n('changed')} changed, ${n('gone')} gone since ${j.since || 'the pull before'} (pull of ${j.pulled})`;
-    $('chg-btn').disabled = $('chg-next').disabled = $('chg-blink').disabled = !tot;
+    $('chg-row').hidden = $('chg-row2').hidden = false;
+    setChgMode(chgMode);
   }).catch(() => {});
+}
+function setChgMode(m) {
+  chgMode = m; chgAt = -1;
+  for (const b of $('chg-mode').children) b.classList.toggle('on', b.dataset.v === m);
+  chgList = changes ? changes.features.filter(f => chgShown(f.properties)) : [];
+  const n = s => chgList.filter(f => f.properties.s === s).length, tot = chgList.length, since = changes?.since || 'the last pull';
+  $('chg-btn').textContent = tot ? `Since ${since} · ${tot.toLocaleString()}` : `None since ${since}`;
+  $('chg-btn').title = `${n('new')} new, ${n('changed')} changed, ${n('gone')} gone since ${since} (pull of ${changes?.pulled})`;
+  $('chg-next').textContent = 'Next ›';
+  $('chg-next').disabled = $('chg-blink').disabled = $('chg-list-btn').disabled = !tot;
+  const f = CHG_FILT[m];
+  if (map.getLayer('changes-halo')) { map.setFilter('changes-halo', ['all', ['!=', ['get', 's'], 'gone'], f]); map.setFilter('changes-gone', ['all', ['==', ['get', 's'], 'gone'], f]); map.setFilter('changes-dot', f); }
+  if (!$('chg-list').hidden) chgTable();
 }
 function setChanges(on) {
   chgOn = on; setPressed('chg-btn', on);
@@ -1372,15 +1405,38 @@ function setChgBlink(on) {
   const op = v => { for (const l of ['changes-halo', 'changes-dot']) if (map.getLayer(l)) map.setPaintProperty(l, l === 'changes-dot' ? 'circle-opacity' : 'line-opacity', v); };
   if (on) chgTimer = setInterval(() => { hi = !hi; op(hi ? 0.95 : 0.1); }, 450); else op(0.85);
 }
-function nextChange() {
-  if (!changes?.features.length) return;
+function goChange(i) {
+  if (!chgList.length) return;
   if (!chgOn) setChanges(true);
-  chgAt = (chgAt + 1) % changes.features.length;
-  const f = changes.features[chgAt], c = f.geometry.coordinates, b = new maplibregl.LngLatBounds();
-  for (const p of c) b.extend(p);
+  chgAt = (i + chgList.length) % chgList.length;
+  const f = chgList[chgAt], b = new maplibregl.LngLatBounds();
+  for (const p of f.geometry.coordinates) b.extend(p);
   map.fitBounds(b, { padding: 120, maxZoom: 18.5, minZoom: 17 });
-  $('chg-next').textContent = `Next › ${chgAt + 1}/${changes.features.length}`;
+  $('chg-next').textContent = `Next › ${chgAt + 1}/${chgList.length}`;
+  for (const tr of $('chg-tbl').querySelectorAll('tr[data-i]')) tr.classList.toggle('on', +tr.dataset.i === chgAt);
   map.once('moveend', () => { popWhat = { change: f.properties }; pop.setMaxWidth('240px').setLngLat(JSON.parse(f.properties.mid)).setHTML(changeHTML(f.properties)).addTo(map); });
+}
+const nextChange = () => goChange(chgAt + 1);
+// where a change is: SFMTA's street and cross streets, else the nearest street block on the map
+function chgWhere(p) {
+  if (p.st) return titleSt(p.st) + (p.from && p.to ? `, ${titleSt(p.from)} to ${titleSt(p.to)}` : '');
+  if (!streets) return '';
+  const [x, y] = JSON.parse(p.mid); let best = null;
+  for (const s of streets.values()) for (const q of s.ll) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (!best || d < best[0]) best = [d, s]; }
+  return best ? `${titleSt(best[1].name)}, ${titleSt(best[1].from)} to ${titleSt(best[1].to)}` : '';
+}
+const chgWhat = p => p.s === 'new' ? `New ${kindName(p.k)}` : p.s === 'gone' ? `Gone: ${kindName(p.k)}` : p.k0 !== p.k ? `${kindName(p.k0)} → ${kindName(p.k)}` : `${kindName(p.k)}: ${(p.why || '').replace('rules', 'new rules').replace(/,/g, ', ')}`;
+const chgDate = p => p.u ? String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '';
+function chgTable() {
+  $('chg-list-title').textContent = `Changes since ${changes?.since || 'the last pull'} · ${chgList.length.toLocaleString()} (${{ kind: 'kind', rules: 'rules only', both: 'all' }[chgMode]})`;
+  $('chg-tbl').innerHTML = `<tr><th>Change</th><th>Where</th><th>Length</th><th>SFMTA</th></tr>` + chgList.map((f, i) => { const p = f.properties;
+    return `<tr data-i="${i}" class="${i === chgAt ? 'on' : ''}"><td><i style="background:${CHG_COL[p.s]}"></i>${esc(chgWhat(p))}</td><td>${esc(chgWhere(p))}</td><td>${aFmt(p.len, 'len')}</td><td>${chgDate(p)}</td></tr>`; }).join('');
+}
+function chgCSV() {
+  const rows = [['change', 'kind_before', 'kind_now', 'why', 'street', 'from', 'to', 'where', 'length_m', 'sfmta_updated', 'zone', 'lon', 'lat']]
+    .concat(chgList.map(f => { const p = f.properties, [x, y] = JSON.parse(p.mid); return [p.s, p.k0 || '', p.k, p.why || '', p.st || '', p.from || '', p.to || '', chgWhere(p), p.len, chgDate(p), p.i, x, y]; }));
+  const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `curb-changes-${changes?.since}-to-${changes?.pulled}.csv`; a.click();
 }
 function changeHTML(p) {
   const when = p.u ? ` · SFMTA updated ${String(p.u).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')}` : '';
@@ -1437,6 +1493,7 @@ function nodeHTML(cnn) {
 }
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 function setByArea(on) {
+  if (on && map && map.getZoom() >= AREA_MAX_ZOOM) zoomNote(`Areas show below zoom ${AREA_MAX_ZOOM}: zoom out to see them`, 5000);
   byArea = on;
   $('v-view').classList.toggle('on', !on); $('v-area').classList.toggle('on', on);
   $('areas').hidden = !on;
@@ -1790,6 +1847,11 @@ function refreshPopup() {
     $('none').onclick = () => { ORDER.forEach(k => off.add(k)); filt(); legend(); };
     $('chg-btn').onclick = () => setChanges(!chgOn);
     $('chg-next').onclick = nextChange;
+    $('chg-mode').onclick = e => { const b = e.target.closest('button'); if (b) setChgMode(b.dataset.v); };
+    $('chg-list-btn').onclick = () => { const open = $('chg-list').hidden; $('chg-list').hidden = !open; $('chg-list-btn').setAttribute('aria-expanded', String(open)); if (open) { if (!chgOn) setChanges(true); streetsReady.then(chgTable); chgTable(); } };
+    $('chg-list-x').onclick = () => { $('chg-list').hidden = true; $('chg-list-btn').setAttribute('aria-expanded', 'false'); };
+    $('chg-csv').onclick = chgCSV;
+    $('chg-tbl').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (tr) goChange(+tr.dataset.i); };
     $('chg-blink').onclick = () => { if (!chgOn) setChanges(true); setChgBlink($('chg-blink').getAttribute('aria-pressed') !== 'true'); };
     $('sat').onclick = () => { const on = $('sat').getAttribute('aria-pressed') !== 'true'; map.setLayoutProperty('satellite', 'visibility', on ? 'visible' : 'none'); setPressed('sat', on); };
     $('find-msg').addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) goToHit(pendingHits[+b.dataset.hit], +$('find-q').value.match(/\d+/)[0]); const c = e.target.closest('[data-corner]'); if (c) window._goCorner(pendingCorners[+c.dataset.corner]); });
