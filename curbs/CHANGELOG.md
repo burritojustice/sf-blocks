@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-rpp-circles)
+- RPP: Blocks starts off, and circled letters show from zoom 13 (in place of one letter per area). With Blocks on, circles still start at 17.
+- The bar at the top no longer repeats the zoom ("now 13.0"); it's under the zoom buttons.
+
 ## 2026-12-07 (curb-areas-7)
 - Reloading with areas on hides RPP right away. Before, it stayed under the areas until you switched views.
 - "By area" is now **By areas**.
