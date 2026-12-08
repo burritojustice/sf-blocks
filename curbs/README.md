@@ -99,6 +99,9 @@ It sorts by length, longest first. Click a header to sort by that column, and ag
 
 ## Comparing curb lines
 
+From zoom 18 both hard curblines come on by themselves in Compare (fine dots: SFMTA 2016 black, SFCTA 2026 magenta), until one of their buttons is used; then they stay as set.
+
+
 **Hard curblines** draws the curb itself under SFMTA's zones, as thin gray lines, loaded the first time they're turned on; **Compare** draws them dashed in their own colors on top:
 
 - **SFMTA 2016** (black when comparing): SFMTA's Curbs and Islands on DataSF ([emxt-b6yg](https://data.sf.gov/d/emxt-b6yg)), from sf-blocks' `data/tiles/curbs.pmtiles`.

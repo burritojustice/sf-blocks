@@ -1749,7 +1749,9 @@ function refreshPopup() {
     map.addLayer({ id: 'curbs-hover', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
     // hard curblines, loaded when first turned on: SFMTA's 2016 Curbs and Islands (sf-blocks
     // data/tiles/curbs.pmtiles) and SFCTA's 2026 tracing (data/layers/sfcta_curbs.geojson). Normally thin, solid,
-    // gray and under the curb zones, as in Block Party; Compare draws them dashed in their own colors, on top
+    // gray and under the curb zones, as in Block Party; Compare draws them as fine dots in their own colors, on top
+    // (dots, so they don't read as the basemap's dashed street lines). From CMP_AUTO_ZOOM both come on by
+    // themselves, comparing, until the buttons are used.
     const CMP_LOOK = {
       'cmp-2016': { plain: '#9CA2AD', cmp: '#111' },
       'cmp-sfcta': { plain: '#B4B9C3', cmp: '#C2255C' },
@@ -1759,7 +1761,8 @@ function refreshPopup() {
     const styleCmp = id => {
       if (!map.getLayer(id)) return;
       map.setPaintProperty(id, 'line-color', comparing ? CMP_LOOK[id].cmp : CMP_LOOK[id].plain);
-      map.setPaintProperty(id, 'line-dasharray', comparing ? [3, 2] : [1, 0]);
+      map.setPaintProperty(id, 'line-dasharray', comparing ? [0.1, 1.8] : [1, 0]);
+      map.setLayoutProperty(id, 'line-cap', comparing ? 'round' : 'butt');
       map.setPaintProperty(id, 'line-opacity', comparing ? 1 : 0.9);
       map.moveLayer(id, comparing ? 'curbs-hover-case' : 'curbs-case');
     };
@@ -1773,13 +1776,23 @@ function refreshPopup() {
         map.addLayer({ id: 'cmp-sfcta', type: 'line', source: 'cmp-sfcta', paint: { 'line-width': cmpWidth } }, 'curbs-case');
       },
     };
-    const showCmp = (id, on) => {
-      if (on && !map.getLayer(id)) { CMP[id](); styleCmp(id); }
-      else if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    const CMP_AUTO_ZOOM = 18;
+    let cmpAuto = true;   // until a curbline button is used
+    const showCmp = (id, on, auto = false) => {
+      if (on && !map.getLayer(id)) CMP[id]();
+      if (map.getLayer(id)) { map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); map.setLayerZoomRange(id, auto ? CMP_AUTO_ZOOM : 0, 24); styleCmp(id); }
       setPressed(id, on);
     };
-    for (const id of Object.keys(CMP)) $(id).onclick = () => showCmp(id, $(id).getAttribute('aria-pressed') !== 'true');
+    const autoCmp = () => {
+      if (!cmpAuto || map.getZoom() < CMP_AUTO_ZOOM || comparing) return;
+      comparing = true; setPressed('cmp-on', true);
+      Object.keys(CMP).forEach(id => showCmp(id, true, true));
+    };
+    map.on('zoomend', autoCmp); autoCmp();
+    const manual = () => { if (!cmpAuto) return; cmpAuto = false; Object.keys(CMP).forEach(id => map.getLayer(id) && map.setLayerZoomRange(id, 0, 24)); };
+    for (const id of Object.keys(CMP)) $(id).onclick = () => { manual(); showCmp(id, $(id).getAttribute('aria-pressed') !== 'true'); };
     $('cmp-on').onclick = () => {
+      manual();
       comparing = !comparing;
       // comparing with neither curbline on turns both on
       if (comparing && !Object.keys(CMP).some(id => $(id).getAttribute('aria-pressed') === 'true')) Object.keys(CMP).forEach(id => showCmp(id, true));

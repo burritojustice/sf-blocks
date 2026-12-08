@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-hardlines-18)
+- From zoom 18, the SFMTA 2016 and SFCTA 2026 hard curblines come on by themselves, in Compare (until you use their buttons).
+- In Compare they're fine dots, so they don't look like the basemap's dashed street lines.
+
 ## 2026-12-08 (curb-history)
 - Changes keep a history: each Curb facts run saves that pull's changes in `data/curbs/history/`. A menu next to Changes picks the last pull, the last 4 pulls or all of them; a curb that changed more than once shows its latest change.
 - A curb's card lists its changes in our pulls ("Changed in the 2026-12-07 pull: Yellow: loading → White: passengers").
