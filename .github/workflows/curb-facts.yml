@@ -69,7 +69,7 @@ jobs:
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$b"
           echo "- Curb facts by street side and assessor block, and the curb census by area, from the $day curb pull." > "changes/curb-facts-$day.md"
-          git add data/curbs/facts_sides.json data/curbs/facts_blocks.json data/curbs/blocks.csv data/curbs/census/ data/curbs/policy_sets.json changes/
+          git add data/curbs/facts_sides.json data/curbs/facts_blocks.json data/curbs/facts_nodes.json data/curbs/changes.geojson data/curbs/blocks.csv data/curbs/census/ data/curbs/policy_sets.json changes/ 2>/dev/null || git add data/curbs/ changes/
           git commit -m "Curb facts from the $day pull"
           git push -u origin "$b"
           body=$(printf '%s\n' "Curb facts (#108) from the $day pull in R2, built by \`scripts/build_curb_facts.py\`:" "" '```' "$(cat /tmp/build.txt)" '```')

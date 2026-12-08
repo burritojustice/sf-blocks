@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-corners)
+- **Intersections** hover and pin (zoom 15 and in; the link keeps `?node=`). The card shows how many approaches are daylighted under AB 413, and a small drawing of the corner with the curb nearest it on each side in its color (approach sides thick, ✕ where parking reaches the crosswalk). It also lists the curb within 100 ft of the corner (red, crosswalk zones, bus zones, driveway cuts, loading, parking spaces) and the citywide share.
+
 ## 2026-12-08 (curb-changes)
 - **Changes** row in Map controls: curbs new, changed or gone since the pull before. It draws a green halo on new curbs, orange on changed ones and dashed red where a curb is gone, with dots below zoom 15. **Next ›** goes to each change in turn, **Blink** blinks them, and hovering one says what changed (e.g. "Changed: Yellow: loading → Metered (new rules)").
 - RPP: no hover outline; the letters and circles stay.

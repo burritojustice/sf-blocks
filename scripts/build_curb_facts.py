@@ -279,6 +279,128 @@ def build(zones, P, st, idx, blocks):
     return Z
 
 
+# --- intersections ------------------------------------------------------------------------------------------
+DAYLIT_FT = 20                       # AB 413: no parking within 20 ft of the approach side of a crosswalk
+DAYLIT_M = DAYLIT_FT * 0.3048
+CLEAR = {'red', 'crosswalk', 'bus', 'driveway'}   # curb kinds that keep that 20 ft clear of parked cars
+NEAR_M = 30                          # "at the corner": curb within this far of the intersection, along each street
+FIRST_M = 25                         # a side's curb has to start this close to count as reaching the corner
+
+
+def write_nodes(out, Z, pulled):
+    """facts_nodes.json: each intersection (two or more street names meeting, freeways and ramps left out) with
+    its legs and, for each leg, the curb nearest the corner on each side: the kind that fills most of the first
+    20 ft and whether that's the approach side (two-way: the right of traffic coming in, which is the left
+    looking out from the corner; one-way toward the corner: both; away: neither). An approach is daylighted when
+    CLEAR kinds fill 80% of its first 20 ft. Also the curb within NEAR_M of the corner, by kind."""
+    raw = json.load(open(os.path.join(ROOT, 'data', 'streets.json')))
+    S, F = raw['strings'], {f: i for i, f in enumerate(raw['seg_fields'])}
+    sv = lambda r, f: S[r[F[f]]] if isinstance(r[F[f]], int) else (r[F[f]] or '')
+    segs = {}
+    for r in raw['segs']:
+        if r[F['classcode']] in (0, 1, 6): continue   # paper streets, freeways, ramps
+        segs[r[F['cnn']]] = {'f': r[F['f_node_cnn']], 't': r[F['t_node_cnn']], 'name': sv(r, 'streetname'), 'ow': sv(r, 'oneway')}
+    by_cnn = collections.defaultdict(list)
+    for z in Z:
+        if z['cnn'] is not None: by_cnn[z['cnn']].append(z)
+    legs_at = collections.defaultdict(list)
+    for cnn, sg in segs.items():
+        for end in ('f', 't'):
+            if sg[end]: legs_at[sg[end]].append((cnn, end))
+    st, _ = load_streets(os.path.join(ROOT, 'data', 'streets.json'))
+    nodes, tot = {}, collections.Counter()
+    for node, legs in legs_at.items():
+        legs = [(c, e) for c, e in legs if c in st]
+        if len(legs) < 2 or len({segs[c]['name'] for c, _ in legs}) < 2:
+            continue
+        pts = [st[c]['m'][0] if e == 'f' else st[c]['m'][-1] for c, e in legs]
+        n0 = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+        out_legs, near = [], collections.defaultdict(lambda: [0.0, 0.0])
+        appr = dl = xw = 0
+        for cnn, end in legs:
+            m = st[cnn]['m'] if end == 'f' else st[cnn]['m'][::-1]
+            # the leg's direction: toward the point 15 m out (or its far end)
+            q, run = m[-1], 0.0
+            for a_, b_ in zip(m, m[1:]):
+                run += math.hypot(b_[0] - a_[0], b_[1] - a_[1])
+                if run >= 15:
+                    q = b_
+                    break
+            ux, uy = q[0] - m[0][0], q[1] - m[0][1]
+            L = math.hypot(ux, uy) or 1
+            ux, uy = ux / L, uy / L
+            ow = segs[cnn]['ow']
+            toward = (ow == 'T' and end == 'f') or (ow == 'F' and end == 't')
+            away = (ow == 'F' and end == 'f') or (ow == 'T' and end == 't')
+            sides = {'L': [], 'R': []}
+            for z in by_cnn.get(cnn, ()):
+                zm = [to_m(c) for c in z['c']]
+                ds = [(p[0] - n0[0]) * ux + (p[1] - n0[1]) * uy for p in zm]
+                d0, d1 = min(ds), max(ds)
+                if d0 > NEAR_M + FIRST_M or d1 < 0:
+                    continue
+                mx_, my_ = (zm[0][0] + zm[-1][0]) / 2 - n0[0], (zm[0][1] + zm[-1][1]) / 2 - n0[1]
+                side = 'L' if ux * my_ - uy * mx_ > 0 else 'R'
+                sides[side].append((d0, d1, bucket(z)))
+                if d0 < NEAR_M:
+                    f = max(0.0, min(1.0, (NEAR_M - d0) / ((d1 - d0) or 1)))
+                    k = near[bucket(z)]
+                    k[0] += z['len'] * f
+                    k[1] += z['sp'] * f
+                    if bucket(z) == 'crosswalk':
+                        xw += 1
+            leg = [round(math.degrees(math.atan2(ux, uy)) % 360)]
+            for side in ('L', 'R'):
+                zs = sorted(sides[side])
+                is_appr = not away and (toward or side == 'L')
+                if not zs or zs[0][0] > FIRST_M:
+                    leg.append(['', 1 if is_appr else 0, 0])
+                    continue
+                w0 = zs[0][0]
+                w1 = w0 + DAYLIT_M
+                cover = collections.Counter()
+                for d0, d1, k in zs:
+                    o = min(d1, w1) - max(d0, w0)
+                    if o > 0:
+                        cover[k] += o
+                # zones can overlap (rules for different hours on one stretch), so the clear kinds are summed on
+                # their own; the kind shown is the biggest clear one when it's daylighted, else the biggest
+                ok = sum(v for k, v in cover.items() if k in CLEAR) >= 0.8 * DAYLIT_M
+                pool = [kv for kv in cover.items() if (kv[0] in CLEAR) == ok] or list(cover.items())
+                top = max(pool, key=lambda kv: kv[1])[0] if pool else ''
+                if is_appr:
+                    appr += 1
+                    dl += ok
+                leg.append([top, 1 if is_appr else 0, 1 if ok else 0])
+            out_legs.append(leg)
+        if not appr and not near:
+            continue
+        names = []
+        for c, _ in legs:
+            if segs[c]['name'] not in names:
+                names.append(segs[c]['name'])
+        nodes[str(node)] = {'ll': [round(n0[0] / KX, 5), round(n0[1] / KY, 5)], 'name': names, 'legs': out_legs, 'a': appr, 'dl': dl, 'xw': xw,
+                            'k': {k: [round(v[0]), round(v[1], 1)] for k, v in sorted(near.items(), key=lambda kv: -kv[1][0]) if v[0] >= 0.5}}
+        tot['nodes'] += 1
+        tot['appr'] += appr
+        tot['dl'] += dl
+        if appr and dl == appr:
+            tot['full'] += 1
+        if near.get('red', [0])[0] > 0:
+            tot['red'] += 1
+    meta = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'),
+            'note': (f"intersections: ll; name (streets); legs: [bearing out from the corner, left side, right side], each side [kind filling most "
+                     f"of the first {DAYLIT_FT} ft of curb from the corner, 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it)]; "
+                     f"a: approaches; dl: daylighted approaches; xw: crosswalk zones within {NEAR_M} m; k: kind -> [m, spaces] within {NEAR_M} m"),
+            'totals': dict(tot)}
+    with open(os.path.join(out, 'facts_nodes.json'), 'w') as f:
+        json.dump({**meta, 'nodes': nodes}, f, separators=(',', ':'))
+        f.write('\n')
+    pc = lambda a_, b_: f"{a_ / b_ * 100:.0f}%" if b_ else '-'
+    print(f"  intersections: {tot['nodes']:,}; red curb at the corner at {tot['red']:,} ({pc(tot['red'], tot['nodes'])}); "
+          f"approaches daylighted {tot['dl']:,} of {tot['appr']:,} ({pc(tot['dl'], tot['appr'])}); every approach at {tot['full']:,} ({pc(tot['full'], tot['nodes'])})")
+
+
 def write_changes(a, Z, P, pulled):
     """changes.geojson: zones new since the pull before, gone since, or changed (kind, rules, or moved more than
     MOVED_M at an end). The pull before is classified with this pull's rules, so a rule that's gone reads unknown."""
@@ -541,6 +663,7 @@ def main():
         print(f'  {len(sets):,} rule sets')
     if a.prev_zones:
         write_changes(a, Z, P, pulled)
+    write_nodes(a.out, Z, pulled)
     census = write_census(a.out, blocks_out, pulled)
     c = census['city']
     print(f"  census: {c['spaces']:,} parking spaces (free {c['free']:,}, permit {c['permit']:,}, paid {c['paid']:,}, other {c['other']:,}), "

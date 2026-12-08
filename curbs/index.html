@@ -111,6 +111,8 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .leg[hidden], #areas[hidden], #all[hidden], #none[hidden] { display: none; }
 #areas .row { margin: 5px 0; gap: 6px; }
 .zlev { font: 600 11px/1 system-ui, sans-serif; padding: 6px 0; width: 29px; text-align: center; color: #3a3f48; font-variant-numeric: tabular-nums; }
+.ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
+.ntbl td:last-child { color: #6b7280; }
 .ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .aclk { font-size: 11px; white-space: nowrap; }
 .atop { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; }
 .aalso { margin-top: 1px; }
@@ -1372,6 +1374,53 @@ function changeHTML(p) {
     `Changed: ${p.k0 !== p.k ? `${esc(kindName(p.k0))} → ${esc(kindName(p.k))}` : esc(kindName(p.k))}${p.why ? ` <span class="muted">(${esc(p.why.replace('rules', 'new rules').replace(/,/g, ', '))})</span>` : ''}`;
   return `<b style="color:${CHG_COL[p.s]}">${what}</b><div class="muted">${aFmt(p.len, 'len')} · since ${esc(changes?.since || 'the pull before')}${when}</div>`;
 }
+// --- intersections: the curb at each corner, and AB 413 daylighting (no parking within 20 ft of the approach
+// side of a crosswalk) ---------------------------------------------------------------------------------------
+const NODE_ZOOM = 15, DAYLIT_KINDS = 'red curb, crosswalk, bus zone or driveway';
+let nodeFacts = null, nodesP = null;
+function needNodes() {
+  return nodesP ||= fetch(BASE + 'data/curbs/facts_nodes.json').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return null;
+    nodeFacts = j;
+    map.getSource('nodes')?.setData({ type: 'FeatureCollection', features: Object.entries(j.nodes).map(([c, n]) => ({ type: 'Feature', properties: { cnn: c }, geometry: { type: 'Point', coordinates: n.ll } })) });
+    return j;
+  }).catch(() => null);
+}
+function nodeAt(e) {
+  if (!nodeFacts || map.getZoom() < NODE_ZOOM || !map.getLayer('nodes-hit')) return null;
+  return map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ['nodes-hit'] })[0]?.properties.cnn || null;
+}
+const kindCol = k => k === 'permit' ? PERMIT_COLOR : KINDS.find(x => x[0] === k)?.[2] || '#ced4da';
+const titleSt = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// a small drawing of the corner: each street going out, and at its start the curb on each side in the color of the
+// kind filling its first 20 ft; approach sides thick, with a ✕ where parking reaches the crosswalk
+function nodeSVG(n) {
+  const R = 46, out = [`<circle r="5" fill="#fff" stroke="#8a919c"/>`];
+  for (const [b, L, Rt] of n.legs) {
+    const a = b * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), px = -uy, py = ux;   // screen: y down
+    out.push(`<line x1="${(ux * 8).toFixed(1)}" y1="${(uy * 8).toFixed(1)}" x2="${(ux * R).toFixed(1)}" y2="${(uy * R).toFixed(1)}" stroke="#c9ced6" stroke-width="7" stroke-linecap="round"/>`);
+    for (const [side, sg] of [[-1, L], [1, Rt]]) {
+      const [k, ap, ok] = sg, o = 6.5 * side, x1 = ux * 12 + px * o, y1 = uy * 12 + py * o, x2 = ux * 30 + px * o, y2 = uy * 30 + py * o;
+      out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${k ? kindCol(k) : '#e9ecef'}" stroke-width="${ap ? 4.5 : 2.5}" stroke-linecap="round" opacity="${ap ? 1 : 0.55}"/>`);
+      if (ap && k && !ok) { const cx = ux * 21 + px * o * 2.1, cy = uy * 21 + py * o * 2.1; out.push(`<text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="10" text-anchor="middle" fill="#c92a2a">✕</text>`); }
+    }
+  }
+  return `<svg class="nsvg" viewBox="-52 -52 104 104" width="104" height="104" aria-hidden="true">${out.join('')}</svg>`;
+}
+function nodeHTML(cnn) {
+  const n = nodeFacts?.nodes[cnn]; if (!n) return '';
+  const k = n.k || {}, len = kk => kk.reduce((t, x) => t + (k[x]?.[0] || 0), 0), sp = Object.entries(k).reduce((t, [, v]) => t + (v[1] || 0), 0);
+  const row = (label, m, col, extra = '') => m >= 0.5 ? `<tr><td><i style="background:${col}"></i>${label}</td><td>${aFmt(m, 'len')}</td><td>${extra}</td></tr>` : '';
+  const T = nodeFacts.totals || {}, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  const day = n.a ? `<b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl ? '#e8590c' : '#c92a2a'}">Daylighted: ${n.dl} of ${n.a} approaches</b>` : `<span class="muted">No approaches with curb data</span>`;
+  const nearFt = units === 'metric' ? '30 m' : '100 ft';
+  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div class="ntop">${nodeSVG(n)}<div>${day}<div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 20 ft from the corner.</div></div></div>` +
+    `<div class="muted asm" style="margin-top:4px">Within ${nearFt} of the corner</div><table class="atbl ntbl">` +
+    row('Red: no parking', len(['red']), kindCol('red')) + row('Crosswalk', len(['crosswalk']), kindCol('crosswalk'), n.xw ? `${n.xw} zone${n.xw > 1 ? 's' : ''}` : '') +
+    row('Bus zone', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), k.driveway?.[1] ? `${Math.round(k.driveway[1])} cut${Math.round(k.driveway[1]) === 1 ? '' : 's'}` : '') +
+    row('Loading (yellow, white)', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - (k.driveway?.[1] || 0))} spaces`) +
+    `</table><div class="muted asm">Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div>`;
+}
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 function setByArea(on) {
   byArea = on;
@@ -1469,7 +1518,7 @@ function setLive(on) {
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
 let pinned = null;
-function pinHTML() { return pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? streetHTML(pinned.cnn) : ''; }
+function pinHTML() { return pinned?.node ? nodeHTML(pinned.node) : pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? streetHTML(pinned.cnn) : ''; }
 function setPin(what) {
   pinned = what;
   $('pin').hidden = !what;
@@ -1481,7 +1530,9 @@ function setPin(what) {
   if (what?.saved) needRuleSets();
   map.setFilter('streets-pin', ['==', ['get', 'cnn'], what?.cnn ?? (what?.zone ? zones.get(what.zone)?._cnn ?? -1 : -1)]);
   const u = new URL(location.href);
-  u.searchParams.delete('cnn'); u.searchParams.delete('zone'); u.searchParams.delete('area');
+  u.searchParams.delete('cnn'); u.searchParams.delete('zone'); u.searchParams.delete('area'); u.searchParams.delete('node');
+  if (what?.node) u.searchParams.set('node', what.node);
+  map.getSource('node-hl')?.setData({ type: 'FeatureCollection', features: what?.node && nodeFacts?.nodes[what.node] ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: nodeFacts.nodes[what.node].ll } }] : [] });
   if (what?.area) u.searchParams.set('area', `${aSet}:${what.area}`);
   // a live curb by its zone id; a saved one by the first 6 characters (found in the saved tiles around the link's view)
   if (what?.zone) u.searchParams.set('zone', what.zone); else if (what?.saved) u.searchParams.set('zone', what.saved.properties.i); else if (what?.cnn != null) u.searchParams.set('cnn', what.cnn);
@@ -1494,6 +1545,7 @@ function refreshPopup() {
   else if (popWhat.saved) pop.setHTML(savedHTML(popWhat.saved));
   else if (popWhat.area) pop.setHTML(areaCardHTML(popWhat.area));
   else if (popWhat.change) pop.setHTML(changeHTML(popWhat.change));
+  else if (popWhat.node) pop.setHTML(nodeHTML(popWhat.node));
   else if (popWhat.cnn != null && streets) pop.setHTML(streetHTML(popWhat.cnn));
 }
 (async () => {
@@ -1549,6 +1601,14 @@ function refreshPopup() {
     map.addLayer({ id: 'changes-gone', type: 'line', source: 'changes', filter: ['==', ['get', 's'], 'gone'], layout: { visibility: 'none', 'line-cap': 'butt' }, paint: { 'line-color': CHG_COL.gone, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 19, 6], 'line-dasharray': [1.5, 1] } });
     map.addLayer({ id: 'changes-dot', type: 'circle', source: 'changes-pts', maxzoom: 15, layout: { visibility: 'none' }, paint: { 'circle-color': ['match', ['get', 's'], 'new', CHG_COL.new, 'gone', CHG_COL.gone, CHG_COL.changed], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-opacity': 0.85 } });
     loadChanges();
+    // intersections (data/curbs/facts_nodes.json, read at NODE_ZOOM): an invisible target, and a ring on the one
+    // hovered or pinned
+    map.addSource('nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: NODE_ZOOM, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
+    map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'node-hl', type: 'circle', source: 'node-hl', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 26], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#1b1f27', 'circle-stroke-width': 2 } });
+    map.on('zoomend', () => { if (map.getZoom() >= NODE_ZOOM) needNodes(); });
+    if (map.getZoom() >= NODE_ZOOM) needNodes();
     map.addSource('curbs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     // each street side's top kind (and a dashed second kind), below TILE_MIN
     const kcol = g => ['match', ['get', g], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'];
@@ -1632,11 +1692,13 @@ function refreshPopup() {
       // saved curbs click from SAVED_HOVER_ZOOM (a wider box, for fingers)
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
-      return { z, sv, st };
+      const nd = !z && !sv && nodeAt(e);
+      const st = !z && !sv && !nd && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      return { z, sv, nd, st };
     };
     map.on('click', e => {
-      const { z, sv, st } = hitAt(e);
+      const { z, sv, nd, st } = hitAt(e);
+      if (nd) { setPin({ node: nd }); pop.remove(); popWhat = null; return; }
       const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       setPin(z ? { zone: z.properties.id } : sv ? { saved: { properties: { ...sv.properties }, geometry: sv.geometry } } : st ? { cnn: st.properties.cnn } : ar ? { area: String(ar.properties[aDef()[1]]) } : null);
       pop.remove(); popWhat = null;
@@ -1649,7 +1711,8 @@ function refreshPopup() {
       // saved curbs hover from SAVED_HOVER_ZOOM, with their rules from the rule sets
       const sv = !z && map.getZoom() >= SAVED_HOVER_ZOOM && (!liveOn || map.getZoom() < MIN_ZOOM) && map.getLayoutProperty('saved', 'visibility') !== 'none' &&
         map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['saved'] })[0];
-      const st = !z && !sv && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
+      const nd = !z && !sv && nodeAt(e);
+      const st = !z && !sv && !nd && streets && map.getLayoutProperty('streets-hit', 'visibility') !== 'none' && (!byArea || map.getZoom() >= AREA_MAX_ZOOM) && map.queryRenderedFeatures(e.point, { layers: ['streets-hit'] })[0];
       const sf = ['==', ['get', 'i'], sv ? sv.properties.i : '']; map.setFilter('saved-hover', sf); map.setFilter('saved-hover-case', sf);
       const hl = st ? st.properties.cnn : z ? zones.get(z.properties.id)?._cnn : null;
       map.setFilter('streets-hl', ['==', ['get', 'cnn'], hl ?? -1]);
@@ -1658,14 +1721,16 @@ function refreshPopup() {
       if (ch) { popWhat = { change: ch.properties }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(changeHTML(ch.properties)).addTo(map); }
       else if (z) { popWhat = { zone: z.properties.id }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(zoneHTML(z.properties.id)).addTo(map); }
       else if (sv) { needRuleSets(); popWhat = { saved: sv }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(savedHTML(sv)).addTo(map); }
+      else if (nd) { popWhat = { node: nd }; pop.setMaxWidth("280px").setLngLat(nodeFacts.nodes[nd].ll).setHTML(nodeHTML(nd)).addTo(map); }
       else if (st) { popWhat = { cnn: st.properties.cnn }; pop.setMaxWidth("240px").setLngLat(e.lngLat).setHTML(streetHTML(st.properties.cnn)).addTo(map); }
       // By area: the area under the pointer, when nothing else is
       const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       const an = ar ? String(ar.properties[aDef()[1]]) : null;
       if (an !== aHover) { aHover = an; if (!pinned?.area) map.setFilter('areas-hl', ['==', ['to-string', ['get', aDef()[1]]], an ?? '\u0000']); }
       if (ar && aRows?.some(x => x.area === an)) { popWhat = { area: an }; pop.setMaxWidth("330px").setLngLat(e.lngLat).setHTML(areaCardHTML(an)).addTo(map); }
-      else if (!z && !sv && !st) { popWhat = null; pop.remove(); }
-      map.getCanvas().style.cursor = z || st || ar ? 'pointer' : sv ? 'help' : '';
+      else if (!z && !sv && !st && !nd && !ch) { popWhat = null; pop.remove(); }
+      map.getSource('node-hl')?.setData({ type: 'FeatureCollection', features: nd || pinned?.node ? [nd, pinned?.node].filter(Boolean).map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: nodeFacts.nodes[c].ll } })) : [] });
+      map.getCanvas().style.cursor = z || st || ar || nd ? 'pointer' : sv ? 'help' : '';
     });
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
@@ -1760,7 +1825,8 @@ function refreshPopup() {
     $('info-btn').onclick = () => { const open = $('visit').hidden; $('visit').hidden = !open; $('info-btn').setAttribute('aria-expanded', String(open)); };
     $('leg').addEventListener('click', e => { const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return; e.preventDefault(); pickKind(k); });
     // a pinned curb or street from the link
-    const want = { cnn: Q.get('cnn'), zone: Q.get('zone') };
+    const want = { cnn: Q.get('cnn'), zone: Q.get('zone'), node: Q.get('node') };
+    if (want.node) needNodes().then(f => { if (!f?.nodes[want.node]) return; setPin({ node: want.node }); if (!h) map.jumpTo({ center: f.nodes[want.node].ll, zoom: 17.5 }); });
     if (want.cnn) streetsReady.then(() => { const s = streets?.get(+want.cnn); if (!s) return; setPin({ cnn: s.cnn }); if (!h) { const b = new maplibregl.LngLatBounds(); s.ll.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 120, maxZoom: 18 }); } });
     // a saved curb (6 characters): look for it in the saved tiles once the link's view has loaded
     if (want.zone && want.zone.length <= 8) map.once('idle', function find(tries = 0) {
