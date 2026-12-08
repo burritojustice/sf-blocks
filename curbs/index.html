@@ -175,7 +175,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
   <div class="row">
-    <select id="a-set" aria-label="Areas" hidden title="Which areas: the city's 41 analysis neighborhoods by default"></select><span class="seg" id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view">By streets</button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area">By area</button></span>
+    <select id="a-set" aria-label="Areas" hidden title="Which areas: the city's 41 analysis neighborhoods by default"></select><span class="seg" id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view">By streets</button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area">By areas</button></span>
     <button id="all">All</button><button id="none">None</button>
     <span class="sp"></span>
     <button id="units" title="Switch units">ft · mi</button>
@@ -227,7 +227,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <li><b>Live curbs</b>: the ⟳ Live curbs button (from zoom 17, 16.5 on a phone) loads them from SFMTA as you move, and flags any that differ from the saved pull.</li>
     <li>Hover or tap a curb for its rules and when SFMTA last updated it (from zoom 16), or a street for its stats (from zoom 14). Click one to pin it; the link keeps it.</li>
     <li>Side streets draw from zoom 12, main streets at every zoom. RPP areas show below zoom 13, RPP blocks from 13; one letter per area to zoom 15, then one per block, in circles from 17.</li>
-    <li><b>By area</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or the area parking takes (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
+    <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or the area parking takes (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
     <li>Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each curb inside the map view; curb with no zone isn't counted.</li>
     <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</li>
   </ul></details>
@@ -1131,7 +1131,7 @@ function aLead(r, per, kind, mode) {
   const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${count ? 'fewer' : 'less'} than any other ${set}` : '';
   const Rank = rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : '';
   const thing = kind === 'all' ? 'street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
-  const noun = count ? AK_NOUN[kind] : mode === 'area' ? `land in ${thing}` : `curb in ${thing}`;
+  const noun = count ? AK_NOUN[kind] : mode === 'area' ? (kind === 'all' ? 'on-street parking' : thing) : `curb in ${thing}`;
   const x = cv ? me / cv : 1;
   if (per === 'total') {
     const share = cv ? Math.round(me / cv * 100) : 0;
@@ -1223,6 +1223,7 @@ async function showAreas() {
   areasTable(); areasPaint(); saveAreas();
   if (pinned?.area) setPin(pinned);
 }
+const OUR_SOURCES = new Set(['streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 function setByArea(on) {
   byArea = on;
   $('v-view').classList.toggle('on', !on); $('v-area').classList.toggle('on', on);
@@ -1233,14 +1234,19 @@ function setByArea(on) {
   $('a-set').hidden = $('a-csv').hidden = !on;
   $('vsw').after($('a-set'));
   if (on) $('a-mrow').append($('units')); else $('find-btn').before($('units'));
-  // the street sides' top kinds would muddy the area colors; they come back past AREA_MAX_ZOOM, where areas stop
-  for (const l of ['tops', 'tops-2', 'tops-c', 'tops-c2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', on ? ['step', ['zoom'], 0, AREA_MAX_ZOOM, 1] : 1);
-  // RPP (letters, blocks, areas) turns off while areas show, and comes back as it was
-  for (const id of ['rpp', 'rpp-blocks', 'rpp-circles', 'rpp-areas']) {
-    const b = $(id); if (!b) continue;
-    if (on) { b.dataset.was = b.getAttribute('aria-pressed'); if (b.dataset.was === 'true') b.click(); b.disabled = true; }
-    else { b.disabled = false; if (b.dataset.was === 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); delete b.dataset.was; }
-  }
+  // RPP and the street-side lines need the map's layers and the RPP buttons' handlers; on a reload with areas on
+  // this runs before they exist, so it waits for the map
+  const rppStep = () => {
+    // the street sides' top kinds would muddy the area colors; they come back past AREA_MAX_ZOOM, where areas stop
+    for (const l of ['tops', 'tops-2', 'tops-c', 'tops-c2']) if (map.getLayer(l)) map.setPaintProperty(l, 'line-opacity', byArea ? ['step', ['zoom'], 0, AREA_MAX_ZOOM, 1] : 1);
+    // RPP (letters, blocks, areas) turns off while areas show, and comes back as it was
+    for (const id of ['rpp', 'rpp-blocks', 'rpp-circles', 'rpp-areas']) {
+      const b = $(id); if (!b) continue;
+      if (byArea) { b.dataset.was = b.getAttribute('aria-pressed'); if (b.dataset.was === 'true') b.click(); b.disabled = true; }
+      else { b.disabled = false; if (b.dataset.was === 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); delete b.dataset.was; }
+    }
+  };
+  if (map.getLayer('rpp-lab') && $('rpp').onclick) rppStep(); else map.once('idle', rppStep);
   for (const l of ['areas-fill', 'areas-line', 'areas-hl']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   if (on) showAreas(); else if (pinned?.area) setPin(null);
   saveAreas(); status();
@@ -1454,6 +1460,9 @@ function refreshPopup() {
     map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1c7ed6', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 4, 19, 10] } }, 'curbs-case');
     map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c7ed6', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });
     map.addLayer({ id: 'curbs-pin', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
+    // our lines and fills go under the basemap's labels, so street names stay on top; the RPP letters and circles
+    // stay above everything
+    if (firstSymbol) for (const l of map.getStyle().layers) if ((l.type === 'line' || l.type === 'fill') && OUR_SOURCES.has(l.source)) map.moveLayer(l.id, firstSymbol);
     const hitAt = e => {
       const z = map.getZoom() >= HOVER_ZOOM && map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
       // saved curbs click from SAVED_HOVER_ZOOM (a wider box, for fingers)

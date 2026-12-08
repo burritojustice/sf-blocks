@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-07 (curb-areas-7)
+- Reloading with areas on hides RPP right away. Before, it stayed under the areas until you switched views.
+- "By area" is now **By areas**.
+- Street names from the basemap draw above the curb and street lines. RPP letters still sit on top.
+- Area totals say "53.3 acres of on-street parking".
+
 ## 2026-12-07 (curb-fixes-safari)
 - Safari: zooming past 15.5 no longer throws. The saved-curbs file server answered Safari's cache checks with 412; it now answers 304 (deployed). The page also skips drawing curbs until its layers exist.
 - Area totals say "acres of land in street parking", not "of ground".
