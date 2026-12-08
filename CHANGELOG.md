@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.08.11
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.08.10
 - Curbs page: pie and table in pinned area cards on phones, a kind menu in pinned area cards, and a zoom bar that fades and stays out of the way of cards on phones.
 
