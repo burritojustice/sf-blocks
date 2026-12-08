@@ -35,13 +35,14 @@ Notes from building the [SF Curbs & Parking](https://burritojustice.github.io/sf
 
 21. **`last_updated_date` doesn't move when a zone's rules change.** The curb on Divisadero between Fell and Hayes went from loading to passenger loading between our pulls, but its date stayed 2019-09-23. We label it "SFMTA's date" and keep our own record of changes, by pull.
 22. **`published_date` is the day you ask.** Every zone gets a fresh one, so it can't be used to find changes.
-23. **No change feed.** There's no "changed since" query, so the only way to see what changed is to pull everything and compare. We keep each pull in R2 and each pull's changes in `data/curbs/history/`.
+23. **A pull can miss zones.** 9 zones on 27th Ave between California and Clement showed up as "new" in the 2026-12-07 pull, mixed in among their neighbors, with SFMTA dates from 2019 and 2022 and nothing gone. They almost certainly existed on 2026-12-05 and that pull's answers left them out. So "new" in one pull isn't proof a curb was just added; we'll watch whether this repeats.
+24. **No change feed.** There's no "changed since" query, so the only way to see what changed is to pull everything and compare. We keep each pull in R2 and each pull's changes in `data/curbs/history/`.
 
 ## What's not there
 
-24. **No daylighting flag.** AB 413 (no parking within 20 ft of the approach side of a crosswalk, in force since 2025-01-01) isn't marked on zones or rules. We work it out from where red curb sits at each corner: 67% of approaches citywide pass by our measure, close to SFMTA's own 65% (May 2026).
-25. **No hydrants, no meters by id.** Hydrant clearance isn't in the data. Meters are a separate DataSF dataset (`8vzz-qzz9`) that we join by place.
-26. **No curb or street widths.** For parking area we assume 8 ft per space (SF Planning Code 155). Hard curb lines come from SFMTA's 2016 curb lines and SFCTA's 2026 survey (27% of the city so far).
+25. **No daylighting flag.** AB 413 (no parking within 20 ft of the approach side of a crosswalk, in force since 2025-01-01) isn't marked on zones or rules. We work it out from where red curb sits at each corner: 67% of approaches citywide pass by our measure, close to SFMTA's own 65% (May 2026).
+26. **No hydrants, no meters by id.** Hydrant clearance isn't in the data. Meters are a separate DataSF dataset (`8vzz-qzz9`) that we join by place.
+27. **No curb or street widths.** For parking area we assume 8 ft per space (SF Planning Code 155). Hard curb lines come from SFMTA's 2016 curb lines and SFCTA's 2026 survey (27% of the city so far).
 
 ## Wish list for SFMTA
 
