@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09
+- Curbs page: zoom bar notes show at zoom 17 and in (the hard curblines note was hidden).
+
 ## 2026.12.08.16
 - Curbs page: a note when the hard curblines come on at zoom 18, and their colors on their buttons.
 

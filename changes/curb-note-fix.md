@@ -1,1 +1,0 @@
-- Curbs page: zoom bar notes show at zoom 17 and in (the hard curblines note was hidden).
