@@ -181,6 +181,7 @@ details.about > summary::-webkit-details-marker { display: none; }
 details.about .tri { display: inline-flex; min-width: 30px; height: 24px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; margin-left: -8px; transition: transform .15s; }
 details.about[open] .tri { transform: rotate(90deg); }
 #pin.abot { top: auto; bottom: 28px; }
+#pin-more { position: sticky; bottom: -12px; margin: 0 -14px -12px; padding: 14px 0 6px; text-align: center; font-size: 11.5px; color: #6b7280; background: linear-gradient(transparent, var(--bg) 55%); pointer-events: none; }
 .aperc { margin: 4px 0 2px; } .aperc .seg button { font-size: 12px; padding: 2px 7px; }
 @media (max-width: 600px) { #pin { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; max-height: 45%; } }
 .nw { white-space: nowrap; }
@@ -284,7 +285,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   </ul></details>
   </div>
 </div>
-<div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div class="hint">Pinned; the link has it. Tap the map elsewhere or × to unpin.</div></div>
+<div id="pin" hidden><button class="x" type="button" title="Unpin" aria-label="Unpin">×</button><div id="pin-body"></div><div id="pin-more" hidden>scroll for more ▾</div><div class="hint">Pinned; the link has it. Tap the map elsewhere or × to unpin.</div></div>
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
 <script>
@@ -1288,7 +1289,7 @@ function areaCardHTML(name, mode = aMode, pinnedCard = false) {
     const sel = (attr, opts, v) => `<select ${attr}>${opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
     const menus = `<div class="amenus">${sel('data-apersel aria-label="Ratio"', [['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']], per)}${sel('data-amodesel aria-label="Measure"', [['sp', 'Spaces'], ['len', 'Length'], ['area', 'Footprint']], mode)}${kindSel.replace('class="akind" ', '')}</div>`;
     const k = big.indexOf('</div>') + 6;
-    return head + menus + `<div class="atop"><div class="asay">${esc(aLead(r, per, kind, fm))}</div>${pie()}</div>${big.slice(0, k)}${also}<div class="aoth">${others}</div>${table}`;
+    return head + menus + `<div class="atop"><div class="asay">${esc(aLead(r, per, kind, fm))}</div>${pie()}</div>${big.slice(0, k)}${also}${table}<div class="aoth">${others}</div>`;
   }
   if (!pinnedCard) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
     return head + `${perSeg}${tools}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${bigTop}<div class="atop"><div>${bigRest}${also}</div>${pie()}</div><div class="aoth">${others}</div>${table}`; }
@@ -1333,15 +1334,16 @@ function rampOf(hex) {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   return [0.12, 0.3, 0.5, 0.72, 1].map(t => '#' + c.map(v => Math.round(255 + (v - 255) * t).toString(16).padStart(2, '0')).join(''));
 }
-// each area's bounding box, from the same file the map draws, so a picked area can be fit in full
+// each area's bounding box, from the same file the map draws: a picked area is panned to the middle of the open
+// part of the map (clear of the panel and the card), at the same zoom, so the next one is a tap away
 let aBox = new Map();
 function fitArea(n) {
   const b = aBox.get(n); if (!b) return;
   const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect(), pn = document.querySelector('.panel').getBoundingClientRect(), W = innerWidth, H = innerHeight;
   const pad = PHONE ? { top: pn.bottom + 12, bottom: (pr ? H - pr.top : 0) + 12, left: 12, right: 12 }
     : { top: 24, bottom: 24, left: pn.right + 24, right: (pr ? W - pr.left : 0) + 24 };
-  if (pad.top + pad.bottom > H * 0.8 || pad.left + pad.right > W * 0.8) Object.assign(pad, { top: 20, bottom: 20, left: 20, right: 20 });
-  map.fitBounds(b, { padding: pad, maxZoom: AREA_MAX_ZOOM - 0.5, duration: 600 });
+  if (pad.top + pad.bottom > H * 0.8 || pad.left + pad.right > W * 0.8) Object.assign(pad, { top: 0, bottom: 0, left: 0, right: 0 });
+  map.easeTo({ center: b.getCenter(), offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], duration: 500 });
 }
 async function showAreas() {
   $('a-kind').value = aKind;
@@ -1555,6 +1557,8 @@ function nodeHTML(cnn) {
     `</table><div class="muted asm">Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div>`;
 }
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
+// "scroll for more" while the card has more below
+function pinMore() { const p = $('pin'); $('pin-more').hidden = p.hidden || p.scrollHeight - p.scrollTop - p.clientHeight < 8; }
 function syncFoldVsw() {
   for (const b of $('fold-vsw').children) b.classList.toggle('on', (b.dataset.v === 'areas') === byArea);
   document.querySelector('.panel').classList.toggle('by-area', byArea);
@@ -1663,6 +1667,7 @@ function setPin(what) {
   $('pin').hidden = !what;
   $('pin').classList.toggle('abot', !!what?.area);
   document.body.classList.toggle('pin-open', !!what);
+  requestAnimationFrame(pinMore);
   if (what) $('pin-body').innerHTML = pinHTML();
   map.setFilter('curbs-pin', ['==', ['get', 'id'], what?.zone || '']); map.setFilter('curbs-pin-case', ['==', ['get', 'id'], what?.zone || '']);
   if (map.getLayer('saved-pin')) map.setFilter('saved-pin', ['==', ['get', 'i'], what?.saved?.properties.i || '']);
@@ -1920,6 +1925,8 @@ function refreshPopup() {
       const p = e.target.closest('[data-aper]'); if (p) { $('a-per').querySelector(`[data-v="${p.dataset.aper}"]`).click(); pinned.amode = aMode; $('pin-body').innerHTML = pinHTML(); return; }
       const b = e.target.closest('[data-amode]'); if (!b) return; pinned.amode = b.dataset.amode; $('pin-body').innerHTML = pinHTML();
     });
+    $('pin').addEventListener('scroll', pinMore, { passive: true });
+    new MutationObserver(() => requestAnimationFrame(pinMore)).observe($('pin-body'), { childList: true });
     $('pin').addEventListener('change', e => {
       const t = e.target;
       if (t.matches('[data-akind]')) { $('a-kind').value = t.value; $('a-kind').dispatchEvent(new Event('change')); }
