@@ -136,8 +136,11 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .cmpsw { display: inline-block; width: 16px; height: 8px; border-radius: 4px; margin: 0 5px 1px 0; vertical-align: middle; background: radial-gradient(circle, var(--c) 1.3px, transparent 1.6px) 1px 50% / 4px 8px repeat-x, #fff; box-shadow: 0 0 0 1px #c9ced6; }
 .zhist { margin: 4px 0 2px; padding: 4px 6px; background: #fff4e6; border-radius: 6px; font-size: 12.5px; line-height: 1.5; }
 #chg-since { font: inherit; font-size: 12.5px; padding: 2px 4px; }
-.ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
-.ntbl td:last-child { color: #6b7280; }
+.ntop { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 2px; } .ntop .nsvg { width: 96px; height: 96px; }
+.ntbl { border-collapse: collapse; font-size: 12.5px; line-height: 1.45; white-space: nowrap; } .ntbl td { padding: 0 0 0 6px; } .ntbl td:first-child { padding-left: 0; }
+.ntbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; } .nsm { font-size: 11px; }
+body.following #pin .hint { display: none; }
+.ninfo summary { cursor: pointer; font-size: 12px; color: #6b7280; } .ninfo summary::marker { font-size: 10px; }
 .amenus { display: flex; gap: 6px; margin: 6px 0 2px; } .amenus select { flex: 1 1 0; min-width: 0; font: inherit; font-size: 13px; padding: 3px 4px; }
 .atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
 .ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .aclk { font-size: 11px; white-space: nowrap; }
@@ -1588,19 +1591,61 @@ function nodeSVG(n) {
   }
   return `<svg class="nsvg" viewBox="-52 -52 104 104" width="104" height="104" aria-hidden="true">${out.join('')}</svg>`;
 }
+// the intersection card, kept short so it doesn't cover the map: the corner drawing beside the counts, and
+// what daylighting means folded away
 function nodeHTML(cnn) {
   const n = nodeFacts?.nodes[cnn]; if (!n) return '';
   const k = n.k || {}, len = kk => kk.reduce((t, x) => t + (k[x]?.[0] || 0), 0), sp = Object.entries(k).reduce((t, [, v]) => t + (v[1] || 0), 0);
-  const row = (label, m, col, extra = '') => m >= 0.5 ? `<tr><td><i style="background:${col}"></i>${label}</td><td>${aFmt(m, 'len')}</td><td>${extra}</td></tr>` : '';
+  const row = (label, m, col, extra = '') => m >= 0.5 ? `<tr><td><i style="background:${col}"></i>${label}</td><td>${aFmt(m, 'len')}${extra ? ` <span class="muted">· ${extra}</span>` : ''}</td></tr>` : '';
   const T = nodeFacts.totals || {}, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
   const day = n.a ? `<b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl || n.pd ? '#e8590c' : '#c92a2a'}">Daylighted: ${n.dl} of ${n.a} approaches${n.pd ? `, ${n.pd} partly` : ''}</b>` : `<span class="muted">No approaches with curb data</span>`;
-  const nearFt = units === 'metric' ? '30 m' : '100 ft';
-  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div class="ntop">${nodeSVG(n)}<div>${day}<div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly (◐).</div></div></div>` +
-    `<div class="muted asm" style="margin-top:4px">Within ${nearFt} of the corner</div><table class="atbl ntbl">` +
-    row('Red: no parking', len(['red']), kindCol('red')) + row('Crosswalk', len(['crosswalk']), kindCol('crosswalk'), n.xw ? `${n.xw} zone${n.xw > 1 ? 's' : ''}` : '') +
-    row('Bus zone', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), k.driveway?.[1] ? `${Math.round(k.driveway[1])} cut${Math.round(k.driveway[1]) === 1 ? '' : 's'}` : '') +
-    row('Loading (yellow, white)', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - (k.driveway?.[1] || 0))} spaces`) +
-    `</table><div class="muted asm">Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div>`;
+  const nearFt = units === 'metric' ? '30 m' : '100 ft', dw = Math.round(k.driveway?.[1] || 0);
+  const table = `<table class="ntbl">` +
+    row('Red', len(['red']), kindCol('red')) + row('Crosswalk', len(['crosswalk']), kindCol('crosswalk'), n.xw ? `${n.xw}` : '') +
+    row('Bus', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), dw ? `${dw}` : '') +
+    row('Loading', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - dw)} sp`) +
+    `</table><div class="muted nsm">within ${nearFt} of the corner</div>`;
+  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div></div>` +
+    `<details class="ninfo"><summary>About daylighting</summary><div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly (◐), ✕ where parking reaches the corner. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details>`;
+}
+// --- Follow -----------------------------------------------------------------------------------------------
+// While on: the map tracks you (MapLibre's locate, kept clear of the card with camera padding) and the card shows
+// the intersection within FOLLOW_NODE_M, else the street within FOLLOW_ST_M; a little stickiness keeps it from
+// flipping at block ends.
+let following = false, followPin = null;
+const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
+function setFollow(on, geo) {
+  following = on; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
+  if (on) {
+    needNodes();
+    if (geo._watchState !== 'ACTIVE_LOCK' && geo._watchState !== 'BACKGROUND') geo.trigger();
+    zoomNote('Following: the card shows the street or intersection you\'re at', 4000);
+  } else { followPin = null; map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); }
+}
+function followAt(ll) {
+  if (!nodeFacts) { needNodes().then(f => f && following && followAt(ll)); }
+  // close enough to see the curbs (after MapLibre's own move to you, which zooms by the accuracy)
+  if (map.getZoom() < 16.5) setTimeout(() => { if (following && map.getZoom() < 16.5) map.easeTo({ center: ll, zoom: 17, duration: 600 }); }, 1200);
+  const m = p => [p[0] * Math.cos(ll[1] * Math.PI / 180) * 111320, p[1] * 110540], me = m(ll);
+  const dist = p => { const q = m(p); return Math.hypot(q[0] - me[0], q[1] - me[1]); };
+  const segD = (a, b) => { const A = m(a), B = m(b), dx = B[0] - A[0], dy = B[1] - A[1], t = Math.max(0, Math.min(1, ((me[0] - A[0]) * dx + (me[1] - A[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(A[0] + t * dx - me[0], A[1] + t * dy - me[1]); };
+  let pick = null;
+  // an intersection first (stay on the one we're at until 1.5× as far)
+  if (nodeFacts) {
+    let best = null;
+    for (const [c, n] of Object.entries(nodeFacts.nodes)) { const d = dist(n.ll); if (d < FOLLOW_NODE_M * 1.5 && (!best || d < best[0])) best = [d, c]; }
+    if (best && (best[0] <= FOLLOW_NODE_M || followPin?.node === best[1])) pick = { node: best[1] };
+  }
+  if (!pick && streets) {
+    let best = null;
+    for (const st of streets.values()) { const c = st.ll; for (let i = 1; i < c.length; i++) { const d = segD(c[i - 1], c[i]); if (!best || d < best[0]) best = [d, st.cnn]; } }
+    const cur = followPin?.cnn != null ? streets.get(followPin.cnn) : null;
+    if (cur) { let d = Infinity; for (let i = 1; i < cur.ll.length; i++) d = Math.min(d, segD(cur.ll[i - 1], cur.ll[i])); if (d < best[0] + 4) best = [d, cur.cnn]; }
+    if (best && best[0] <= FOLLOW_ST_M) pick = { cnn: best[1] };
+  }
+  if (!pick || (pick.node && pick.node === followPin?.node) || (pick.cnn != null && pick.cnn === followPin?.cnn)) return;
+  followPin = pick; setPin(pick);
+  requestAnimationFrame(() => { const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect(); map.setPadding({ top: 0, left: 0, right: 0, bottom: pr ? Math.max(0, innerHeight - pr.top) : 0 }); });
 }
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 // "scroll for more" while the card has more below
@@ -1763,7 +1808,14 @@ function refreshPopup() {
   // the zoom level under the zoom buttons, then a location button
   map.addControl({ onAdd(m) { const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group zlev'; d.title = 'Zoom level';
     const up = () => { d.textContent = m.getZoom().toFixed(1); }; m.on('zoom', up); up(); return d; }, onRemove() {} }, 'top-right');
-  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: true }), 'top-right');
+  const geo = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: true, fitBoundsOptions: { maxZoom: 17.5 } });
+  map.addControl(geo, 'top-right');
+  // Follow: tracks your location and shows the card for the intersection you're at, else the street you're on
+  map.addControl({ onAdd() { const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    d.innerHTML = '<button type="button" id="follow-btn" aria-pressed="false" title="Follow: show the card for the street or intersection you\'re at" style="font-size:16px">🚶</button>';
+    d.firstChild.onclick = () => setFollow(!following, geo); return d; }, onRemove() {} }, 'top-right');
+  geo.on('geolocate', e => { if (following) followAt([e.coords.longitude, e.coords.latitude]); });
+  geo.on('trackuserlocationend', () => { if (following && geo._watchState === 'OFF') setFollow(false, geo); });
   pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
   map.on('load', () => {
     fixBasemap();
