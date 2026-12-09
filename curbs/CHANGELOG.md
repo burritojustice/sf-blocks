@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-mobile-2)
+- Pinned area card on phones: Per home…, Spaces… and the kind are menus on one row; the sentence sits beside the pie; no spread bar.
+- Picking an area (on the map or in the list) fits it in full, clear of the panel and the card.
+- The folded panel has a small Streets | Areas switch, and the area color key while By areas is on.
+- Lengths in area cards: "on-street parking along the curb", "driveway curb cuts", and miles to one decimal.
+
 ## 2026-12-08 (curb-note-fix)
 - Notes in the zoom bar (hard curblines on, switching from areas to curbs) now show at zoom 17 and in; the bar used to hide itself there.
 

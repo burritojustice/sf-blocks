@@ -27,6 +27,9 @@ h1 { font-size: 16px; margin: 0; }
 #strip-em small { display: block; font-size: 11px; line-height: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .panel.folded #strip-em:not(:empty) { display: flex; }
 .panel.folded .pbody { display: none; }
+#fold-x { display: none; align-items: center; gap: 8px; margin-top: 6px; } .panel.folded #fold-x { display: flex; }
+#fold-x .seg button { font-size: 11.5px; padding: 1px 7px; } #fold-key { flex: 1; min-width: 0; justify-content: flex-end; }
+.panel.folded.by-area #strip, .panel.folded.by-area #strip-em { display: none !important; }
 .pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
 #status { margin: 6px 0 2px; font-size: 12.5px; color: var(--soft); flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -127,6 +130,7 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 #chg-since { font: inherit; font-size: 12.5px; padding: 2px 4px; }
 .ntop { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 4px; }
 .ntbl td:last-child { color: #6b7280; }
+.amenus { display: flex; gap: 6px; margin: 6px 0 2px; } .amenus select { flex: 1 1 0; min-width: 0; font: inherit; font-size: 13px; padding: 3px 4px; }
 .atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
 .ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .aclk { font-size: 11px; white-space: nowrap; }
 .atop { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; }
@@ -204,6 +208,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs &amp; Parking</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▸</span></button>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
+  <div id="fold-x"><span class="seg" id="fold-vsw"><button type="button" data-v="streets">Streets</button><button type="button" data-v="areas">Areas</button></span><span class="akey" id="fold-key"></span></div>
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
   <div id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view"><b>By streets</b><small>every curb in view</small></button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area"><b>By areas</b><small>neighborhoods, districts, ZIPs</small></button></div>
@@ -1139,7 +1144,8 @@ function fmtArea(m2) {
   if (units === 'metric') return m2 >= 1e6 ? (m2 / 1e6).toFixed(2) + ' km²' : (m2 / 1e4).toFixed(1) + ' ha';
   const ac = m2 / 4046.86; return ac >= 640 ? (m2 / 2589988).toFixed(2) + ' sq mi' : ac.toFixed(1) + ' acres';
 }
-const aFmt = (v, mode) => mode === 'sp' ? Math.round(v).toLocaleString() : mode === 'len' ? fmtTotal(v) : fmtArea(v);
+// area figures: lengths in miles or km to one decimal (22.5 mi, not 22.54 mi)
+const aFmt = (v, mode) => mode === 'sp' ? Math.round(v).toLocaleString() : mode === 'len' ? fmtTotal(v).replace(/(\d+\.\d)\d+(?= (mi|km)$)/, '$1') : fmtArea(v);
 function aFmtPer(v, mode = aMode, per = aPer) {
   if (v == null) return '–';
   mode = aKind === 'no_parking' && mode === 'sp' ? 'len' : mode;
@@ -1207,7 +1213,7 @@ function aFmtLike(v, ref, mode) {
 }
 function aLead(r, per, kind, mode) { return aRound(aLead0(r, per, kind, mode)); }
 // lengths and footprints of 10 or more as whole numbers in sentences (45 acres, not 44.7)
-const aRound = t => t.replace(/(\d[\d,]*\.\d+)(?= (acres|mi|km|ha)\b)/g, m => +m.replace(/,/g, '') >= 10 ? Math.round(+m.replace(/,/g, '')).toLocaleString() : m);
+const aRound = t => t.replace(/(\d[\d,]*\.\d+)(?= (acres|mi|km|ha)\b)/g, m => { const v = +m.replace(/,/g, ''); return v >= 10 ? Math.round(v).toLocaleString() : v.toFixed(1); });
 // what driveways add to a total or a share of land, in the same measure
 function aDrive(r, mode, per) {
   const d = r.driveways || 0; if (!d) return '';
@@ -1225,7 +1231,7 @@ function aLead0(r, per, kind, mode) {
   const rank = i === 0 ? `more than any other ${set}` : i === 1 ? `only ${aSay(more)} has more` : i === n - 1 ? `${count ? 'fewer' : 'less'} than any other ${set}` : '';
   const Rank = rank ? ' ' + rank.replace(/^./, c => c.toUpperCase()) + '.' : '';
   const thing = kind === 'all' ? 'on-street parking' : AK_NOUN[kind].replace(/ spaces$/, '').replace(/ curb$/, '');
-  const noun = count ? AK_NOUN[kind] : mode === 'area' ? thing : `${thing.replace(/^driveways$/, 'driveway')} curb`;
+  const noun = count ? AK_NOUN[kind] : mode === 'area' ? thing : kind === 'driveways' ? 'driveway curb cuts' : `${thing} along the curb`;
   const x = cv ? me / cv : 1;
   if (per === 'total') {
     const share = cv ? Math.round(me / cv * 100) : 0;
@@ -1277,7 +1283,14 @@ function areaCardHTML(name, mode = aMode, pinnedCard = false) {
   const kindSel = `<select class="akind" data-akind aria-label="Kind of curb">${AKINDS.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   const tools = pinnedCard ? `<div class="atools">${seg}${kindSel}</div>` : '';
   // hover, and pinned on phones (no hover there): the pie and the table of all three measures
-  if (!pinnedCard || PHONE) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
+  // pinned on phones: the three choices as menus on one row, the sentence beside the pie, no spread bar
+  if (pinnedCard && PHONE) {
+    const sel = (attr, opts, v) => `<select ${attr}>${opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    const menus = `<div class="amenus">${sel('data-apersel aria-label="Ratio"', [['home', 'Per home'], ['person', 'Per person'], ['land', '% land'], ['total', 'Total']], per)}${sel('data-amodesel aria-label="Measure"', [['sp', 'Spaces'], ['len', 'Length'], ['area', 'Footprint']], mode)}${kindSel.replace('class="akind" ', '')}</div>`;
+    const k = big.indexOf('</div>') + 6;
+    return head + menus + `<div class="atop"><div class="asay">${esc(aLead(r, per, kind, fm))}</div>${pie()}</div>${big.slice(0, k)}${also}<div class="aoth">${others}</div>${table}`;
+  }
+  if (!pinnedCard) { const k = big.indexOf('</div>') + 6, bigTop = big.slice(0, k), bigRest = big.slice(k);
     return head + `${perSeg}${tools}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${bigTop}<div class="atop"><div>${bigRest}${also}</div>${pie()}</div><div class="aoth">${others}</div>${table}`; }
   return head + `${perSeg}<div class="asay">${esc(aLead(r, per, kind, fm))}</div>${big}${also}<div class="aoth">${others}</div>${tools}<div class="abars">${bars}</div>` +
     `<div class="muted asm">${NO_RESIDENTS.has(r.area) ? '' : `${r.homes.toLocaleString()} homes · ${r.people.toLocaleString()} people · `}${fmtArea(r.land_m2)} of land · ${r.blocks} assessor blocks. Footprint is curb length × 8 ft. From the ${esc(facts?.pulled || 'weekly')} pull · 2020 census.</div>`;
@@ -1313,11 +1326,22 @@ function areasPaint() {
   m.push('rgba(0,0,0,0)');
   map.setPaintProperty('areas-fill', 'fill-color', aRows.length ? m : '#ccc');
   $('a-key').innerHTML = `<span class="muted">${aFmtPer(counted[0])}</span>` + ramp.map(c => `<i style="background:${c}"></i>`).join('') + `<span class="muted">${aFmtPer(counted[counted.length - 1])}</span>`;
+  $('fold-key').innerHTML = $('a-key').innerHTML;
 }
 // five steps from near white to a kind's own curb color, so the map reads as that kind
 function rampOf(hex) {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   return [0.12, 0.3, 0.5, 0.72, 1].map(t => '#' + c.map(v => Math.round(255 + (v - 255) * t).toString(16).padStart(2, '0')).join(''));
+}
+// each area's bounding box, from the same file the map draws, so a picked area can be fit in full
+let aBox = new Map();
+function fitArea(n) {
+  const b = aBox.get(n); if (!b) return;
+  const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect(), pn = document.querySelector('.panel').getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  const pad = PHONE ? { top: pn.bottom + 12, bottom: (pr ? H - pr.top : 0) + 12, left: 12, right: 12 }
+    : { top: 24, bottom: 24, left: pn.right + 24, right: (pr ? W - pr.left : 0) + 24 };
+  if (pad.top + pad.bottom > H * 0.8 || pad.left + pad.right > W * 0.8) Object.assign(pad, { top: 20, bottom: 20, left: 20, right: 20 });
+  map.fitBounds(b, { padding: pad, maxZoom: AREA_MAX_ZOOM - 0.5, duration: 600 });
 }
 async function showAreas() {
   $('a-kind').value = aKind;
@@ -1325,6 +1349,10 @@ async function showAreas() {
   for (const [id, v] of [['a-mode', aMode], ['a-per', aPer], ['a-view', aView]]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   aRows = null; areasTable();
   const src = BASE + `data/boundaries/${aSet}.geojson`;
+  fetch(src).then(r => r.json()).then(j => {
+    aBox = new Map();
+    for (const f of j.features) { const b = new maplibregl.LngLatBounds(), g = f.geometry; (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).forEach(p => p[0].forEach(c => b.extend(c))); const n = String(f.properties[aDef()[1]]); aBox.has(n) ? aBox.get(n).extend(b) : aBox.set(n, b); }
+  }).catch(() => {});
   if (map.getSource('areas')) map.getSource('areas').setData(src);
   else {
     map.addSource('areas', { type: 'geojson', data: src });
@@ -1527,6 +1555,11 @@ function nodeHTML(cnn) {
     `</table><div class="muted asm">Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div>`;
 }
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
+function syncFoldVsw() {
+  for (const b of $('fold-vsw').children) b.classList.toggle('on', (b.dataset.v === 'areas') === byArea);
+  document.querySelector('.panel').classList.toggle('by-area', byArea);
+  if (!byArea) $('fold-key').innerHTML = '';
+}
 function setByArea(on) {
   if (on && map && map.getZoom() >= AREA_MAX_ZOOM) zoomNote(`Areas show below zoom ${AREA_MAX_ZOOM}: zoom out to see them`, 5000);
   byArea = on;
@@ -1556,7 +1589,7 @@ function setByArea(on) {
   if (map.getLayer('rpp-lab') && $('rpp').onclick) rppStep(); else map.once('idle', rppStep);
   for (const l of ['areas-fill', 'areas-line', 'areas-hl']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   if (on) showAreas(); else if (pinned?.area) setPin(null);
-  saveAreas(); status();
+  saveAreas(); status(); syncFoldVsw();
 }
 function areasCSV() {
   if (!aRows) return;
@@ -1822,6 +1855,7 @@ function refreshPopup() {
       if (nd) { setPin({ node: nd }); pop.remove(); popWhat = null; return; }
       const ar = !z && !sv && !st && byArea && map.getZoom() < AREA_MAX_ZOOM && map.getLayer('areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0] : null;
       setPin(z ? { zone: z.properties.id } : sv ? { saved: { properties: { ...sv.properties }, geometry: sv.geometry } } : st ? { cnn: st.properties.cnn } : ar ? { area: String(ar.properties[aDef()[1]]) } : null);
+      if (ar) requestAnimationFrame(() => fitArea(String(ar.properties[aDef()[1]])));
       pop.remove(); popWhat = null;
     });
     $('pin').querySelector('.x').onclick = () => setPin(null);
@@ -1866,6 +1900,8 @@ function refreshPopup() {
     $('a-set').innerHTML = AREA_SETS.map(([id, , label]) => `<option value="${id}">${label}</option>`).join('');
     $('v-view').onclick = () => setByArea(false);
     $('v-area').onclick = () => setByArea(true);
+    $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
+    syncFoldVsw();
     $('a-set').onchange = () => { aSet = $('a-set').value; if (pinned?.area) setPin(null); showAreas(); };
     for (const [id, set] of [['a-mode', v => { aMode = v; if (v !== 'area' && aPer === 'land') aPer = 'home'; }], ['a-per', v => { aPer = v; if (v === 'land') aMode = 'area'; }], ['a-view', v => { aView = v; }]])
       $(id).addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; set(b.dataset.v);
@@ -1877,16 +1913,19 @@ function refreshPopup() {
     $('ctl').addEventListener('click', () => setTimeout(status));
     $('a-lst').addEventListener('click', e => {
       const n = e.target.closest('[data-area]')?.dataset.area; if (!n || n === 'San Francisco') return;
-      setPin({ area: n });
-      const fs = map.querySourceFeatures('areas', { filter: ['==', ['to-string', ['get', aDef()[1]]], n] });
-      if (fs.length) { const b = new maplibregl.LngLatBounds(); fs.forEach(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).forEach(p => p[0].forEach(c => b.extend(c)))); map.fitBounds(b, { padding: 60, maxZoom: 15 }); }
+      setPin({ area: n }); requestAnimationFrame(() => fitArea(n));
     });
     $('pin').addEventListener('click', e => {
       if (!pinned?.area) return;
       const p = e.target.closest('[data-aper]'); if (p) { $('a-per').querySelector(`[data-v="${p.dataset.aper}"]`).click(); pinned.amode = aMode; $('pin-body').innerHTML = pinHTML(); return; }
       const b = e.target.closest('[data-amode]'); if (!b) return; pinned.amode = b.dataset.amode; $('pin-body').innerHTML = pinHTML();
     });
-    $('pin').addEventListener('change', e => { const s = e.target.closest('[data-akind]'); if (!s) return; $('a-kind').value = s.value; $('a-kind').dispatchEvent(new Event('change')); });
+    $('pin').addEventListener('change', e => {
+      const t = e.target;
+      if (t.matches('[data-akind]')) { $('a-kind').value = t.value; $('a-kind').dispatchEvent(new Event('change')); }
+      else if (t.matches('[data-apersel]')) $('a-per').querySelector(`[data-v="${t.value}"]`).click();
+      else if (t.matches('[data-amodesel]')) { $('a-mode').querySelector(`[data-v="${t.value}"]`).click(); if (pinned) { pinned.amode = t.value; $('pin-body').innerHTML = pinHTML(); } }
+    });
     addEventListener('resize', () => { if (byArea) areasTable(); });
     {
       const a = Q.get('area'), i = a ? a.indexOf(':') : -1;
