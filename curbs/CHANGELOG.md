@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-fold-areas)
+- Folded panel: Streets | Areas sits beside the title. With areas on, phones get a line saying what's shown ("Street parking spaces per home · analysis neighborhoods"; tap it to open the panel), computers get small menus for the area set, measure, ratio and kind. The color key sits under either.
+
 ## 2026-12-08 (curb-local-context)
 - Area totals start from the area itself: its land for footprint ("Japantown covers 77 acres; 3.1 acres of it (4.0%) is on-street parking"), its curb for length ("3.1 mi of on-street parking along its 5.7 mi of curb (56%)"), its size for spaces. Then the share of the city, and the mix of kinds beside the city's ("citywide it's 61%, 30% and 8%").
 

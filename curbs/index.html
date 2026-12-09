@@ -27,8 +27,16 @@ h1 { font-size: 16px; margin: 0; }
 #strip-em small { display: block; font-size: 11px; line-height: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .panel.folded #strip-em:not(:empty) { display: flex; }
 .panel.folded .pbody { display: none; }
-#fold-x { display: none; align-items: center; gap: 8px; margin-top: 6px; } .panel.folded #fold-x { display: flex; }
-#fold-x .seg button { font-size: 11.5px; padding: 1px 7px; } #fold-key { flex: 1; min-width: 0; justify-content: flex-end; }
+/* folded: Streets | Areas beside the title; By areas adds what's shown (a line on phones, small menus on computers) and the key */
+#fold-vsw { display: none; position: absolute; top: 15px; right: 52px; } .panel.folded #fold-vsw { display: inline-flex; }
+#fold-vsw button { font-size: 11.5px; padding: 1px 7px; }
+.panel.folded .ptop .mini { display: none; }
+#fold-x { display: none; margin-top: 6px; } .panel.folded.by-area #fold-x { display: block; }
+#fold-sum { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } #fold-sum b { color: var(--ink); font-weight: 600; }
+#fold-menus { display: flex; gap: 5px; } #fold-menus select { flex: 1 1 0; min-width: 0; font: inherit; font-size: 12px; padding: 2px 3px; }
+#fold-key { display: flex; justify-content: flex-start; margin: 5px 0 0; }
+#fold-sum[hidden], #fold-menus[hidden] { display: none; }
+.panel.folded .ptop h1 { padding-right: 150px; }
 .panel.folded.by-area #strip, .panel.folded.by-area #strip-em { display: none !important; }
 .pbody > .muted:first-child { margin-top: 4px; }
 .muted { color: var(--soft); font-size: 12.5px; }
@@ -209,7 +217,8 @@ details.about[open] .tri { transform: rotate(90deg); }
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs &amp; Parking</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▸</span></button>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
-  <div id="fold-x"><span class="seg" id="fold-vsw"><button type="button" data-v="streets">Streets</button><button type="button" data-v="areas">Areas</button></span><span class="akey" id="fold-key"></span></div>
+  <span class="seg" id="fold-vsw"><button type="button" data-v="streets">Streets</button><button type="button" data-v="areas">Areas</button></span>
+  <div id="fold-x"><div id="fold-sum" title="Open the panel to change"></div><div id="fold-menus"><select id="fold-set" aria-label="Areas"></select><select id="fold-mode" aria-label="Measure"><option value="sp">Spaces</option><option value="len">Length</option><option value="area">Footprint</option></select><select id="fold-per" aria-label="Ratio"><option value="home">Per home</option><option value="person">Per person</option><option value="land">% land</option><option value="total">Total</option></select><select id="fold-kind" aria-label="Kind of curb"></select></div><div class="akey" id="fold-key"></div></div>
   <div class="pbody">
   <!-- the legend first, so its colors and counts are in sight; then status, find, layers and About -->
   <div id="vsw"><button type="button" id="v-view" class="on" title="The curb on the streets in the map view"><b>By streets</b><small>every curb in view</small></button><button type="button" id="v-area" title="The curb census by neighborhood, district, tract, ZIP or RPP area"><b>By areas</b><small>neighborhoods, districts, ZIPs</small></button></div>
@@ -1338,6 +1347,7 @@ function areasPaint() {
   map.setPaintProperty('areas-fill', 'fill-color', aRows.length ? m : '#ccc');
   $('a-key').innerHTML = `<span class="muted">${aFmtPer(counted[0])}</span>` + ramp.map(c => `<i style="background:${c}"></i>`).join('') + `<span class="muted">${aFmtPer(counted[counted.length - 1])}</span>`;
   $('fold-key').innerHTML = $('a-key').innerHTML;
+  syncFold();
 }
 // five steps from near white to a kind's own curb color, so the map reads as that kind
 function rampOf(hex) {
@@ -1569,6 +1579,15 @@ function nodeHTML(cnn) {
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 // "scroll for more" while the card has more below
 function pinMore() { const p = $('pin'); $('pin-more').hidden = p.hidden || p.scrollHeight - p.scrollTop - p.clientHeight < 8; }
+// the folded panel's By areas line: on phones a sentence of what's shown, on computers the four menus
+function syncFold() {
+  $('fold-sum').hidden = !PHONE; $('fold-menus').hidden = PHONE;
+  $('fold-sum').innerHTML = `<b>${esc(aPerName())}</b> · ${esc(aDef()[2].toLowerCase())}`;
+  if (!PHONE) {
+    if ($('fold-set').options.length !== $('a-set').options.length) { $('fold-set').innerHTML = $('a-set').innerHTML; $('fold-kind').innerHTML = $('a-kind').innerHTML; }
+    $('fold-set').value = aSet; $('fold-mode').value = aMode; $('fold-per').value = aPer; $('fold-kind').value = aKind;
+  }
+}
 function syncFoldVsw() {
   for (const b of $('fold-vsw').children) b.classList.toggle('on', (b.dataset.v === 'areas') === byArea);
   document.querySelector('.panel').classList.toggle('by-area', byArea);
@@ -1916,6 +1935,11 @@ function refreshPopup() {
     $('v-view').onclick = () => setByArea(false);
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
+    $('fold-sum').onclick = () => $('fold').click();
+    $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
+    $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
+    $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();
+    $('fold-kind').onchange = () => { $('a-kind').value = $('fold-kind').value; $('a-kind').dispatchEvent(new Event('change')); };
     syncFoldVsw();
     $('a-set').onchange = () => { aSet = $('a-set').value; if (pinned?.area) setPin(null); showAreas(); };
     for (const [id, set] of [['a-mode', v => { aMode = v; if (v !== 'area' && aPer === 'land') aPer = 'home'; }], ['a-per', v => { aPer = v; if (v === 'land') aMode = 'area'; }], ['a-view', v => { aView = v; }]])
