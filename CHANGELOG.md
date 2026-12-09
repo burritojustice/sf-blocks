@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.09.9
+- Curbs page: About links the README and data notes, and credits the map.
+- Curbs page: a lasting "Showing … by …" bar while areas show.
+
 ## 2026.12.09.8
 - Curb facts: partly daylighted approaches (3 ft or more of clear curb at the corner).
 - Curbs page: ◐ for partly daylighted corners, areas kept at their zoom when they fit (else fit) with a smoother move, and District 4 centered on land.
