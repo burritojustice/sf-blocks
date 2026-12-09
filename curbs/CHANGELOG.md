@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-09 (curb-follow)
+- **Follow** (🚶, under the locate button): tracks your location at zoom 17 and shows the card for the intersection you're at (within about 70 ft), else the street you're on, keeping the map clear of the card.
+- The intersection card is shorter: the counts sit beside the corner drawing, and what daylighting means is folded under "About daylighting".
+
 ## 2026-12-09 (curb-infobar-short)
 - The areas bar is shorter: "Driveway curb cuts by ZIP code", "Footprint of permit parking per person, by supervisor district" (no "Showing the", no "curbs from zoom 15"; the note at zoom 15 still says when curbs take over).
 

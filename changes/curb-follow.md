@@ -1,0 +1,1 @@
+- Curbs page: Follow mode (the card for the street or intersection you're at) and a shorter intersection card.
