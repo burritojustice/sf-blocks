@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.2
+- Curbs page: phone area cards with menus and the sentence beside the pie, areas fit in full when picked, a Streets | Areas switch and color key in the folded panel, and length wording and rounding.
+
 ## 2026.12.09
 - Curbs page: zoom bar notes show at zoom 17 and in (the hard curblines note was hidden).
 

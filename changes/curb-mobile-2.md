@@ -1,1 +1,0 @@
-- Curbs page: phone area cards with menus and the sentence beside the pie, areas fit in full when picked, a Streets | Areas switch and color key in the folded panel, and length wording and rounding.
