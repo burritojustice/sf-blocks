@@ -287,6 +287,9 @@ DAYLIT_FT = 20                       # AB 413: no parking within 20 ft of the ap
 # 13-20 ft at the corners we checked (Pine & Larkin, Sutter & Franklin, Polk & Eddy).
 CURVE_FT = 10
 DAYLIT_M = (DAYLIT_FT - CURVE_FT) * 0.3048
+# shorter red at the corner counts as partly daylighted: corners vary and the measuring is rough (about 5 ft
+# either way), so anything from 3 ft up is worth showing
+PARTLY_M = 3 * 0.3048
 CLEAR = {'red', 'crosswalk', 'bus', 'driveway'}   # curb kinds that keep that 20 ft clear of parked cars
 NEAR_M = 30                          # "at the corner": curb within this far of the intersection, along each street
 FIRST_M = 25                         # a side's curb has to start this close to count as reaching the corner
@@ -322,7 +325,7 @@ def write_nodes(out, Z, pulled):
         pts = [st[c]['m'][0] if e == 'f' else st[c]['m'][-1] for c, e in legs]
         n0 = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
         out_legs, near = [], collections.defaultdict(lambda: [0.0, 0.0])
-        appr = dl = xw = 0
+        appr = dl = pd = xw = 0
         for cnn, end in legs:
             m = st[cnn]['m'] if end == 'f' else st[cnn]['m'][::-1]
             # the leg's direction: toward the point 15 m out (or its far end)
@@ -371,13 +374,15 @@ def write_nodes(out, Z, pulled):
                         cover[k] += o
                 # zones can overlap (rules for different hours on one stretch), so the clear kinds are summed on
                 # their own; the kind shown is the biggest clear one when it's daylighted, else the biggest
-                ok = sum(v for k, v in cover.items() if k in CLEAR) >= 0.8 * DAYLIT_M
-                pool = [kv for kv in cover.items() if (kv[0] in CLEAR) == ok] or list(cover.items())
+                clear = sum(v for k, v in cover.items() if k in CLEAR)
+                ok = 1 if clear >= 0.8 * DAYLIT_M else 0.5 if clear >= PARTLY_M else 0
+                pool = [kv for kv in cover.items() if (kv[0] in CLEAR) == bool(ok)] or list(cover.items())
                 top = max(pool, key=lambda kv: kv[1])[0] if pool else ''
                 if is_appr:
                     appr += 1
-                    dl += ok
-                leg.append([top, 1 if is_appr else 0, 1 if ok else 0])
+                    dl += ok == 1
+                    pd += ok == 0.5
+                leg.append([top, 1 if is_appr else 0, ok])
             out_legs.append(leg)
         if not appr and not near:
             continue
@@ -385,26 +390,27 @@ def write_nodes(out, Z, pulled):
         for c, _ in legs:
             if segs[c]['name'] not in names:
                 names.append(segs[c]['name'])
-        nodes[str(node)] = {'ll': [round(n0[0] / KX, 5), round(n0[1] / KY, 5)], 'name': names, 'legs': out_legs, 'a': appr, 'dl': dl, 'xw': xw,
+        nodes[str(node)] = {'ll': [round(n0[0] / KX, 5), round(n0[1] / KY, 5)], 'name': names, 'legs': out_legs, 'a': appr, 'dl': dl, 'pd': pd, 'xw': xw,
                             'k': {k: [round(v[0]), round(v[1], 1)] for k, v in sorted(near.items(), key=lambda kv: -kv[1][0]) if v[0] >= 0.5}}
         tot['nodes'] += 1
         tot['appr'] += appr
         tot['dl'] += dl
+        tot['pd'] += pd
         if appr and dl == appr:
             tot['full'] += 1
         if near.get('red', [0])[0] > 0:
             tot['red'] += 1
     meta = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'),
             'note': (f"intersections: ll; name (streets); legs: [bearing out from the corner, left side, right side], each side [kind filling most "
-                     f"of the first {DAYLIT_FT - CURVE_FT} ft of straight curb (the corner's curve is the rest of the {DAYLIT_FT} ft), 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it)]; "
-                     f"a: approaches; dl: daylighted approaches; xw: crosswalk zones within {NEAR_M} m; k: kind -> [m, spaces] within {NEAR_M} m"),
+                     f"of the first {DAYLIT_FT - CURVE_FT} ft of straight curb (the corner's curve is the rest of the {DAYLIT_FT} ft), 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it), 0.5 if partly (3 ft or more), else 0]; "
+                     f"a: approaches; dl: daylighted approaches; pd: partly daylighted; xw: crosswalk zones within {NEAR_M} m; k: kind -> [m, spaces] within {NEAR_M} m"),
             'totals': dict(tot)}
     with open(os.path.join(out, 'facts_nodes.json'), 'w') as f:
         json.dump({**meta, 'nodes': nodes}, f, separators=(',', ':'))
         f.write('\n')
     pc = lambda a_, b_: f"{a_ / b_ * 100:.0f}%" if b_ else '-'
     print(f"  intersections: {tot['nodes']:,}; red curb at the corner at {tot['red']:,} ({pc(tot['red'], tot['nodes'])}); "
-          f"approaches daylighted {tot['dl']:,} of {tot['appr']:,} ({pc(tot['dl'], tot['appr'])}); every approach at {tot['full']:,} ({pc(tot['full'], tot['nodes'])})")
+          f"approaches daylighted {tot['dl']:,} of {tot['appr']:,} ({pc(tot['dl'], tot['appr'])}), partly {tot['pd']:,} ({pc(tot['pd'], tot['appr'])}); every approach at {tot['full']:,} ({pc(tot['full'], tot['nodes'])})")
 
 
 def write_changes(a, Z, P, pulled):
