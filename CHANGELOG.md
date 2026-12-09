@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.09.8
+- Curb facts: partly daylighted approaches (3 ft or more of clear curb at the corner).
+- Curbs page: ◐ for partly daylighted corners, areas kept at their zoom when they fit (else fit) with a smoother move, and District 4 centered on land.
+
 ## 2026.12.09.7
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 

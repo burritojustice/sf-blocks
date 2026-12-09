@@ -1,2 +1,0 @@
-- Curb facts: partly daylighted approaches (3 ft or more of clear curb at the corner).
-- Curbs page: ◐ for partly daylighted corners, areas kept at their zoom when they fit (else fit) with a smoother move, and District 4 centered on land.
