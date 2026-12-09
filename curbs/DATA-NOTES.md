@@ -40,7 +40,7 @@ Notes from building the [SF Curbs & Parking](https://burritojustice.github.io/sf
 
 ## What's not there
 
-25. **No daylighting flag.** AB 413 (no parking within 20 ft of the approach side of a crosswalk, in force since 2025-01-01) isn't marked on zones or rules. We work it out from where red curb sits at each corner: 67% of approaches citywide pass by our measure, close to SFMTA's own 65% (May 2026).
+25. **No daylighting flag.** AB 413 (no parking within 20 ft of the approach side of a crosswalk, in force since 2025-01-01) isn't marked on zones or rules. We work it out from where red curb sits at each corner. Zones start after the corner's curve, so the 20 ft (measured from the crosswalk) leaves about 10 ft of straight curb to keep clear; SFMTA's daylighting paints 13-20 ft of red there. SFMTA reports 65% of intersections daylighted (May 2026).
 26. **No hydrants, no meters by id.** Hydrant clearance isn't in the data. Meters are a separate DataSF dataset (`8vzz-qzz9`) that we join by place.
 27. **No curb or street widths.** For parking area we assume 8 ft per space (SF Planning Code 155). Hard curb lines come from SFMTA's 2016 curb lines and SFCTA's 2026 survey (27% of the city so far).
 
