@@ -8,6 +8,7 @@ Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 - Intersection cards say whether the corner has continental crosswalks, and the year they went in (DataSF g9zy-srvv).
 - The card's key sits under the corner drawing, with "About daylighting (AB 413)" beside it.
 - Phones: the open panel scrolls as a whole, so Map controls and About can be read to the end; taps on the intersection card (About included) no longer close it (no hover popups on touch screens).
+- In Streets, the folded panel says what the strip counts: "Feet (or Miles) of curb in view, by kind · 119 parking spaces".
 - The folded strip's numbers share one unit: feet while the longest is under 1,000 ft, then miles to one decimal (meters under 1,000 m, then km).
 
 ## 2026-12-09 (curb-follow)

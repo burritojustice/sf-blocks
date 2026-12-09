@@ -26,6 +26,8 @@ h1 { font-size: 16px; margin: 0; }
 #strip-em span { text-align: center; white-space: nowrap; overflow: visible; min-height: 17px; }
 #strip-em small { display: block; font-size: 11px; line-height: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .panel.folded #strip-em:not(:empty) { display: flex; }
+#strip-say { display: none; font-size: 12.5px; color: var(--soft); margin-top: 6px; } #strip-say b { color: var(--fg, #1b1f27); font-weight: 600; }
+.panel.folded #strip-say:not(:empty) { display: block; } .panel.folded.by-area #strip-say { display: none !important; }
 .panel.folded .pbody { display: none; }
 /* folded: Streets | Areas beside the title; By areas adds what's shown (a line on phones, small menus on computers) and the key */
 #fold-vsw { display: none; position: absolute; top: 15px; right: 52px; } .panel.folded #fold-vsw { display: inline-flex; }
@@ -222,6 +224,7 @@ details.about[open] .tri { transform: rotate(90deg); }
 <div id="loading" role="status" aria-live="polite" hidden><span class="spin"></span><span id="loading-text"></span></div>
 <div class="panel">
   <button class="ptop" id="fold" type="button" aria-expanded="true" title="Fold or open the panel"><h1>SF Curbs &amp; Parking</h1><span class="mini" id="mini"></span><span class="chev" aria-hidden="true">▸</span></button>
+  <div id="strip-say"></div>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
   <span class="seg" id="fold-vsw"><button type="button" data-v="streets">Streets</button><button type="button" data-v="areas">Areas</button></span>
@@ -951,7 +954,7 @@ function legend() {
   if (map.getZoom() < MIN_ZOOM || !liveOn) {
     // zoomed out, or live curbs not loaded: the weekly pull's facts for each street side in view, by the share of the street in view
     needFacts();
-    if (!facts || !streets) { $('strip').innerHTML = $('strip-em').innerHTML = ''; $('leg').innerHTML = `<span class="muted" style="grid-column: 1 / -1">${facts === null && factsWant ? 'Loading the saved curbs…' : 'Zoom in to count the curbs in view.'}</span>`; return; }
+    if (!facts || !streets) { $('strip').innerHTML = $('strip-em').innerHTML = $('strip-say').innerHTML = ''; $('leg').innerHTML = `<span class="muted" style="grid-column: 1 / -1">${facts === null && factsWant ? 'Loading the saved curbs…' : 'Zoom in to count the curbs in view.'}</span>`; return; }
     for (const [cnn, sidesOf] of Object.entries(facts.sides)) {
       const st = streets.get(+cnn); if (!st) continue;
       const share = Math.min(1, clippedLen(st.ll, w, so, e, n) / Math.max(st.len, 0.1));
@@ -989,6 +992,9 @@ function legend() {
   $('strip').innerHTML = shown ? segs.map(([L, c, l]) => `<i style="width:${(L / shown * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(L / total * 100)}"></i>`).join('') : '';
   // each wide segment: its emoji, with the curb length in view under it
   const big = Math.max(0, ...segs.filter(([L]) => L / shown >= STRIP_EMOJI_MIN).map(([L]) => L));
+  // what the numbers are: the unit fmtShort picked, and the parking spaces in view
+  const unit = units === 'metric' ? (big >= 1000 ? 'Kilometers' : 'Meters') : (big * FT >= 1000 ? 'Miles' : 'Feet');
+  $('strip-say').innerHTML = shown ? `<b>${unit} of curb</b> in view, by kind${off.size ? ' (the kinds picked)' : ''}${count ? ` · ${Math.round(count).toLocaleString()} parking spaces` : ''}` : '';
   $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L, big)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   legendKinds = rows.map(k => k[0]);   // what pickKind picks among: the kinds in view, live or saved
