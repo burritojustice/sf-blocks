@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.11
+- Curbs page: Follow mode (the card for the street or intersection you're at) and a shorter intersection card.
+
 ## 2026.12.09.10
 - Curbs page: shorter areas bar ("Driveway curb cuts by ZIP code").
 
