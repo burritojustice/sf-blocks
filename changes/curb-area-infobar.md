@@ -1,0 +1,1 @@
+- Curbs page: a lasting "Showing … by …" bar while areas show.

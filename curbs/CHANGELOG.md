@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-09 (curb-area-infobar)
+- By areas: the bar at the top says what the colors show and stays up below zoom 15: "Showing driveway curb cuts by ZIP code", "Showing the footprint of permit parking per person, by supervisor district". On phones the folded panel says it instead.
+
 ## 2026-12-09 (curb-about-links)
 - About links the README and the data notes, credits the map to Burrito Justice with a link to the repo, and is brought up to date (street hover from 13, intersections, RPP circles, footprint).
 

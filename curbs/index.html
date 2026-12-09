@@ -993,7 +993,7 @@ function legend() {
 let lastZ = null, noteUntil = 0, noteTimer = null;
 function zoomLine(z) {
   const on = id => $(id)?.getAttribute('aria-pressed') === 'true';
-  if (byArea && z < AREA_MAX_ZOOM) return `${aDef()[2]}: ${aPerName().replace(/^./, c => c.toLowerCase())} · curbs from zoom ${AREA_MAX_ZOOM}`;
+  if (byArea && z < AREA_MAX_ZOOM) return `${aShowing()} · curbs from zoom ${AREA_MAX_ZOOM}`;
   if (z < TOP_MIN_ZOOM) return `${on('rpp-areas') && !byArea ? 'Residential permit (RPP) areas · ' : ''}curbs by street from zoom ${TOP_MIN_ZOOM}`.replace(/^c/, 'C');
   if (z < TOP_SIDES_ZOOM) return `Streets in their most common curb · each side from zoom ${TOP_SIDES_ZOOM}`;
   if (z < TILE_MIN) return `Each side in its most common curb · painted curbs from zoom ${TILE_MIN}`;
@@ -1002,9 +1002,19 @@ function zoomLine(z) {
 // the bar shows when what it says changes, then fades after ZOOM_SHOW ms
 const ZOOM_SHOW = 4000; let zoomFade = null;
 function zoomSay(t, ms = ZOOM_SHOW) {
-  const el = $('zoomin'); if (el.textContent === t && el.classList.contains('fade')) return;
+  const el = $('zoomin'); if (el.textContent === t && el.classList.contains('fade') && ms !== Infinity) return;
   if (el.textContent !== t) el.textContent = t;
-  el.classList.remove('fade'); clearTimeout(zoomFade); zoomFade = setTimeout(() => el.classList.add('fade'), ms);
+  el.classList.remove('fade'); clearTimeout(zoomFade); if (ms !== Infinity) zoomFade = setTimeout(() => el.classList.add('fade'), ms);
+}
+// what the area colors show: "Showing driveway curb cuts by ZIP code", "Showing the footprint of permit parking
+// per person, by supervisor district"
+const AK_SAY = { all: 'on-street parking', free: 'free parking', permit: 'permit parking', paid: 'metered parking', other: 'accessible and motorcycle parking', driveways: 'driveway curb cuts', no_parking: 'no-parking curb' };
+function aShowing() {
+  const k = aKind, m = aModeNow(), what = AK_SAY[k];
+  const set = aDef()[2].replace(/s$/, '').replace(/^(Analysis|Supervisor|Census)/, w => w.toLowerCase());
+  if (aPer === 'land') return `Showing ${what} as a share of land, by ${set}`;
+  const thing = m === 'sp' ? (k === 'driveways' ? what : `${what} spaces`) : m === 'len' ? `the length of ${what}` : `the footprint of ${what}`;
+  return aPer === 'total' ? `Showing ${thing} by ${set}` : `Showing ${thing} per ${aPer}, by ${set}`;
 }
 function zoomNote(msg, ms = 3500) {
   noteUntil = Date.now() + ms; $('zoomin').hidden = false; zoomSay(msg, ms);
@@ -1025,7 +1035,10 @@ function status() {
   $('zoomin').hidden = z >= MIN_ZOOM && Date.now() > noteUntil;   // a note (zoomNote) shows at any zoom
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
-  if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z));
+  // By areas: the bar says what the colors show and stays up (on phones the folded panel says it instead)
+  const areaBar = byArea && z < AREA_MAX_ZOOM;
+  if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z), areaBar ? Infinity : ZOOM_SHOW);
+  if (PHONE && areaBar && Date.now() > noteUntil) $('zoomin').hidden = true;
   // By area: crossing zoom 15 hands the map from the areas to the curbs, and back
   if (byArea && lastZ != null && (lastZ < AREA_MAX_ZOOM) !== (z < AREA_MAX_ZOOM)) {
     const an = areaAtCenter();
