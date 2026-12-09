@@ -2,6 +2,15 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-09 (curb-corners-2)
+- **Follow** moves the map with you again (the locate button let go of the map after the first move); dragging the map pauses it until you tap 🚶.
+- **Intersections** button (in the panel): dots at every intersection from zoom 13, red when no approach is daylighted, orange for some or partly, green for all; a dark ring means continental (zebra) crosswalks. Click one for its card.
+- Intersection cards say whether the corner has continental crosswalks, and the year they went in (DataSF g9zy-srvv).
+- The card's key sits under the corner drawing, with "About daylighting (AB 413)" beside it.
+- Phones: the open panel scrolls as a whole, so Map controls and About can be read to the end; taps on the intersection card (About included) no longer close it (no hover popups on touch screens).
+- In Streets, the folded panel says what the strip counts: "Feet (or Miles) of curb in view, by kind · 119 parking spaces".
+- The folded strip's numbers share one unit: feet while the longest is under 1,000 ft, then miles to one decimal (meters under 1,000 m, then km).
+
 ## 2026-12-09 (curb-follow)
 - **Follow** (🚶, under the locate button): tracks your location at zoom 17 and shows the card for the intersection you're at (within about 70 ft), else the street you're on, keeping the map clear of the card.
 - The intersection card is shorter: the counts sit beside the corner drawing, and what daylighting means is folded under "About daylighting".
