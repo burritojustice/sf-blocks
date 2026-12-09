@@ -1235,9 +1235,19 @@ function aLead0(r, per, kind, mode) {
   const noun = count ? AK_NOUN[kind] : mode === 'area' ? thing : kind === 'driveways' ? 'driveway curb cuts' : `${thing} along the curb`;
   const x = cv ? me / cv : 1;
   if (per === 'total') {
-    const share = cv ? Math.round(me / cv * 100) : 0;
-    let out = `${name} has ${aFmtPer(me, mode, per)} ${count ? noun : 'of ' + noun}${rank ? ', ' + rank : ''}: ${share < 1 ? 'under 1' : share}% of the city's ${aFmtLike(cv, me, mode)}.`;
-    if (kind === 'all') { const t2 = aVal(r, mode, 'all') || 1, pc = g => Math.round(aGroupVal(r, g, mode) / t2 * 100); out += ` ${pc('free')}% of it is free, ${pc('permit')}% permit, ${pc('paid')}% metered.` + aDrive(r, mode, per); }
+    // the total in the area's own terms first (its land, its curb), then against the city, then the mix of kinds
+    // beside the city's mix
+    const share = cv ? Math.round(me / cv * 100) : 0, city = `${share < 1 ? 'under 1' : share}% of the city's ${aFmtLike(cv, me, mode)}`;
+    const amt = aFmtPer(me, mode, per), what = count ? noun : 'of ' + noun, rk = rank ? ` ${rank.replace(/^./, c => c.toUpperCase())}.` : '';
+    const land = aFmtLike(r.land_m2, me, 'area'), curb = r.curb_m ? aFmt(r.curb_m, 'len') : '', pct = (a, b) => b ? (a / b * 100 < 1 ? 'under 1' : (a / b * 100).toFixed(a / b < 0.1 ? 1 : 0)) + '%' : '';
+    let out = mode === 'area' && r.land_m2 ? `${name} covers ${land}; ${amt} of it (${pct(me, r.land_m2)}) is ${noun}, ${city}.`
+      : mode === 'len' && curb ? `${name} has ${amt} ${kind === 'driveways' ? what : 'of ' + thing} along its ${curb} of curb (${pct(me, r.curb_m)}), ${city}.`
+      : `${name} (${land}) has ${amt} ${what}, ${city}.`;
+    out += rk;
+    if (kind === 'all') {
+      const mix = o => { const t2 = aVal(o, mode, 'all') || 1; return g => Math.round(aGroupVal(o, g, mode) / t2 * 100); }, a = mix(r), c = mix(aCity);
+      out += ` Of ${count ? 'those' : 'that'}, ${a('free')}% is free, ${a('permit')}% permit and ${a('paid')}% metered; citywide it's ${c('free')}%, ${c('permit')}% and ${c('paid')}%.` + aDrive(r, mode, per);
+    }
     return out;
   }
   if (per === 'land') { const T = thing.replace(/^./, c => c.toUpperCase()); return `${T} ${/s$/.test(thing) ? 'take' : 'takes'} ${aFmtPer(me, mode, per)} of ${aPoss(name)} land, ${aX(x)} the city average of ${aFmtPer(cv, mode, per)}.${Rank} That's ${fmtArea(aVal(r, 'area', kind))}, at 8 ft wide.${kind === 'all' ? aDrive(r, 'area', 'land') : ''}`; }

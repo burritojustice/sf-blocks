@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-local-context)
+- Area totals start from the area itself: its land for footprint ("Japantown covers 77 acres; 3.1 acres of it (4.0%) is on-street parking"), its curb for length ("3.1 mi of on-street parking along its 5.7 mi of curb (56%)"), its size for spaces. Then the share of the city, and the mix of kinds beside the city's ("citywide it's 61%, 30% and 8%").
+
 ## 2026-12-08 (curb-pan-area)
 - Picking an area pans it to the middle of the open part of the map at the same zoom, so the next area is a tap away.
 - On phones, the area card's Per home / Per person / Total line moves to the bottom, and the card says "scroll for more" while there's more below.
