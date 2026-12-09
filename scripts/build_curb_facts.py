@@ -303,6 +303,15 @@ def write_nodes(out, Z, pulled):
     CLEAR kinds fill 80% of its first 10 ft of straight curb (see CURVE_FT). Also the curb within NEAR_M of the
     corner, by kind."""
     raw = json.load(open(os.path.join(ROOT, 'data', 'streets.json')))
+    # continental crosswalks (DataSF g9zy-srvv, by intersection CNN): the install year, else 1
+    cont = {}
+    cpath = os.path.join(ROOT, 'data', 'tiles', 'continental_crosswalks.geojson')
+    if os.path.exists(cpath):
+        for f in json.load(open(cpath))['features']:
+            pr = f['properties']
+            if str(pr.get('continental', 'YES')).upper() == 'YES' and pr.get('cnn'):
+                y = str(pr.get('yr_install') or '')
+                cont[str(pr['cnn'])] = int(y) if y.isdigit() else 1
     S, F = raw['strings'], {f: i for i, f in enumerate(raw['seg_fields'])}
     sv = lambda r, f: S[r[F[f]]] if isinstance(r[F[f]], int) else (r[F[f]] or '')
     segs = {}
@@ -392,6 +401,9 @@ def write_nodes(out, Z, pulled):
                 names.append(segs[c]['name'])
         nodes[str(node)] = {'ll': [round(n0[0] / KX, 5), round(n0[1] / KY, 5)], 'name': names, 'legs': out_legs, 'a': appr, 'dl': dl, 'pd': pd, 'xw': xw,
                             'k': {k: [round(v[0]), round(v[1], 1)] for k, v in sorted(near.items(), key=lambda kv: -kv[1][0]) if v[0] >= 0.5}}
+        if str(node) in cont:
+            nodes[str(node)]['cc'] = cont[str(node)]
+            tot['cc'] += 1
         tot['nodes'] += 1
         tot['appr'] += appr
         tot['dl'] += dl

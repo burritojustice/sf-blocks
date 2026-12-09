@@ -140,6 +140,9 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .ntbl { border-collapse: collapse; font-size: 12.5px; line-height: 1.45; white-space: nowrap; } .ntbl td { padding: 0 0 0 6px; } .ntbl td:first-child { padding-left: 0; }
 .ntbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; } .nsm { font-size: 11px; }
 body.following #pin .hint { display: none; }
+.nkey { align-self: start; margin-top: 2px; display: flex; flex-direction: column; font-size: 11px; color: #6b7280; line-height: 1.5; } .nkey b { display: inline-block; width: 16px; text-align: center; margin-right: 3px; font-weight: 600; }
+.nkey .kt { height: 4px; background: #495057; border-radius: 2px; vertical-align: middle; width: 14px; margin-right: 5px; } .nkey .kp { color: #e8590c; } .nkey .kx { color: #c92a2a; }
+.ncc { font-size: 12.5px; margin-top: 4px; }
 .ninfo summary { cursor: pointer; font-size: 12px; color: #6b7280; } .ninfo summary::marker { font-size: 10px; }
 .amenus { display: flex; gap: 6px; margin: 6px 0 2px; } .amenus select { flex: 1 1 0; min-width: 0; font: inherit; font-size: 13px; padding: 3px 4px; }
 .atools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; } .atools .akind { font: inherit; font-size: 12.5px; padding: 2px 4px; max-width: 150px; }
@@ -203,8 +206,9 @@ details.about[open] .tri { transform: rotate(90deg); }
 .ul { white-space: nowrap; text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 @media (max-width: 600px) {
   .panel { width: auto; right: 12px; max-height: 55%; display: flex; flex-direction: column; overflow: hidden; }
-  .panel .pbody { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-  .panel #leg { overflow: auto; min-height: 60px; flex: 0 1 auto; }
+  /* the whole body scrolls, so opened Map controls and About can be read to the end */
+  .panel .pbody { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
+  .panel #leg { flex: none; }
   .panel .pbody > :not(#leg) { flex: none; }
 }
 </style>
@@ -252,6 +256,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <span class="muted">Map</span>
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street lines</button>
+    <button id="nodes-on" aria-pressed="false" title="Intersections from zoom 13, colored by daylighting: red none, orange some or partly, green every approach; a dark ring has continental crosswalks">Intersections</button>
     <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
   <div class="row" id="chg-row" hidden>
@@ -406,9 +411,10 @@ const FT = 3.28084;
 const num = v => Math.round(v).toLocaleString();
 const fmtZone = m => units === 'metric' ? num(m) + ' m' : num(m * FT) + ' ft';
 const fmtStreet = m => units === 'metric' ? num(m) + ' m' : `${num(m * FT)} ft (${num(m * FT / 3)} yd)`;
-// the folded strip's lengths, short: 470’ / 0.4mi, 140m / 1.2km (no space, one decimal at most)
-const fmtShort = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(5, Math.round(m / 5) * 5) + 'm')
-  : (m * FT >= 1000 ? (m / 1609.344).toFixed(1) + 'mi' : Math.max(10, Math.round(m * FT / 10) * 10) + '’');
+// the folded strip's lengths, short and all in one unit, picked by the longest (big): feet (to the nearest 10)
+// until it reaches 10,000 ft, then miles to one decimal; meters until 3 km, then km
+const fmtShort = (m, big = m) => units === 'metric' ? (big >= 3000 ? (m / 1000).toFixed(1) + 'km' : Math.max(5, Math.round(m / 5) * 5).toLocaleString() + 'm')
+  : (big * FT >= 10000 ? Math.max(0.1, m / 1609.344).toFixed(1) + 'mi' : Math.max(10, Math.round(m * FT / 10) * 10).toLocaleString() + '’');
 const fmtTotal = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : num(m) + ' m') : (m * FT >= 528 ? (m / 1609.344).toFixed(2) + ' mi' : num(m * FT) + ' ft');
 const lenOf = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
 
@@ -981,7 +987,8 @@ function legend() {
   const shown = segs.reduce((a, x) => a + x[0], 0);
   $('strip').innerHTML = shown ? segs.map(([L, c, l]) => `<i style="width:${(L / shown * 100).toFixed(2)}%;background:${c}" title="${esc(l)} ${pct(L / total * 100)}"></i>`).join('') : '';
   // each wide segment: its emoji, with the curb length in view under it
-  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L)}</small>` : ''}</span>`).join('') : '';
+  const big = Math.max(0, ...segs.filter(([L]) => L / shown >= STRIP_EMOJI_MIN).map(([L]) => L));
+  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L, big)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   legendKinds = rows.map(k => k[0]);   // what pickKind picks among: the kinds in view, live or saved
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
@@ -1566,12 +1573,12 @@ function needNodes() {
   return nodesP ||= fetch(BASE + 'data/curbs/facts_nodes.json').then(r => r.ok ? r.json() : null).then(j => {
     if (!j) return null;
     nodeFacts = j;
-    map.getSource('nodes')?.setData({ type: 'FeatureCollection', features: Object.entries(j.nodes).map(([c, n]) => ({ type: 'Feature', properties: { cnn: c }, geometry: { type: 'Point', coordinates: n.ll } })) });
+    map.getSource('nodes')?.setData({ type: 'FeatureCollection', features: Object.entries(j.nodes).map(([c, n]) => ({ type: 'Feature', properties: { cnn: c, st: !n.a ? '' : n.dl === n.a ? 'full' : n.dl || n.pd ? 'part' : 'none', cc: !!n.cc }, geometry: { type: 'Point', coordinates: n.ll } })) });
     return j;
   }).catch(() => null);
 }
 function nodeAt(e) {
-  if (!nodeFacts || map.getZoom() < NODE_ZOOM || !map.getLayer('nodes-hit')) return null;
+  if (!nodeFacts || map.getZoom() < ($('nodes-on')?.getAttribute('aria-pressed') === 'true' ? 13 : NODE_ZOOM) || !map.getLayer('nodes-hit')) return null;
   return map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ['nodes-hit'] })[0]?.properties.cnn || null;
 }
 const kindCol = k => k === 'permit' ? PERMIT_COLOR : KINDS.find(x => x[0] === k)?.[2] || '#ced4da';
@@ -1605,8 +1612,10 @@ function nodeHTML(cnn) {
     row('Bus', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), dw ? `${dw}` : '') +
     row('Loading', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - dw)} sp`) +
     `</table><div class="muted nsm">within ${nearFt} of the corner</div>`;
-  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div></div>` +
-    `<details class="ninfo"><summary>About daylighting</summary><div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly (◐), ✕ where parking reaches the corner. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details>`;
+  const cc = n.cc ? `<div class="ncc">🦓 Continental crosswalks${n.cc > 1 ? ` · ${n.cc}` : ''}</div>` : '';
+  const key = `<div class="nkey"><span><b class="kt"></b>approach</span><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parked to corner</span></div>`;
+  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div>${key}` +
+    `<details class="ninfo"><summary>About daylighting (AB 413)</summary><div class="muted asm">No parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details></div>${cc}`;
 }
 // --- Follow -----------------------------------------------------------------------------------------------
 // While on: the map tracks you (MapLibre's locate, kept clear of the card with camera padding) and the card shows
@@ -1647,6 +1656,7 @@ function followAt(ll) {
   followPin = pick; setPin(pick);
   requestAnimationFrame(() => { const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect(); map.setPadding({ top: 0, left: 0, right: 0, bottom: pr ? Math.max(0, innerHeight - pr.top) : 0 }); });
 }
+const NOHOVER = matchMedia('(hover: none)').matches;
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
 // "scroll for more" while the card has more below
 function pinMore() { const p = $('pin'); $('pin-more').hidden = p.hidden || p.scrollHeight - p.scrollTop - p.clientHeight < 8; }
@@ -1856,7 +1866,11 @@ function refreshPopup() {
     // intersections (data/curbs/facts_nodes.json, read at NODE_ZOOM): an invisible target, and a ring on the one
     // hovered or pinned
     map.addSource('nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: NODE_ZOOM, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
+    map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: 13, layout: { visibility: 'none' }, paint: {
+      'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
+      'circle-stroke-color': ['case', ['get', 'cc'], '#1b1f27', '#fff'], 'circle-stroke-width': ['case', ['get', 'cc'], 2, 1], 'circle-opacity': 0.9 } });
+    map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
     map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'node-hl', type: 'circle', source: 'node-hl', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 26], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#1b1f27', 'circle-stroke-width': 2 } });
     map.on('zoomend', () => { if (map.getZoom() >= NODE_ZOOM) needNodes(); });
@@ -1972,6 +1986,9 @@ function refreshPopup() {
     });
     $('pin').querySelector('.x').onclick = () => setPin(null);
     map.on('mousemove', e => {
+      // touch screens: a tap pins the card; a hover popup there sits on the map, takes no taps, and its taps
+      // fell through to the map and unpinned
+      if (NOHOVER) return;
       const z = map.getZoom() >= HOVER_ZOOM && map.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['curbs'] })[0];
       const hf = ['==', ['get', 'id'], z ? z.properties.id : ''];
       map.setFilter('curbs-hover', hf); map.setFilter('curbs-hover-case', hf);
@@ -2014,6 +2031,7 @@ function refreshPopup() {
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
     $('fold-sum').onclick = () => $('fold').click();
+    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); map.setLayoutProperty('nodes-dot', 'visibility', on ? 'visible' : 'none'); };
     $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
     $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
     $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();
