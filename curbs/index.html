@@ -286,11 +286,13 @@ details.about[open] .tri { transform: rotate(90deg); }
     <li>Curbs from SFMTA's Digital Curb API, colored by the main rule on a weekday at noon.</li>
     <li><b>Saved curbs</b> from the weekly pull draw from zoom 15.5, from tiles. Counts in view and street stats come from the pull's facts by street side, at any zoom.</li>
     <li><b>Live curbs</b>: the ⟳ Live curbs button (from zoom 17, 16.5 on a phone) loads them from SFMTA as you move, and flags any that differ from the saved pull.</li>
-    <li>Hover or tap a curb for its rules and when SFMTA last updated it (from zoom 16), or a street for its stats (from zoom 14). Click one to pin it; the link keeps it.</li>
-    <li>Side streets draw from zoom 12, main streets at every zoom. RPP areas show below zoom 13, RPP blocks from 13; one letter per area to zoom 15, then one per block, in circles from 17.</li>
-    <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or the area parking takes (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
+    <li>Hover or tap a curb for its rules and its changes in our pulls (from zoom 16), a street for its stats (from zoom 13), or an intersection for its daylighting (AB 413, from zoom 15). Click one to pin it; the link keeps it.</li>
+    <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 15, then one per block (with Blocks off).</li>
+    <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or footprint (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
     <li>Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each curb inside the map view; curb with no zone isn't counted.</li>
-    <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri. More in the <a href="https://github.com/burritojustice/sf-blocks/tree/main/curbs">README</a>.</li>
+    <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</li>
+    <li>How it works: the <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/README.md" target="_blank" rel="noopener">README</a>. What we've learned about SFMTA's data, and its problems: <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/DATA-NOTES.md" target="_blank" rel="noopener">data notes</a>.</li>
+    <li>Map made by <a href="https://github.com/burritojustice" target="_blank" rel="noopener">Burrito Justice</a>. Code and data: <a href="https://github.com/burritojustice/sf-blocks" target="_blank" rel="noopener">burritojustice/sf-blocks</a>.</li>
   </ul></details>
   </div>
 </div>
@@ -991,7 +993,7 @@ function legend() {
 let lastZ = null, noteUntil = 0, noteTimer = null;
 function zoomLine(z) {
   const on = id => $(id)?.getAttribute('aria-pressed') === 'true';
-  if (byArea && z < AREA_MAX_ZOOM) return `${aDef()[2]}: ${aPerName().replace(/^./, c => c.toLowerCase())} · curbs from zoom ${AREA_MAX_ZOOM}`;
+  if (byArea && z < AREA_MAX_ZOOM) return `${aShowing()} · curbs from zoom ${AREA_MAX_ZOOM}`;
   if (z < TOP_MIN_ZOOM) return `${on('rpp-areas') && !byArea ? 'Residential permit (RPP) areas · ' : ''}curbs by street from zoom ${TOP_MIN_ZOOM}`.replace(/^c/, 'C');
   if (z < TOP_SIDES_ZOOM) return `Streets in their most common curb · each side from zoom ${TOP_SIDES_ZOOM}`;
   if (z < TILE_MIN) return `Each side in its most common curb · painted curbs from zoom ${TILE_MIN}`;
@@ -1000,9 +1002,19 @@ function zoomLine(z) {
 // the bar shows when what it says changes, then fades after ZOOM_SHOW ms
 const ZOOM_SHOW = 4000; let zoomFade = null;
 function zoomSay(t, ms = ZOOM_SHOW) {
-  const el = $('zoomin'); if (el.textContent === t && el.classList.contains('fade')) return;
+  const el = $('zoomin'); if (el.textContent === t && el.classList.contains('fade') && ms !== Infinity) return;
   if (el.textContent !== t) el.textContent = t;
-  el.classList.remove('fade'); clearTimeout(zoomFade); zoomFade = setTimeout(() => el.classList.add('fade'), ms);
+  el.classList.remove('fade'); clearTimeout(zoomFade); if (ms !== Infinity) zoomFade = setTimeout(() => el.classList.add('fade'), ms);
+}
+// what the area colors show: "Showing driveway curb cuts by ZIP code", "Showing the footprint of permit parking
+// per person, by supervisor district"
+const AK_SAY = { all: 'on-street parking', free: 'free parking', permit: 'permit parking', paid: 'metered parking', other: 'accessible and motorcycle parking', driveways: 'driveway curb cuts', no_parking: 'no-parking curb' };
+function aShowing() {
+  const k = aKind, m = aModeNow(), what = AK_SAY[k];
+  const set = aDef()[2].replace(/s$/, '').replace(/^(Analysis|Supervisor|Census)/, w => w.toLowerCase());
+  if (aPer === 'land') return `Showing ${what} as a share of land, by ${set}`;
+  const thing = m === 'sp' ? (k === 'driveways' ? what : `${what} spaces`) : m === 'len' ? `the length of ${what}` : `the footprint of ${what}`;
+  return aPer === 'total' ? `Showing ${thing} by ${set}` : `Showing ${thing} per ${aPer}, by ${set}`;
 }
 function zoomNote(msg, ms = 3500) {
   noteUntil = Date.now() + ms; $('zoomin').hidden = false; zoomSay(msg, ms);
@@ -1023,7 +1035,10 @@ function status() {
   $('zoomin').hidden = z >= MIN_ZOOM && Date.now() > noteUntil;   // a note (zoomNote) shows at any zoom
   $('live-btn').disabled = z < MIN_ZOOM;
   if (z < MIN_ZOOM || !liveOn) $('live-note').textContent = z < MIN_ZOOM ? `from zoom ${MIN_ZOOM}` : facts?.pulled ? `saved: ${facts.pulled}` : '';   // live: diffNow says how many differ
-  if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z));
+  // By areas: the bar says what the colors show and stays up (on phones the folded panel says it instead)
+  const areaBar = byArea && z < AREA_MAX_ZOOM;
+  if (z < MIN_ZOOM && Date.now() > noteUntil) zoomSay(zoomLine(z), areaBar ? Infinity : ZOOM_SHOW);
+  if (PHONE && areaBar && Date.now() > noteUntil) $('zoomin').hidden = true;
   // By area: crossing zoom 15 hands the map from the areas to the curbs, and back
   if (byArea && lastZ != null && (lastZ < AREA_MAX_ZOOM) !== (z < AREA_MAX_ZOOM)) {
     const an = areaAtCenter();
