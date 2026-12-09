@@ -1,1 +1,0 @@
-- Curb facts: daylighting counts the first 10 ft of straight curb (the corner's curve is the rest of AB 413's 20 ft), so corners with SFMTA's usual 13-20 ft of red count.
