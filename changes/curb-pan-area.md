@@ -1,0 +1,1 @@
+- Curbs page: picked areas pan into view at the same zoom, and phone area cards put the ratio line last with a "scroll for more" hint.

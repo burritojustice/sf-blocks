@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-pan-area)
+- Picking an area pans it to the middle of the open part of the map at the same zoom, so the next area is a tap away.
+- On phones, the area card's Per home / Per person / Total line moves to the bottom, and the card says "scroll for more" while there's more below.
+
 ## 2026-12-08 (curb-mobile-2)
 - Pinned area card on phones: Per home…, Spaces… and the kind are menus on one row; the sentence sits beside the pie; no spread bar.
 - Picking an area (on the map or in the list) fits it in full, clear of the panel and the card.
