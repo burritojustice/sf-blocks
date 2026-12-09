@@ -412,9 +412,10 @@ const num = v => Math.round(v).toLocaleString();
 const fmtZone = m => units === 'metric' ? num(m) + ' m' : num(m * FT) + ' ft';
 const fmtStreet = m => units === 'metric' ? num(m) + ' m' : `${num(m * FT)} ft (${num(m * FT / 3)} yd)`;
 // the folded strip's lengths, short and all in one unit, picked by the longest (big): feet (to the nearest 10)
-// until it reaches 10,000 ft, then miles to one decimal; meters until 3 km, then km
-const fmtShort = (m, big = m) => units === 'metric' ? (big >= 3000 ? (m / 1000).toFixed(1) + 'km' : Math.max(5, Math.round(m / 5) * 5).toLocaleString() + 'm')
-  : (big * FT >= 10000 ? Math.max(0.1, m / 1609.344).toFixed(1) + 'mi' : Math.max(10, Math.round(m * FT / 10) * 10).toLocaleString() + '’');
+// while it's under 1,000 ft, else miles to one decimal ("<0.1" under 0.05 mi: rare, since only kinds with 8% of
+// the strip get a number); meters under 1,000 m, else km
+const fmtShort = (m, big = m) => units === 'metric' ? (big >= 1000 ? (m < 50 ? '<0.1' : (m / 1000).toFixed(1)) + 'km' : Math.max(5, Math.round(m / 5) * 5).toLocaleString() + 'm')
+  : (big * FT >= 1000 ? (m < 80.4672 ? '<0.1' : (m / 1609.344).toFixed(1)) + 'mi' : Math.max(10, Math.round(m * FT / 10) * 10).toLocaleString() + '’');
 const fmtTotal = m => units === 'metric' ? (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : num(m) + ' m') : (m * FT >= 528 ? (m / 1609.344).toFixed(2) + ' mi' : num(m * FT) + ' ft');
 const lenOf = c => c.slice(1).reduce((a, p, i) => a + Math.hypot((p[0] - c[i][0]) * KX, (p[1] - c[i][1]) * KY), 0);
 
@@ -1621,20 +1622,29 @@ function nodeHTML(cnn) {
 // While on: the map tracks you (MapLibre's locate, kept clear of the card with camera padding) and the card shows
 // the intersection within FOLLOW_NODE_M, else the street within FOLLOW_ST_M; a little stickiness keeps it from
 // flipping at block ends.
-let following = false, followPin = null;
+// followCam: the map moves with you; a drag stops it until 🚶 is tapped again
+let following = false, followPin = null, followCam = true, followLL = null;
 const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
 function setFollow(on, geo) {
-  following = on; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
+  following = on; followCam = true; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
   if (on) {
     needNodes();
+    if (followLL) followAt(followLL, true);
     if (geo._watchState !== 'ACTIVE_LOCK' && geo._watchState !== 'BACKGROUND') geo.trigger();
     zoomNote('Following: the card shows the street or intersection you\'re at', 4000);
-  } else { followPin = null; map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); }
+  } else { followPin = null; map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
 }
-function followAt(ll) {
+// our own camera: MapLibre's locate button lets go of the map at any move it didn't make (setPadding, the
+// zoom to 17), after which only the dot moved. So while following, the camera is ours.
+function followCamera(ll) {
+  if (!following || !followCam) return;
+  const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect();
+  const bottom = pr && PHONE ? Math.max(0, innerHeight - pr.top) : 0;
+  map.easeTo({ center: ll, zoom: map.getZoom() < 16.5 ? 17 : map.getZoom(), padding: { top: 0, left: 0, right: 0, bottom }, duration: 600 });
+}
+function followAt(ll, recenter) {
+  followLL = ll;
   if (!nodeFacts) { needNodes().then(f => f && following && followAt(ll)); }
-  // close enough to see the curbs (after MapLibre's own move to you, which zooms by the accuracy)
-  if (map.getZoom() < 16.5) setTimeout(() => { if (following && map.getZoom() < 16.5) map.easeTo({ center: ll, zoom: 17, duration: 600 }); }, 1200);
   const m = p => [p[0] * Math.cos(ll[1] * Math.PI / 180) * 111320, p[1] * 110540], me = m(ll);
   const dist = p => { const q = m(p); return Math.hypot(q[0] - me[0], q[1] - me[1]); };
   const segD = (a, b) => { const A = m(a), B = m(b), dx = B[0] - A[0], dy = B[1] - A[1], t = Math.max(0, Math.min(1, ((me[0] - A[0]) * dx + (me[1] - A[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(A[0] + t * dx - me[0], A[1] + t * dy - me[1]); };
@@ -1652,9 +1662,8 @@ function followAt(ll) {
     if (cur) { let d = Infinity; for (let i = 1; i < cur.ll.length; i++) d = Math.min(d, segD(cur.ll[i - 1], cur.ll[i])); if (d < best[0] + 4) best = [d, cur.cnn]; }
     if (best && best[0] <= FOLLOW_ST_M) pick = { cnn: best[1] };
   }
-  if (!pick || (pick.node && pick.node === followPin?.node) || (pick.cnn != null && pick.cnn === followPin?.cnn)) return;
-  followPin = pick; setPin(pick);
-  requestAnimationFrame(() => { const pr = $('pin').hidden ? null : $('pin').getBoundingClientRect(); map.setPadding({ top: 0, left: 0, right: 0, bottom: pr ? Math.max(0, innerHeight - pr.top) : 0 }); });
+  if (pick && !((pick.node && pick.node === followPin?.node) || (pick.cnn != null && pick.cnn === followPin?.cnn))) { followPin = pick; setPin(pick); }
+  requestAnimationFrame(() => followCamera(ll));
 }
 const NOHOVER = matchMedia('(hover: none)').matches;
 const OUR_SOURCES = new Set(['changes', 'streets', 'rpp-areas', 'rpp-blocks', 'tops', 'saved', 'diff', 'curbs', 'areas']);
@@ -1823,7 +1832,8 @@ function refreshPopup() {
   // Follow: tracks your location and shows the card for the intersection you're at, else the street you're on
   map.addControl({ onAdd() { const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group';
     d.innerHTML = '<button type="button" id="follow-btn" aria-pressed="false" title="Follow: show the card for the street or intersection you\'re at" style="font-size:16px">🚶</button>';
-    d.firstChild.onclick = () => setFollow(!following, geo); return d; }, onRemove() {} }, 'top-right');
+    d.firstChild.onclick = () => following && !followCam ? (followCam = true, followLL && followCamera(followLL), zoomNote('Following again', 2000)) : setFollow(!following, geo); return d; }, onRemove() {} }, 'top-right');
+  map.on('dragstart', e => { if (following && followCam && e.originalEvent) { followCam = false; zoomNote('Map left alone; tap 🚶 to follow again', 4000); } });
   geo.on('geolocate', e => { if (following) followAt([e.coords.longitude, e.coords.latitude]); });
   geo.on('trackuserlocationend', () => { if (following && geo._watchState === 'OFF') setFollow(false, geo); });
   pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
