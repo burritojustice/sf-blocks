@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-09 (curb-infobar-short)
+- The areas bar is shorter: "Driveway curb cuts by ZIP code", "Footprint of permit parking per person, by supervisor district" (no "Showing the", no "curbs from zoom 15"; the note at zoom 15 still says when curbs take over).
+
 ## 2026-12-09 (curb-area-infobar)
 - By areas: the bar at the top says what the colors show and stays up below zoom 15: "Showing driveway curb cuts by ZIP code", "Showing the footprint of permit parking per person, by supervisor district". On phones the folded panel says it instead.
 
