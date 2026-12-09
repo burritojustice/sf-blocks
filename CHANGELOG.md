@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.10
+- Curbs page: shorter areas bar ("Driveway curb cuts by ZIP code").
+
 ## 2026.12.09.9
 - Curbs page: About links the README and data notes, and credits the map.
 - Curbs page: a lasting "Showing … by …" bar while areas show.
