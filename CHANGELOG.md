@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.5
+- Curbs page: folded panel with Streets | Areas beside the title and, for areas, what's shown (a line on phones, menus on computers) above the key.
+
 ## 2026.12.09.4
 - Curbs page: area totals in the area's own terms (land, curb) and the mix of kinds against the city's.
 
