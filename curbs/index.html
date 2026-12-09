@@ -993,7 +993,7 @@ function legend() {
 let lastZ = null, noteUntil = 0, noteTimer = null;
 function zoomLine(z) {
   const on = id => $(id)?.getAttribute('aria-pressed') === 'true';
-  if (byArea && z < AREA_MAX_ZOOM) return `${aShowing()} · curbs from zoom ${AREA_MAX_ZOOM}`;
+  if (byArea && z < AREA_MAX_ZOOM) return aShowing();
   if (z < TOP_MIN_ZOOM) return `${on('rpp-areas') && !byArea ? 'Residential permit (RPP) areas · ' : ''}curbs by street from zoom ${TOP_MIN_ZOOM}`.replace(/^c/, 'C');
   if (z < TOP_SIDES_ZOOM) return `Streets in their most common curb · each side from zoom ${TOP_SIDES_ZOOM}`;
   if (z < TILE_MIN) return `Each side in its most common curb · painted curbs from zoom ${TILE_MIN}`;
@@ -1006,15 +1006,16 @@ function zoomSay(t, ms = ZOOM_SHOW) {
   if (el.textContent !== t) el.textContent = t;
   el.classList.remove('fade'); clearTimeout(zoomFade); if (ms !== Infinity) zoomFade = setTimeout(() => el.classList.add('fade'), ms);
 }
-// what the area colors show: "Showing driveway curb cuts by ZIP code", "Showing the footprint of permit parking
-// per person, by supervisor district"
+// what the area colors show: "Driveway curb cuts by ZIP code", "Footprint of permit parking per person, by
+// supervisor district"
 const AK_SAY = { all: 'on-street parking', free: 'free parking', permit: 'permit parking', paid: 'metered parking', other: 'accessible and motorcycle parking', driveways: 'driveway curb cuts', no_parking: 'no-parking curb' };
 function aShowing() {
   const k = aKind, m = aModeNow(), what = AK_SAY[k];
   const set = aDef()[2].replace(/s$/, '').replace(/^(Analysis|Supervisor|Census)/, w => w.toLowerCase());
-  if (aPer === 'land') return `Showing ${what} as a share of land, by ${set}`;
-  const thing = m === 'sp' ? (k === 'driveways' ? what : `${what} spaces`) : m === 'len' ? `the length of ${what}` : `the footprint of ${what}`;
-  return aPer === 'total' ? `Showing ${thing} by ${set}` : `Showing ${thing} per ${aPer}, by ${set}`;
+  const up = t => t.replace(/^./, c => c.toUpperCase());
+  if (aPer === 'land') return up(`${what} as a share of land, by ${set}`);
+  const thing = m === 'sp' ? (k === 'driveways' ? what : `${what} spaces`) : m === 'len' ? `length of ${what}` : `footprint of ${what}`;
+  return up(aPer === 'total' ? `${thing} by ${set}` : `${thing} per ${aPer}, by ${set}`);
 }
 function zoomNote(msg, ms = 3500) {
   noteUntil = Date.now() + ms; $('zoomin').hidden = false; zoomSay(msg, ms);
