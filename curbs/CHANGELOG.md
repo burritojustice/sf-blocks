@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-08 (curb-note-fix)
+- Notes in the zoom bar (hard curblines on, switching from areas to curbs) now show at zoom 17 and in; the bar used to hide itself there.
+
 ## 2026-12-08 (curb-hardlines-toast)
 - When the hard curblines come on at zoom 18, the bar says so and that they can be turned off in Map controls.
 - The SFMTA 2016 and SFCTA 2026 buttons show their colors (black and magenta dots).
