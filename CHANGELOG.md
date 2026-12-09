@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.4
+- Curbs page: area totals in the area's own terms (land, curb) and the mix of kinds against the city's.
+
 ## 2026.12.09.3
 - Curbs page: picked areas pan into view at the same zoom, and phone area cards put the ratio line last with a "scroll for more" hint.
 
