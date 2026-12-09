@@ -1548,7 +1548,7 @@ function nodeAt(e) {
 const kindCol = k => k === 'permit' ? PERMIT_COLOR : KINDS.find(x => x[0] === k)?.[2] || '#ced4da';
 const titleSt = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 // a small drawing of the corner: each street going out, and at its start the curb on each side in the color of the
-// kind filling its first 20 ft; approach sides thick, with a ✕ where parking reaches the crosswalk
+// kind filling its first 10 ft of straight curb; approach sides thick, with a ✕ where parking reaches the crosswalk
 function nodeSVG(n) {
   const R = 46, out = [`<circle r="5" fill="#fff" stroke="#8a919c"/>`];
   for (const [b, L, Rt] of n.legs) {
@@ -1569,7 +1569,7 @@ function nodeHTML(cnn) {
   const T = nodeFacts.totals || {}, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
   const day = n.a ? `<b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl ? '#e8590c' : '#c92a2a'}">Daylighted: ${n.dl} of ${n.a} approaches</b>` : `<span class="muted">No approaches with curb data</span>`;
   const nearFt = units === 'metric' ? '30 m' : '100 ft';
-  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div class="ntop">${nodeSVG(n)}<div>${day}<div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 20 ft from the corner.</div></div></div>` +
+  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div class="ntop">${nodeSVG(n)}<div>${day}<div class="muted asm">AB 413: no parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb; the corner's curve covers the rest of the 20 ft.</div></div></div>` +
     `<div class="muted asm" style="margin-top:4px">Within ${nearFt} of the corner</div><table class="atbl ntbl">` +
     row('Red: no parking', len(['red']), kindCol('red')) + row('Crosswalk', len(['crosswalk']), kindCol('crosswalk'), n.xw ? `${n.xw} zone${n.xw > 1 ? 's' : ''}` : '') +
     row('Bus zone', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), k.driveway?.[1] ? `${Math.round(k.driveway[1])} cut${Math.round(k.driveway[1]) === 1 ? '' : 's'}` : '') +

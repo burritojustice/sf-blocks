@@ -281,7 +281,12 @@ def build(zones, P, st, idx, blocks):
 
 # --- intersections ------------------------------------------------------------------------------------------
 DAYLIT_FT = 20                       # AB 413: no parking within 20 ft of the approach side of a crosswalk
-DAYLIT_M = DAYLIT_FT * 0.3048
+# SFMTA's zones start where the straight curb starts, after the corner's curve. The 20 ft run from the crosswalk
+# (at the line of the property edge), and a corner's curve takes up about 10 ft of it, so what's left to keep
+# clear is about the first 10 ft of straight curb. SFMTA's own daylighting paints about that much: red of
+# 13-20 ft at the corners we checked (Pine & Larkin, Sutter & Franklin, Polk & Eddy).
+CURVE_FT = 10
+DAYLIT_M = (DAYLIT_FT - CURVE_FT) * 0.3048
 CLEAR = {'red', 'crosswalk', 'bus', 'driveway'}   # curb kinds that keep that 20 ft clear of parked cars
 NEAR_M = 30                          # "at the corner": curb within this far of the intersection, along each street
 FIRST_M = 25                         # a side's curb has to start this close to count as reaching the corner
@@ -290,9 +295,10 @@ FIRST_M = 25                         # a side's curb has to start this close to 
 def write_nodes(out, Z, pulled):
     """facts_nodes.json: each intersection (two or more street names meeting, freeways and ramps left out) with
     its legs and, for each leg, the curb nearest the corner on each side: the kind that fills most of the first
-    20 ft and whether that's the approach side (two-way: the right of traffic coming in, which is the left
+    10 ft and whether that's the approach side (two-way: the right of traffic coming in, which is the left
     looking out from the corner; one-way toward the corner: both; away: neither). An approach is daylighted when
-    CLEAR kinds fill 80% of its first 20 ft. Also the curb within NEAR_M of the corner, by kind."""
+    CLEAR kinds fill 80% of its first 10 ft of straight curb (see CURVE_FT). Also the curb within NEAR_M of the
+    corner, by kind."""
     raw = json.load(open(os.path.join(ROOT, 'data', 'streets.json')))
     S, F = raw['strings'], {f: i for i, f in enumerate(raw['seg_fields'])}
     sv = lambda r, f: S[r[F[f]]] if isinstance(r[F[f]], int) else (r[F[f]] or '')
@@ -390,7 +396,7 @@ def write_nodes(out, Z, pulled):
             tot['red'] += 1
     meta = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'),
             'note': (f"intersections: ll; name (streets); legs: [bearing out from the corner, left side, right side], each side [kind filling most "
-                     f"of the first {DAYLIT_FT} ft of curb from the corner, 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it)]; "
+                     f"of the first {DAYLIT_FT - CURVE_FT} ft of straight curb (the corner's curve is the rest of the {DAYLIT_FT} ft), 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it)]; "
                      f"a: approaches; dl: daylighted approaches; xw: crosswalk zones within {NEAR_M} m; k: kind -> [m, spaces] within {NEAR_M} m"),
             'totals': dict(tot)}
     with open(os.path.join(out, 'facts_nodes.json'), 'w') as f:
