@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.09.3
+- Curbs page: picked areas pan into view at the same zoom, and phone area cards put the ratio line last with a "scroll for more" hint.
+
 ## 2026.12.09.2
 - Curbs page: phone area cards with menus and the sentence beside the pie, areas fit in full when picked, a Streets | Areas switch and color key in the folded panel, and length wording and rounding.
 
