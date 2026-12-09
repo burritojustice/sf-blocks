@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-09 (curb-partial-daylight)
+- Intersections: shorter red at a corner (3 ft or more of the first 10 ft of straight curb) counts as **partly daylighted**, drawn ◐ on the corner and counted on the card ("Daylighted: 4 of 6 approaches, 2 partly").
+- Picking an area keeps the zoom when it fits in the open part of the map, and zooms out just enough when it doesn't; the move eases over about a second.
+- District 4 and other areas with far-off pieces center on their land (the Farallons were pulling District 4 into the ocean).
+
 ## 2026-12-09 (curb-daylight-fix)
 - Daylighting counts the first 10 ft of straight curb, not 20. SFMTA's zones start after the corner's curve, which is part of AB 413's 20 ft from the crosswalk; corners SFMTA has daylighted with 13-15 ft of red (Pine & Larkin, Sutter & Franklin) were showing as not daylighted.
 
