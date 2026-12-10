@@ -144,6 +144,11 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .ntbl { border-collapse: collapse; font-size: 12.5px; line-height: 1.45; white-space: nowrap; } .ntbl td { padding: 0 0 0 6px; } .ntbl td:first-child { padding-left: 0; }
 .ntbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; } .nsm { font-size: 11px; }
 body.following #pin .hint { display: none; }
+.ftop { display: flex; gap: 10px; align-items: center; } .fpie { flex: none; } .fsum { font-size: 12.5px; }
+.fside { margin-top: 6px; font-size: 12px; } .fbar { position: relative; height: 10px; background: #f1f3f5; border-radius: 5px; margin: 3px 0; overflow: visible; }
+.fbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; } .fbar.flat { display: flex; overflow: hidden; } .fbar.flat i { position: static; }
+.fbar .fme { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; background: #1b1f27; border: 1.5px solid #fff; border-radius: 3px; }
+.fnext { font-size: 12px; } .fcor { margin-top: 6px; padding-top: 6px; border-top: 1px solid #eef0f3; font-size: 13px; }
 .nkey { align-self: start; margin-top: 2px; display: flex; flex-direction: column; font-size: 11px; color: #6b7280; line-height: 1.5; } .nkey b { display: inline-block; width: 16px; text-align: center; margin-right: 3px; font-weight: 600; }
 .nkey .kt { height: 4px; background: #495057; border-radius: 2px; vertical-align: middle; width: 14px; margin-right: 5px; } .nkey .kp { color: #e8590c; } .nkey .kx { color: #c92a2a; }
 .ncc { font-size: 12.5px; margin-top: 4px; }
@@ -209,7 +214,10 @@ details.about[open] .tri { transform: rotate(90deg); }
 .bar i { display: block; height: 100%; }
 .ul { white-space: nowrap; text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 @media (max-width: 600px) {
-  .panel { width: auto; right: 12px; max-height: 55%; display: flex; flex-direction: column; overflow: hidden; }
+  /* clear of the map buttons down the right edge */
+  .panel.folded .ptop h1 { flex: 1 1 auto; min-width: 0; font-size: 15px; padding-right: 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #fold-vsw { right: 44px; top: 13px; }
+  .panel { width: auto; right: 58px; max-height: 55%; display: flex; flex-direction: column; overflow: hidden; }
   /* the whole body scrolls, so opened Map controls and About can be read to the end */
   .panel .pbody { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
   .panel #leg { flex: none; }
@@ -398,7 +406,7 @@ function factSide(f) {
 
 const KINDS = [
   ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
-  ['crosswalk', 'Crosswalk', '#ADB5BD'], ['yellow', 'Yellow: loading', '#F2B705'], ['white', 'White: passengers', '#CED4DA'],
+  ['crosswalk', 'Crosswalk', '#A47148'], ['yellow', 'Yellow: loading', '#F2B705'], ['white', 'White: passengers', '#CED4DA'],
   ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit / permit', '#0CA678'],
   ['motorcycle', 'Motorcycle', '#E8590C'], ['bikeshare', 'Bikeshare', '#F06595'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
 ];
@@ -577,7 +585,8 @@ const streetsReady = fetch(BASE + 'data/streets.json').then(r => r.json()).then(
     if (ll.length < 2) continue;
     const cnn = r[F.cnn], m = ll.map(toM);
     st.set(cnn, { cnn, name: S[r[F.streetname]] || '', from: S[r[F.f_st]] || '', to: S[r[F.t_st]] || '', ll, m, len: lenOf(ll),
-      lf: [r[F.lf_fadd], r[F.lf_toadd]], rt: [r[F.rt_fadd], r[F.rt_toadd]], big: BIG_CLASS.has(r[F.classcode]) });
+      lf: [r[F.lf_fadd], r[F.lf_toadd]], rt: [r[F.rt_fadd], r[F.rt_toadd]], big: BIG_CLASS.has(r[F.classcode]),
+      fn: String(r[F.f_node_cnn]), tn: String(r[F.t_node_cnn]), ow: S[r[F.oneway]] || '' });
     for (let i = 1; i < m.length; i++) {
       const [ax, ay] = m[i - 1], [bx, by] = m[i];
       for (let gx = Math.floor(Math.min(ax, bx) / G) - 1; gx <= Math.floor(Math.max(ax, bx) / G) + 1; gx++)
@@ -614,8 +623,7 @@ function placeZone(z) {
 // accessible zones. Driveways are counted on their own: SFMTA gives them spaces too (about one per 5.75 m),
 // and in San Francisco a car can park across its own household's driveway.
 const PARKING = new Set(['metered', 'limited', 'parking', 'motorcycle', 'blue']);
-function streetHTML(cnn) {
-  const s = streets.get(cnn);
+function streetSides(cnn) {
   let sides = {}, saved = false;
   for (const z of zones.values()) {
     if (z._cnn !== cnn) continue;
@@ -629,6 +637,10 @@ function streetHTML(cnn) {
   }
   // no live zones on this street (zoomed out, or not loaded yet): the weekly pull's facts
   if (!Object.keys(sides).length && facts?.sides?.[cnn]) { saved = true; for (const [k, f] of Object.entries(facts.sides[cnn])) sides[k] = factSide(f); }
+  return { sides, saved };
+}
+function streetHTML(cnn) {
+  const s = streets.get(cnn), { sides, saved } = streetSides(cnn);
   const bar = (title, v, T) => {
     const used = Object.values(v.kinds).reduce((a, b) => a + b, 0), rest = T - used;
     const parts = ORDER.filter(c => v.kinds[c]).map(c => [c, v.kinds[c]]).concat(rest > 1 ? [['none', rest]] : []);
@@ -651,6 +663,45 @@ function streetHTML(cnn) {
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${fmtStreet(s.len)}<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body ? body + (saved ? `<div class="muted">From the ${esc(facts.pulled || 'weekly')} pull; zoom in to ${MIN_ZOOM} for live curbs.</div>` : '') : '<div class="muted">No curb zones loaded on this street yet.</div>');
+}
+
+// Follow mode's street card, short enough to ride with: a pie of the whole street, a bar of the side you're
+// on (the curb to your right, zones in the order you pass them, a tick where you are), and the corner ahead
+function kindPie(kinds, size = 56) {
+  const vals = ORDER.filter(c => kinds[c]).map(c => [kinds[c], COLOR[c]]), T = vals.reduce((a, [v]) => a + v, 0) || 1;
+  let a0 = -Math.PI / 2, d = '';
+  for (const [v, c] of vals) { const a1 = a0 + v / T * 2 * Math.PI, l = a1 - a0 > Math.PI ? 1 : 0, P = a => `${(40 * Math.cos(a)).toFixed(2)} ${(40 * Math.sin(a)).toFixed(2)}`;
+    d += v / T > 0.9999 ? `<circle r="40" fill="${c}"/>` : `<path d="M0 0L${P(a0)}A40 40 0 ${l} 1 ${P(a1)}Z" fill="${c}" stroke="#fff" stroke-width="1.5"/>`; a0 = a1; }
+  return `<svg class="fpie" viewBox="-42 -42 84 84" width="${size}" height="${size}" aria-hidden="true">${d}</svg>`;
+}
+function followHTML(cnn, f) {
+  const s = streets.get(cnn), { sides, saved } = streetSides(cnn);
+  const all = { kinds: {}, spaces: 0, drive: 0 };
+  for (const v of Object.values(sides)) { all.spaces += v.spaces; all.drive += v.drive; for (const [c, m] of Object.entries(v.kinds)) all.kinds[c] = (all.kinds[c] || 0) + m; }
+  const toward = f.dir < 0 ? s.from : s.to, tn = f.dir < 0 ? s.fn : s.tn, arrow = s.ow === 'B' || !s.ow ? '' : ' <span class="muted">· one-way</span>';
+  const top = Object.entries(all.kinds).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, m]) => `${STRIP_EMOJI[c] || ''} ${esc(NAME[c].replace(/:.*/, ''))} ${fmtShort(m)}`).join(' · ');
+  const sp = Math.round(all.spaces), dw = Math.round(all.drive);
+  let side = '';
+  const v = sides[f.side];
+  if (v) {
+    // live zones on this side, by where they sit along the street (0 at the corner behind you)
+    const A = s.m[0], B = s.m[s.m.length - 1], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1;
+    const t = q => { const u = ((q[0] - A[0]) * dx + (q[1] - A[1]) * dy) / L2; return f.dir < 0 ? 1 - u : u; };
+    const parts = saved ? [] : [...zones.values()].filter(z => z._cnn === cnn && z._side === f.side).map(z => {
+      const c = z.geometry.coordinates, a = t(toM(c[0])), b = t(toM(c[c.length - 1]));
+      return [Math.max(0, Math.min(a, b)), Math.min(1, Math.max(a, b)), kindOf(z).kind]; }).sort((a, b) => a[0] - b[0]);
+    const me = f.me ? Math.max(0, Math.min(1, t(toM(f.me)))) : null;
+    const bar = parts.length ? parts.map(([a, b, k]) => `<i style="left:${(a * 100).toFixed(1)}%;width:${Math.max(0.6, (b - a) * 100).toFixed(1)}%;background:${COLOR[k]}"></i>`).join('') + (me != null ? `<b class="fme" style="left:${(me * 100).toFixed(1)}%"></b>` : '')
+      : Object.entries(v.kinds).map(([k, m]) => `<i class="flow" style="width:${(m / Math.max(s.len, 1) * 100).toFixed(1)}%;background:${COLOR[k]}"></i>`).join('');
+    const ahead = me != null ? parts.filter(([, b]) => b > me) : parts;
+    const next = ahead.slice(0, 3).map(([a, , k]) => `${STRIP_EMOJI[k] || ''} ${esc(NAME[k].replace(/:.*/, ''))}${me != null && a > me ? ` in ${fmtShort((a - me) * s.len)}` : ''}`).join(' → ');
+    side = `<div class="fside"><span class="muted">Your side (${f.side}) · ${Math.round(v.spaces)} spaces</span><div class="fbar${parts.length ? '' : ' flat'}">${bar}</div>${next ? `<div class="fnext">${next}</div>` : ''}</div>`;
+  }
+  const n = nodeFacts?.nodes[tn], nn = n ? n.name.map(titleSt).filter(x => x !== titleSt(s.name)) : [];
+  const corner = n ? `<div class="fcor">Next: <b>${esc(nn.join(' & ') || titleSt(toward))}</b>${n.cc ? ' · 🦓' : ''}${n.a ? ` · <b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl || n.pd ? '#e8590c' : '#c92a2a'}">daylighted ${n.dl} of ${n.a}${n.pd ? `, ${n.pd} partly` : ''}</b>` : ''}</div>`
+    : `<div class="fcor">Next: <b>${esc(titleSt(toward))}</b></div>`;
+  return `<div class="ftop">${kindPie(all.kinds)}<div><b>${esc(titleSt(s.name))}</b>${arrow}<div class="muted">to ${esc(titleSt(toward))} · ${fmtShort(s.len)}</div>` +
+    `<div class="fsum">${sp} parking space${sp === 1 ? '' : 's'}${dw ? ` · ${dw} driveway${dw === 1 ? '' : 's'}` : ''}</div><div class="muted fsum">${top}</div></div></div>${side}${corner}`;
 }
 
 // --- address search --------------------------------------------------------
@@ -862,7 +913,7 @@ function redraw() {
   map.getSource('curbs').setData({ type: 'FeatureCollection', features: lastFeats });
   if (streets && map.getSource('streets') && !map._streetsSet) {
     map._streetsSet = true;
-    map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn, big: s.big }, geometry: { type: 'LineString', coordinates: s.ll } })) });
+    map.getSource('streets').setData({ type: 'FeatureCollection', features: [...streets.values()].map(s => ({ type: 'Feature', properties: { cnn: s.cnn, big: s.big, ow: s.ow === 'F' || s.ow === 'T' }, geometry: { type: 'LineString', coordinates: s.ow === 'T' ? [...s.ll].reverse() : s.ll } })) });
   }
   setTops();
   legend(); status(); refreshPopup();
@@ -998,7 +1049,7 @@ function legend() {
   const big = Math.max(0, ...segs.filter(([L]) => L / shown >= STRIP_EMOJI_MIN).map(([L]) => L));
   // what the numbers are: the unit fmtShort picked, and the parking spaces in view
   const unit = units === 'metric' ? (big >= 1000 ? 'Kilometers' : 'Meters') : (big * FT >= 1000 ? 'Miles' : 'Feet');
-  $('strip-say').innerHTML = shown ? `<b>${unit} of curb</b> in view, by kind${off.size ? ' (the kinds picked)' : ''}${count ? ` · ${Math.round(count).toLocaleString()} parking spaces` : ''}` : '';
+  $('strip-say').innerHTML = shown ? `<b>${unit} of curb</b> in view${off.size ? ' (kinds picked)' : ''}${count ? ` · ${Math.round(count).toLocaleString()} spaces` : ''}` : '';
   $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `<b>${e}</b><small>${fmtShort(L, big)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   legendKinds = rows.map(k => k[0]);   // what pickKind picks among: the kinds in view, live or saved
@@ -1602,6 +1653,10 @@ function nodeSVG(n) {
   for (const [b, L, Rt] of n.legs) {
     const a = b * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), px = -uy, py = ux;   // screen: y down
     out.push(`<line x1="${(ux * 8).toFixed(1)}" y1="${(uy * 8).toFixed(1)}" x2="${(ux * R).toFixed(1)}" y2="${(uy * R).toFixed(1)}" stroke="#c9ced6" stroke-width="7" stroke-linecap="round"/>`);
+    // one-way legs: a small chevron near the end, in toward the corner or out of it (both sides approach, or neither)
+    const inn = L[1] && Rt[1], outw = !L[1] && !Rt[1];
+    if (inn || outw) { const d = inn ? -1 : 1, s = 2.6, cx = ux * 39, cy = uy * 39, tx = cx + ux * d * s, ty = cy + uy * d * s, bx = cx - ux * d * s, by = cy - uy * d * s;
+      out.push(`<path d="M${(bx + px * s).toFixed(1)} ${(by + py * s).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(bx - px * s).toFixed(1)} ${(by - py * s).toFixed(1)}" fill="none" stroke="#343a40" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`); }
     for (const [side, sg] of [[-1, L], [1, Rt]]) {
       const [k, ap, ok] = sg, o = 6.5 * side, x1 = ux * 12 + px * o, y1 = uy * 12 + py * o, x2 = ux * 30 + px * o, y2 = uy * 30 + py * o;
       out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${k ? kindCol(k) : '#e9ecef'}" stroke-width="${ap ? 4.5 : 2.5}" stroke-linecap="round" opacity="${ap ? 1 : 0.55}"/>`);
@@ -1634,10 +1689,10 @@ function nodeHTML(cnn) {
 // the intersection within FOLLOW_NODE_M, else the street within FOLLOW_ST_M; a little stickiness keeps it from
 // flipping at block ends.
 // followCam: the map moves with you; a drag stops it until 🚶 is tapped again
-let following = false, followPin = null, followCam = true, followLL = null;
+let following = false, followPin = null, followCam = true, followLL = null, followPrev = null, followMove = null;
 const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
 function setFollow(on, geo) {
-  following = on; followCam = true; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
+  following = on; followCam = true; followPrev = followMove = null; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
   if (on) {
     needNodes();
     if (followLL) followAt(followLL, true);
@@ -1673,7 +1728,17 @@ function followAt(ll, recenter) {
     if (cur) { let d = Infinity; for (let i = 1; i < cur.ll.length; i++) d = Math.min(d, segD(cur.ll[i - 1], cur.ll[i])); if (d < best[0] + 4) best = [d, cur.cnn]; }
     if (best && best[0] <= FOLLOW_ST_M) pick = { cnn: best[1] };
   }
-  if (pick && !((pick.node && pick.node === followPin?.node) || (pick.cnn != null && pick.cnn === followPin?.cnn))) { followPin = pick; setPin(pick); }
+  // which way you're going (from the last fix 8 m or more back) and so the corner ahead and the curb to your right
+  if (!followPrev || dist(followPrev) >= 8) { if (followPrev) followMove = [me[0] - m(followPrev)[0], me[1] - m(followPrev)[1]]; followPrev = ll; }
+  if (pick?.cnn != null) {
+    const st = streets.get(pick.cnn), A = m(st.ll[0]), B = m(st.ll[st.ll.length - 1]), dx = B[0] - A[0], dy = B[1] - A[1];
+    let dir = followMove ? Math.sign(followMove[0] * dx + followMove[1] * dy) || 1 : (followPin?.cnn === pick.cnn ? followPin.fol.dir : 1);
+    if (!followMove && st.ow === 'T') dir = -1;
+    const tx = dx * dir, ty = dy * dir, deg = (Math.atan2(ty, -tx) * 180 / Math.PI + 360) % 360;   // right of travel: (ty, -tx)
+    pick.fol = { dir, side: ['north', 'east', 'south', 'west'][Math.round(deg / 90) % 4], me: ll };
+  }
+  if (pick && !((pick.node && pick.node === followPin?.node) || (pick.cnn != null && pick.cnn === followPin?.cnn && pick.fol.dir === followPin.fol?.dir))) { followPin = pick; setPin(pick); }
+  else if (pick?.cnn != null && pinned?.cnn === pick.cnn) { pinned.fol = pick.fol; $('pin-body').innerHTML = pinHTML(); }
   requestAnimationFrame(() => followCamera(ll));
 }
 const NOHOVER = matchMedia('(hover: none)').matches;
@@ -1791,7 +1856,7 @@ function setLive(on) {
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
 let pinned = null;
-function pinHTML() { return pinned?.node ? nodeHTML(pinned.node) : pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? streetHTML(pinned.cnn) : ''; }
+function pinHTML() { return pinned?.node ? nodeHTML(pinned.node) : pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? (pinned.fol ? followHTML(pinned.cnn, pinned.fol) : streetHTML(pinned.cnn)) : ''; }
 function setPin(what) {
   pinned = what;
   $('pin').hidden = !what;
@@ -1856,6 +1921,13 @@ function refreshPopup() {
     map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'streets', type: 'line', source: 'streets', filter: ['==', ['get', 'big'], true], paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
     map.addLayer({ id: 'streets-res', type: 'line', source: 'streets', minzoom: STREET_RES_ZOOM, filter: ['!=', ['get', 'big'], true], paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
+    // one-way streets: one small arrow mid-block, from zoom 16.5 (two-way is the usual case, so it gets nothing)
+    const icon = (w, draw) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'); g.fillStyle = '#000'; draw(g); return g.getImageData(0, 0, w, w); };
+    map.addImage('ow-arrow', icon(24, g => { g.beginPath(); g.moveTo(4, 6); g.lineTo(20, 12); g.lineTo(4, 18); g.lineTo(8, 12); g.closePath(); g.fill(); }), { sdf: true, pixelRatio: 2 });
+    map.addImage('sq', icon(20, g => g.fillRect(2, 2, 16, 16)), { sdf: true });
+    map.addLayer({ id: 'oneway', type: 'symbol', source: 'streets', minzoom: 16.5, filter: ['get', 'ow'], layout: { 'symbol-placement': 'line-center', 'icon-image': 'ow-arrow',
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 16.5, 1.1, 19, 1.6], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      paint: { 'icon-color': '#495057', 'icon-halo-color': '#fff', 'icon-halo-width': 1.5 } });
     map.addLayer({ id: 'streets-hl', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.5, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 3, 19, 6] } });
     map.addLayer({ id: 'streets-hit', type: 'line', source: 'streets', minzoom: STREET_HOVER_ZOOM, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 30] } });
     // residential permit areas in SFMTA's colors: whole areas (streets filled) below zoom 13, blocks from 13 to 16
@@ -1890,7 +1962,11 @@ function refreshPopup() {
     map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: 13, layout: { visibility: 'none' }, paint: {
       'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
-      'circle-stroke-color': ['case', ['get', 'cc'], '#1b1f27', '#fff'], 'circle-stroke-width': ['case', ['get', 'cc'], 2, 1], 'circle-opacity': 0.9 } });
+      'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
+    // continental crosswalks: squares, light gray edge
+    map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: 13, filter: ['get', 'cc'], layout: { visibility: 'none', 'icon-image': 'sq', 'icon-allow-overlap': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
+      paint: { 'icon-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'], 'icon-halo-color': '#ced4da', 'icon-halo-width': 1.5, 'icon-opacity': 0.95 } });
     map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
     map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'node-hl', type: 'circle', source: 'node-hl', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 26], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#1b1f27', 'circle-stroke-width': 2 } });
@@ -1911,7 +1987,7 @@ function refreshPopup() {
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1.4, 17, 2.4, 19, 5] } });
+      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, PHONE ? 2.6 : 1.4, 17, PHONE ? 3.4 : 2.4, 19, 5] } });
     savedOpacity();
     map.addLayer({ id: 'saved-hover-case', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
     map.addLayer({ id: 'saved-hover', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
@@ -1982,8 +2058,8 @@ function refreshPopup() {
       setPressed('cmp-on', comparing);
     };
     // pinned curb and street
-    map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1c7ed6', 'line-opacity': 0.6, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 4, 19, 10] } }, 'curbs-case');
-    map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1c7ed6', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });
+    map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 5, 19, 8], 'line-dasharray': [2, 1.5] } }, 'curbs-case');
+    map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });
     map.addLayer({ id: 'curbs-pin', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
     // our lines and fills go under the basemap's labels, so street names stay on top; the RPP letters and circles
     // stay above everything
@@ -2052,7 +2128,7 @@ function refreshPopup() {
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
     $('fold-sum').onclick = () => $('fold').click();
-    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); map.setLayoutProperty('nodes-dot', 'visibility', on ? 'visible' : 'none'); };
+    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
     $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
     $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
     $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();
