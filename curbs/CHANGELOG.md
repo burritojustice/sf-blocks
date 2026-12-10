@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-legend-tidy)
+- The folded strip's icons sit in one row, with every number under them; white (passenger) zones get 🚕.
+- Changes is its own fold in the panel, below Map controls (and Live curbs), with the count beside its name.
+- Intersection card key: "parking to corner", and no "approach" row.
+
 ## 2026-12-09 (curb-corners-2)
 - **Follow** moves the map with you again (the locate button let go of the map after the first move); dragging the map pauses it until you tap 🚶.
 - **Intersections** button (in the panel): dots at every intersection from zoom 13, red when no approach is daylighted, orange for some or partly, green for all; a dark ring means continental (zebra) crosswalks. Click one for its card.
