@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.9 (#217)
+- Curbs: dark edges on intersection circles and squares, bigger in Follow mode.
+
 ## 2026.12.10.8 (#215)
 - Curbs: in Follow mode, intersections are one size and the folded panel drops the strip.
 

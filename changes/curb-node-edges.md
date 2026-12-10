@@ -1,1 +1,0 @@
-- Curbs: dark edges on intersection circles and squares, bigger in Follow mode.
