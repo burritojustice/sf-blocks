@@ -2,6 +2,14 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-ends)
+- Zone ends are marked: a thin white mark across the curb from zoom 15.5 to 17.5, a dark one from 17.5 (round caps hid where one zone stops and the next starts). Saved tiles' cuts at tile edges are left out.
+- Saved curbs start as wide as the street summary lines they replace (2.2 px at zoom 15.5).
+- Continental crosswalks show as small white squares from zoom 15 without the Intersections button.
+- Driveways are a lighter gray (#ADB5BD), easier to tell from red.
+- Per-block RPP dots and labels wait until zoom 17.
+- The 2026 curb tracing is labeled "USGS 2026".
+
 ## 2026-12-10 (curb-follow-2)
 - Follow mode's street card is short: a pie of the whole street, a bar of your side (the curb to your right, in the order you pass it, with a tick where you are, when live curbs are loaded) with what's coming up, and the corner ahead (continental crosswalks, daylighting).
 - One-way streets get one small arrow mid-block from zoom 16.5; intersection drawings get a small chevron on one-way legs (in or out).
