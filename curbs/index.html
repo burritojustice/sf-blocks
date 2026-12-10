@@ -146,8 +146,8 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 body.following #pin .hint { display: none; }
 #node-key { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 4px; font-size: 11.5px; color: var(--soft); }
 #node-key[hidden], .panel.by-area #node-key { display: none; } #node-key .nk-t { color: var(--ink); font-weight: 600; }
-#node-key .nk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid #fff; box-shadow: 0 0 0 1px #ced4da; }
-#node-key .nk.sq { border-radius: 1px; background: #868e96; }
+#node-key .nk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1.5px solid #343a40; box-sizing: border-box; }
+#node-key .nk.sq { border-radius: 1px; background: #adb5bd; }
 /* About's "imagery": a button that looks like the words around it */
 button.quiet { all: unset; cursor: text; } button.quiet:focus-visible { outline: 1px dotted var(--soft); }
 /* Follow mode: the folded panel drops the strip of curb in view (the card says what's around you) */
@@ -1742,7 +1742,8 @@ const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
 // square's 16 px fill × size = the circle's width)
 const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]];
 const NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]];
-const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 3.5, 17, 6.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.44, 17, 0.81];
+const NODE_COL = { full: '#2b8a3e', part: '#f08c00', none: '#e03131', na: '#adb5bd' };
+const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 4.5, 17, 8.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.56, 17, 1.06];
 function setFollow(on, geo) {
   following = on; followCam = true; followPrev = followMove = null; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
   if (map.getLayer('nodes-dot')) { map.setPaintProperty('nodes-dot', 'circle-radius', on ? NODE_R1 : NODE_R); map.setLayoutProperty('nodes-sq', 'icon-size', on ? NODE_S1 : NODE_S); }
@@ -1995,6 +1996,8 @@ function refreshPopup() {
     const icon = (w, draw) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'); g.fillStyle = '#000'; draw(g); return g.getImageData(0, 0, w, w); };
     map.addImage('ow-arrow', icon(24, g => { g.beginPath(); g.moveTo(4, 6); g.lineTo(20, 12); g.lineTo(4, 18); g.lineTo(8, 12); g.closePath(); g.fill(); }), { sdf: true, pixelRatio: 2 });
     map.addImage('sq', icon(20, g => g.fillRect(2, 2, 16, 16)), { sdf: true });
+    // the intersections' squares, one per color, with a dark edge drawn in (an SDF halo doesn't show on a square)
+    for (const [k, c] of Object.entries(NODE_COL)) map.addImage('sq-' + k, icon(20, g => { g.fillStyle = '#343a40'; g.fillRect(2, 2, 16, 16); g.fillStyle = c; g.fillRect(4, 4, 12, 12); }));
     map.addImage('tick', icon(24, g => g.fillRect(10, 0, 4, 24)), { sdf: true, pixelRatio: 2 });
     map.addLayer({ id: 'oneway', type: 'symbol', source: 'streets', minzoom: 16.5, filter: ['get', 'ow'], layout: { 'symbol-placement': 'line-center', 'icon-image': 'ow-arrow',
       'icon-size': ['interpolate', ['linear'], ['zoom'], 16.5, 1.1, 19, 1.6], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
@@ -2033,11 +2036,11 @@ function refreshPopup() {
     map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: TILE_MIN, paint: {
       'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
       'circle-radius': NODE_R,
-      'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
+      'circle-stroke-color': '#343a40', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 1, 17, 1.5], 'circle-opacity': 0.95 }, filter: ['!', ['get', 'cc']] });
     // continental crosswalks: squares, light gray edge
-    map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: TILE_MIN, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
+    map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: TILE_MIN, filter: ['get', 'cc'], layout: { 'icon-image': ['match', ['get', 'st'], 'full', 'sq-full', 'part', 'sq-part', 'none', 'sq-none', 'sq-na'], 'icon-allow-overlap': true,
       'icon-size': NODE_S },
-      paint: { 'icon-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'], 'icon-halo-color': '#ced4da', 'icon-halo-width': 1.5, 'icon-opacity': 0.95 } });
+      paint: { 'icon-opacity': 0.95 } });
     map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
     map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'node-hl', type: 'circle', source: 'node-hl', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 8, 19, 26], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#1b1f27', 'circle-stroke-width': 2 } });

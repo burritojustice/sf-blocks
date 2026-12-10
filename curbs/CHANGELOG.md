@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-node-edges)
+- Intersection circles and squares have a dark edge, so the shapes are easier to tell apart; a little bigger in Follow mode.
+
 ## 2026-12-10 (curb-follow-3)
 - Follow mode: intersections are all one size (circles and squares alike), and the folded panel drops the strip of curb in view.
 - The intersections key shows even when the map never goes idle (the location dot's pulse).
