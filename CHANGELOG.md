@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.5
+- Curbs: the version in About; RPP block circles from zoom 17; end marks white to 18.5.
+
 ## 2026.12.10.4
 - Curbs: zone ends marked, continental crosswalks from zoom 15, lighter driveways, RPP per block from zoom 17, the 2026 tracing renamed USGS 2026.
 
