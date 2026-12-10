@@ -24,6 +24,7 @@ h1 { font-size: 16px; margin: 0; }
 .panel.folded #strip:not(:empty) { display: flex; }
 #strip-em { display: none; align-items: flex-start; margin-top: 3px; font-size: 14px; line-height: 17px; }
 #strip-em span { text-align: center; white-space: nowrap; overflow: visible; min-height: 17px; }
+#strip-em b { display: block; height: 17px; font-weight: 400; }
 #strip-em small { display: block; font-size: 11px; line-height: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .panel.folded #strip-em:not(:empty) { display: flex; }
 #strip-say { display: none; font-size: 12.5px; color: var(--soft); margin-top: 6px; } #strip-say b { color: var(--fg, #1b1f27); font-weight: 600; }
@@ -101,6 +102,7 @@ details.ctl > summary { list-style: none; cursor: pointer; display: flex; align-
 details.ctl > summary::-webkit-details-marker { display: none; }
 details.ctl .tri { display: inline-flex; min-width: 30px; height: 24px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; margin-left: -8px; transition: transform .15s; }
 details.ctl[open] .tri { transform: rotate(90deg); }
+#chg-sum { font-weight: 400; font-size: 12.5px; }
 .row.one { flex-wrap: nowrap; }
 .row.one { gap: 4px; }
 .row.one button { padding-left: 6px; padding-right: 6px; white-space: nowrap; font-size: 12.5px; }
@@ -262,18 +264,6 @@ details.about[open] .tri { transform: rotate(90deg); }
     <button id="nodes-on" aria-pressed="false" title="Intersections from zoom 13, colored by daylighting: red none, orange some or partly, green every approach; a dark ring has continental crosswalks">Intersections</button>
     <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
-  <div class="row" id="chg-row" hidden>
-    <span class="muted">Changes</span>
-    <button id="chg-btn" aria-pressed="false" title="Curbs new, changed or gone since the pull before, from SFMTA's Digital Curb"></button>
-    <select id="chg-since" aria-label="Changes over" hidden></select>
-    <span class="seg" id="chg-mode"><button type="button" data-v="kind" class="on" title="New, gone, a different kind of curb, or moved">Kind</button><button type="button" data-v="rules" title="Same kind, new rules (hours, limits, prices)">Rules</button><button type="button" data-v="both">Both</button></span>
-  </div>
-  <div class="row" id="chg-row2" hidden>
-    <span class="muted"></span>
-    <button id="chg-list-btn" type="button" aria-expanded="false" title="A table of the changes; click one to go there">List</button>
-    <button id="chg-next" type="button" title="Go to the next change">Next ›</button>
-    <button id="chg-blink" aria-pressed="false" title="Blink the changes">Blink</button>
-  </div>
   <div class="row">
     <span class="muted">RPP</span>
     <button id="rpp" aria-pressed="true" title="Residential permit area letters: one per area to zoom 15, then one per block (in a circle from zoom 17)">Letters</button>
@@ -291,6 +281,20 @@ details.about[open] .tri { transform: rotate(90deg); }
     <button id="live-btn" type="button" disabled aria-pressed="false" title="Switch between the saved curbs from the weekly pull and live curbs from SFMTA's Digital Curb API, loaded as you move">⟳ Live curbs</button>
     <span class="muted" id="live-note">from zoom 17</span>
     <button id="blink-btn" type="button" aria-pressed="false" title="Blink the curbs that differ from the saved pull" hidden>Blink changes</button>
+  </div>
+  </details>
+  <details class="ctl" id="chg-grp" hidden><summary><span class="tri" aria-hidden="true">▸</span><span>Changes</span><span class="muted" id="chg-sum"></span></summary>
+  <div class="row" id="chg-row">
+    <span class="muted">Show</span>
+    <button id="chg-btn" aria-pressed="false" title="Curbs new, changed or gone since the pull before, from SFMTA's Digital Curb"></button>
+    <select id="chg-since" aria-label="Changes over" hidden></select>
+    <span class="seg" id="chg-mode"><button type="button" data-v="kind" class="on" title="New, gone, a different kind of curb, or moved">Kind</button><button type="button" data-v="rules" title="Same kind, new rules (hours, limits, prices)">Rules</button><button type="button" data-v="both">Both</button></span>
+  </div>
+  <div class="row" id="chg-row2">
+    <span class="muted"></span>
+    <button id="chg-list-btn" type="button" aria-expanded="false" title="A table of the changes; click one to go there">List</button>
+    <button id="chg-next" type="button" title="Go to the next change">Next ›</button>
+    <button id="chg-blink" aria-pressed="false" title="Blink the changes">Blink</button>
   </div>
   </details>
   <details class="about"><summary><span class="tri" aria-hidden="true">▸</span><span>About</span></summary><ul>
@@ -399,7 +403,7 @@ const KINDS = [
   ['motorcycle', 'Motorcycle', '#E8590C'], ['bikeshare', 'Bikeshare', '#F06595'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
 ];
 // the folded strip's emoji (permit is the part of 'limited' in a residential permit area); 🦓 rarely gets room
-const STRIP_EMOJI = { parking: '🅿️', limited: '⏳', permit: '🔠', driveway: '🏠', red: '🚫', metered: '💲', bus: '🚌', crosswalk: '🦓', yellow: '🚚', blue: '♿', motorcycle: '🏍️', bikeshare: '🚲' };
+const STRIP_EMOJI = { parking: '🅿️', limited: '⏳', permit: '🔠', driveway: '🏠', red: '🚫', metered: '💲', bus: '🚌', crosswalk: '🦓', yellow: '🚚', white: '🚕', blue: '♿', motorcycle: '🏍️', bikeshare: '🚲' };
 const STRIP_EMOJI_MIN = 0.08, PERMIT_COLOR = '#087F5B';
 const ORDER = KINDS.map(k => k[0]), NAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), COLOR = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -995,7 +999,7 @@ function legend() {
   // what the numbers are: the unit fmtShort picked, and the parking spaces in view
   const unit = units === 'metric' ? (big >= 1000 ? 'Kilometers' : 'Meters') : (big * FT >= 1000 ? 'Miles' : 'Feet');
   $('strip-say').innerHTML = shown ? `<b>${unit} of curb</b> in view, by kind${off.size ? ' (the kinds picked)' : ''}${count ? ` · ${Math.round(count).toLocaleString()} parking spaces` : ''}` : '';
-  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `${e}<small>${fmtShort(L, big)}</small>` : ''}</span>`).join('') : '';
+  $('strip-em').innerHTML = shown ? segs.map(([L, , , e]) => `<span style="width:${(L / shown * 100).toFixed(2)}%">${L / shown >= STRIP_EMOJI_MIN ? `<b>${e}</b><small>${fmtShort(L, big)}</small>` : ''}</span>`).join('') : '';
   const rows = KINDS.filter(k => m[k[0]]);
   legendKinds = rows.map(k => k[0]);   // what pickKind picks among: the kinds in view, live or saved
   const key = { name: k => k[1], n: k => cnt(k[0]) ?? -1, len: k => m[k[0]], share: k => m[k[0]] }[sortBy];
@@ -1501,7 +1505,7 @@ function showChanges(j) {
   j.features.sort((a, b) => chgRank(a.properties) - chgRank(b.properties) || (b.properties.p || '').localeCompare(a.properties.p || '') || b.properties.len - a.properties.len);
   map.getSource('changes')?.setData(j);
   map.getSource('changes-pts')?.setData({ type: 'FeatureCollection', features: j.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: JSON.parse(f.properties.mid) } })) });
-  $('chg-row').hidden = $('chg-row2').hidden = false;
+  $('chg-grp').hidden = false;
   setChgMode(chgMode);
 }
 // a curb's changes in our pulls, for its card
@@ -1515,6 +1519,7 @@ function setChgMode(m) {
   chgList = changes ? changes.features.filter(f => chgShown(f.properties)) : [];
   const n = s => chgList.filter(f => f.properties.s === s).length, tot = chgList.length, since = changes?.since || 'the last pull';
   $('chg-btn').textContent = tot ? `Since ${since} · ${tot.toLocaleString()}` : `None since ${since}`;
+  $('chg-sum').textContent = tot ? ` · ${tot.toLocaleString()} since ${since}` : '';
   $('chg-since').value = chgRange;
   $('chg-btn').title = `${n('new')} new, ${n('changed')} changed, ${n('gone')} gone since ${since} (pull of ${changes?.pulled})`;
   $('chg-next').textContent = 'Next ›';
@@ -1620,7 +1625,7 @@ function nodeHTML(cnn) {
     row('Loading', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - dw)} sp`) +
     `</table><div class="muted nsm">within ${nearFt} of the corner</div>`;
   const cc = n.cc ? `<div class="ncc">🦓 Continental crosswalks${n.cc > 1 ? ` · ${n.cc}` : ''}</div>` : '';
-  const key = `<div class="nkey"><span><b class="kt"></b>approach</span><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parked to corner</span></div>`;
+  const key = `<div class="nkey"><span><b class="kt"></b>approach</span><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parking to corner</span></div>`;
   return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div>${key}` +
     `<details class="ninfo"><summary>About daylighting (AB 413)</summary><div class="muted asm">No parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details></div>${cc}`;
 }

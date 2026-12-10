@@ -1,0 +1,1 @@
+- Curbs: the folded strip's icons line up in one row; Changes is its own fold below Map controls.
