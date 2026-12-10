@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.2
+- Curbs: the folded strip's icons line up in one row; Changes is its own fold below Map controls.
+
 ## 2026.12.10
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 
