@@ -2,6 +2,14 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-follow-2)
+- Follow mode's street card is short: a pie of the whole street, a bar of your side (the curb to your right, in the order you pass it, with a tick where you are, when live curbs are loaded) with what's coming up, and the corner ahead (continental crosswalks, daylighting).
+- One-way streets get one small arrow mid-block from zoom 16.5; intersection drawings get a small chevron on one-way legs (in or out).
+- The picked street is a wide dark dashed line, not blue (blue is close to no-limit parking).
+- Crosswalks are tan (#A47148), easier to tell from parking.
+- Intersections with continental crosswalks are squares with a light gray edge.
+- Phones: the panel stops short of the map buttons; saved curbs are thicker at zoom 15.5–17; the folded line is shorter ("Miles of curb in view · 60 spaces").
+
 ## 2026-12-10 (curb-legend-tidy)
 - The folded strip's icons sit in one row, with every number under them; white (passenger) zones get 🚕.
 - Changes is its own fold in the panel, below Map controls (and Live curbs), with the count beside its name.
