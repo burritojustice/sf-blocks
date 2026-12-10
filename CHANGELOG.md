@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.7 (#214)
+- Curbs: street names on top, an intersections key in the panel, and a hidden MapTiler imagery option.
+
 ## 2026.12.10.6 (#213)
 - Stamping writes version.json (the version and the pull requests merged into it); CHANGELOG headings list them.
 - Curbs: intersections by default from zoom 15.5, RPP area circles only to 15, black street names, PR numbers in About.
