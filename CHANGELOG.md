@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.8 (#215)
+- Curbs: in Follow mode, intersections are one size and the folded panel drops the strip.
+
 ## 2026.12.10.7 (#214)
 - Curbs: street names on top, an intersections key in the panel, and a hidden MapTiler imagery option.
 

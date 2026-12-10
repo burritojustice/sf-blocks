@@ -1,1 +1,0 @@
-- Curbs: in Follow mode, intersections are one size and the folded panel drops the strip.
