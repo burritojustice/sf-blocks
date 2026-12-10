@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.4
+- Curbs: zone ends marked, continental crosswalks from zoom 15, lighter driveways, RPP per block from zoom 17, the 2026 tracing renamed USGS 2026.
+
 ## 2026.12.10.3
 - Curbs: a shorter Follow card (pie, your side, the corner ahead), one-way arrows, a dark dashed picked street, tan crosswalks, square continental intersections, and phone layout fixes.
 
