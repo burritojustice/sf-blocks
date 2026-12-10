@@ -269,7 +269,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <span class="muted">Map</span>
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street lines</button>
-    <button id="nodes-on" aria-pressed="false" title="Intersections from zoom 13, colored by daylighting: red none, orange some or partly, green every approach; a dark ring has continental crosswalks">Intersections</button>
+    <button id="nodes-on" aria-pressed="false" title="Intersections from zoom 13, colored by daylighting: red none, orange some or partly, green every approach; a square has continental crosswalks">Intersections</button>
     <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
   <div class="row">
@@ -282,8 +282,8 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div class="row one">
     <span class="muted">Hard curblines</span>
     <button id="cmp-2016" aria-pressed="false" title="SFMTA's Curbs and Islands (2016, DataSF): the curb itself, as a thin gray line"><i class="cmpsw" style="--c:#111"></i>SFMTA 2016</button>
-    <button id="cmp-sfcta" aria-pressed="false" title="SFCTA's curb tracing, 2026, in progress: the share is its length against the curb SFMTA has zones on"><i class="cmpsw" style="--c:#C2255C"></i>SFCTA 2026<span id="sfcta-share"></span></button>
-    <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, SFCTA 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
+    <button id="cmp-sfcta" aria-pressed="false" title="USGS's curb tracing, 2026, in progress: the share is its length against the curb SFMTA has zones on"><i class="cmpsw" style="--c:#C2255C"></i>USGS 2026<span id="sfcta-share"></span></button>
+    <button id="cmp-on" aria-pressed="false" title="Draw the curblines dashed and in their own colors (SFMTA 2016 black, USGS 2026 magenta), over the curb zones, to check how SFMTA's zones line up">Compare</button>
   </div>
   <div class="row">
     <button id="live-btn" type="button" disabled aria-pressed="false" title="Switch between the saved curbs from the weekly pull and live curbs from SFMTA's Digital Curb API, loaded as you move">⟳ Live curbs</button>
@@ -405,7 +405,7 @@ function factSide(f) {
 }
 
 const KINDS = [
-  ['driveway', 'Driveway', '#868E96'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
+  ['driveway', 'Driveway', '#ADB5BD'], ['red', 'Red: no parking', '#E03131'], ['bus', 'Bus zone', '#A61E4D'],
   ['crosswalk', 'Crosswalk', '#A47148'], ['yellow', 'Yellow: loading', '#F2B705'], ['white', 'White: passengers', '#CED4DA'],
   ['blue', 'Blue: accessible', '#1C7ED6'], ['metered', 'Metered', '#7048E8'], ['limited', 'Time limit / permit', '#0CA678'],
   ['motorcycle', 'Motorcycle', '#E8590C'], ['bikeshare', 'Bikeshare', '#F06595'], ['parking', 'Parking, no limit', '#74C0FC'], ['unknown', 'Rules not loaded', '#E9ECEF'],
@@ -663,6 +663,32 @@ function streetHTML(cnn) {
   const body = names.length ? bar('Whole street', all, names.length === 1 ? sideT(names[0]) : names.reduce((a, k) => a + sideT(k), 0)) + names.map(k => bar(k[0].toUpperCase() + k.slice(1) + ' side', sides[k], sideT(k))).join('') : '';
   return `<b>${esc(s.name)}</b> · ${fmtStreet(s.len)}<br><span class="muted">${esc(s.from)} to ${esc(s.to)} · CNN ${cnn}</span>` +
     (body ? body + (saved ? `<div class="muted">From the ${esc(facts.pulled || 'weekly')} pull; zoom in to ${MIN_ZOOM} for live curbs.</div>` : '') : '<div class="muted">No curb zones loaded on this street yet.</div>');
+}
+
+// Where each zone starts and ends: a short mark across the curb (round caps hide the joins). Thin white from
+// TILE_MIN to 17.5, dark from there. From live zones when they're drawn, else the saved tiles, whose zones come
+// in pieces cut at tile edges: an end that lies on another piece of the same zone is a cut, not an end.
+let endsKey = '';
+function endsSoon() {
+  const z = map.getZoom(), src = map.getSource('ends'); if (!src) return;
+  if (z < TILE_MIN) { if (endsKey) { src.setData({ type: 'FeatureCollection', features: [] }); endsKey = ''; } return; }
+  const b = map.getBounds(), live = liveOn && z >= MIN_ZOOM && zones.size;
+  const key = [b.toArray().flat().map(v => v.toFixed(4)), Math.round(z * 2), live ? zones.size : 's'].join();
+  if (key === endsKey) return; endsKey = key;
+  const lines = [];   // [coords, group]
+  if (live) for (const zn of zones.values()) { const c = zn.geometry?.coordinates; if (c?.length > 1) lines.push([c, null]); }
+  else for (const f of map.querySourceFeatures('saved', { sourceLayer: 'zones' })) {
+    const g = f.geometry; for (const c of g.type === 'LineString' ? [g.coordinates] : g.coordinates) if (c.length > 1) lines.push([c, f.properties.i]); }
+  const byId = new Map(); for (const l of lines) if (l[1] != null) { if (!byId.has(l[1])) byId.set(l[1], []); byId.get(l[1]).push(l[0]); }
+  const onLine = (p, c) => { const P = toM(p); for (let k = 1; k < c.length; k++) { const A = toM(c[k - 1]), B = toM(c[k]), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)); if (Math.hypot(A[0] + t * dx - P[0], A[1] + t * dy - P[1]) < 0.6) return true; } return false; };
+  const feats = [], seen = new Set();
+  for (const [c, id] of lines) for (const [a, nb] of [[c[0], c[1]], [c[c.length - 1], c[c.length - 2]]]) {
+    if (id != null && byId.get(id).some(o => o !== c && onLine(a, o))) continue;
+    const m = toM(a), k = Math.round(m[0] / 0.8) + ',' + Math.round(m[1] / 0.8); if (seen.has(k)) continue; seen.add(k);
+    const q = toM(nb), br = Math.atan2(q[0] - m[0], q[1] - m[1]) * 180 / Math.PI;
+    feats.push({ type: 'Feature', properties: { br }, geometry: { type: 'Point', coordinates: a } });
+  }
+  src.setData({ type: 'FeatureCollection', features: feats });
 }
 
 // Follow mode's street card, short enough to ride with: a pie of the whole street, a bar of the side you're
@@ -1183,7 +1209,7 @@ const AREA_SETS = [
 ];
 // By area: area colors, hover and cards to zoom 15, where streets and sides take over (one area fills the view)
 const AREA_MAX_ZOOM = 15;
-const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96', no_parking: '#E03131' };
+const AGROUPS = ['free', 'permit', 'paid', 'other'], AG_COL = { free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#ADB5BD', no_parking: '#E03131' };
 // the kinds an area card lists: parking, then no parking and driveways (accessible and motorcycle spaces count in
 // the street parking total)
 const ACARD = ['free', 'permit', 'paid', 'no_parking', 'driveways'];
@@ -1215,7 +1241,7 @@ const aLen = r => AGROUPS.reduce((a, g) => a + r[g + '_m'], 0);
 // the kind of curb shown: all parking (free, permit, paid, other), or one kind; no-parking curb has no spaces, so
 // it counts its length
 const AKINDS = [['all', 'All parking'], ['free', 'Free'], ['permit', 'Permit'], ['paid', 'Paid'], ['other', 'Accessible, motorcycle'], ['driveways', 'Driveways'], ['no_parking', 'No parking']];
-const AK_COL = { all: null, free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#868E96', no_parking: '#E03131' };
+const AK_COL = { all: null, free: '#74C0FC', permit: PERMIT_COLOR, paid: '#7048E8', other: '#1C7ED6', driveways: '#ADB5BD', no_parking: '#E03131' };
 const aVal = (r, mode, kind = aKind) => {
   if (kind === 'all') return mode === 'sp' ? aSpaces(r) : mode === 'len' ? aLen(r) : aLen(r) * PARK_W;
   const L = r[kind + '_m'] || 0;
@@ -1925,6 +1951,7 @@ function refreshPopup() {
     const icon = (w, draw) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'); g.fillStyle = '#000'; draw(g); return g.getImageData(0, 0, w, w); };
     map.addImage('ow-arrow', icon(24, g => { g.beginPath(); g.moveTo(4, 6); g.lineTo(20, 12); g.lineTo(4, 18); g.lineTo(8, 12); g.closePath(); g.fill(); }), { sdf: true, pixelRatio: 2 });
     map.addImage('sq', icon(20, g => g.fillRect(2, 2, 16, 16)), { sdf: true });
+    map.addImage('tick', icon(24, g => g.fillRect(10, 0, 4, 24)), { sdf: true, pixelRatio: 2 });
     map.addLayer({ id: 'oneway', type: 'symbol', source: 'streets', minzoom: 16.5, filter: ['get', 'ow'], layout: { 'symbol-placement': 'line-center', 'icon-image': 'ow-arrow',
       'icon-size': ['interpolate', ['linear'], ['zoom'], 16.5, 1.1, 19, 1.6], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-color': '#495057', 'icon-halo-color': '#fff', 'icon-halo-width': 1.5 } });
@@ -1942,9 +1969,9 @@ function refreshPopup() {
     // the area's own letter until zoom 15, then each block's letter on its color (15 until the curbs load at
     // MIN_ZOOM, while the blocks are filled), then in a colored circle once the blocks give way to curbs
     map.addSource('rpp', { type: 'geojson', data: BASE + 'data/layers/rpp_labels.geojson' });
-    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 15, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
-    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: MIN_ZOOM, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 15, 8, 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
-    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 7, 15, 11, 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
+    map.addLayer({ id: 'rpp-lab-plain', type: 'symbol', source: 'rpp', minzoom: 17, maxzoom: MIN_ZOOM, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 13, 17, 15], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 } });
+    map.addLayer({ id: 'rpp-dot', type: 'circle', source: 'rpp', minzoom: 17, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 15, 8, 17, 11, 19, 15], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8, 'circle-opacity': 0.95 } });
+    map.addLayer({ id: 'rpp-lab', type: 'symbol', source: 'rpp', minzoom: 17, layout: { 'text-field': ['get', 'rppeligib'], 'text-font': ['Noto Sans Medium'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 7, 15, 11, 17, 15, 19, 18], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#1b1f27' } });
     // one circle per RPP area (13 to 15, with Blocks off), at the middle of its biggest piece
     map.addSource('rpp-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'rpp-adot', type: 'circle', source: 'rpp-pts', minzoom: 13, maxzoom: 15, paint: { 'circle-color': ['coalesce', ['get', 'color'], '#ddd'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 10, 15, 13], 'circle-stroke-color': '#3a3f48', 'circle-stroke-width': 0.8 } });
@@ -1963,6 +1990,9 @@ function refreshPopup() {
       'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
       'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
+    // continental crosswalks on their own from zoom 15 (hidden while the Intersections button shows them all)
+    map.addLayer({ id: 'nodes-cc', type: 'symbol', source: 'nodes', minzoom: NODE_ZOOM, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 18, 0.75] }, paint: { 'icon-color': '#fff', 'icon-halo-color': '#868e96', 'icon-halo-width': 1.2 } });
     // continental crosswalks: squares, light gray edge
     map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: 13, filter: ['get', 'cc'], layout: { visibility: 'none', 'icon-image': 'sq', 'icon-allow-overlap': true,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
@@ -1987,7 +2017,7 @@ function refreshPopup() {
     // saved curbs from the weekly pull, from TILE_MIN until the live ones load at MIN_ZOOM
     map.addSource('saved', { type: 'vector', url: 'pmtiles://' + new URL(TILES, location.href).href });
     map.addLayer({ id: 'saved', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, layout: { 'line-cap': 'round' },
-      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, PHONE ? 2.6 : 1.4, 17, PHONE ? 3.4 : 2.4, 19, 5] } });
+      paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], TILE_MIN, 2.2, 17, PHONE ? 3.4 : 2.8, 19, 5] } });
     savedOpacity();
     map.addLayer({ id: 'saved-hover-case', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 6, 19, 18] } });
     map.addLayer({ id: 'saved-hover', type: 'line', source: 'saved', 'source-layer': 'zones', minzoom: TILE_MIN, filter: ['==', ['get', 'i'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'k'], 'permit', PERMIT_COLOR, ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
@@ -2044,7 +2074,7 @@ function refreshPopup() {
       if (!cmpAuto || map.getZoom() < CMP_AUTO_ZOOM || comparing) return;
       comparing = true; setPressed('cmp-on', true);
       Object.keys(CMP).forEach(id => showCmp(id, true, true));
-      zoomNote('Hard curblines on: SFMTA 2016 (black dots), SFCTA 2026 (magenta). Turn them off in Map controls.', 6000);
+      zoomNote('Hard curblines on: SFMTA 2016 (black dots), USGS 2026 (magenta). Turn them off in Map controls.', 6000);
     };
     map.on('zoomend', autoCmp); autoCmp();
     const manual = () => { if (!cmpAuto) return; cmpAuto = false; Object.keys(CMP).forEach(id => map.getLayer(id) && map.setLayerZoomRange(id, 0, 24)); };
@@ -2061,6 +2091,11 @@ function refreshPopup() {
     map.addLayer({ id: 'streets-pin', type: 'line', source: 'streets', filter: ['==', ['get', 'cnn'], -1], paint: { 'line-color': '#1b1f27', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 5, 19, 8], 'line-dasharray': [2, 1.5] } }, 'curbs-case');
     map.addLayer({ id: 'curbs-pin-case', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#1b1f27', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 20] } });
     map.addLayer({ id: 'curbs-pin', type: 'line', source: 'curbs', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], ...KINDS.flatMap(k => [k[0], k[2]]), '#999'], 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 19, 14] } });
+    map.addSource('ends', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const endL = (id, minzoom, maxzoom, color, size) => map.addLayer({ id, type: 'symbol', source: 'ends', minzoom, maxzoom, layout: { 'icon-image': 'tick', 'icon-rotate': ['+', ['get', 'br'], 90],
+      'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': size }, paint: { 'icon-color': color } });
+    endL('ends-w', TILE_MIN, 17.5, '#fff', ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.45, 17.5, 0.6]);
+    endL('ends-d', 17.5, 24, '#343a40', ['interpolate', ['linear'], ['zoom'], 17.5, 0.8, 19, 1.3]);
     // our lines and fills go under the basemap's labels, so street names stay on top; the RPP letters and circles
     // stay above everything
     if (firstSymbol) for (const l of map.getStyle().layers) if ((l.type === 'line' || l.type === 'fill') && OUR_SOURCES.has(l.source)) map.moveLayer(l.id, firstSymbol);
@@ -2115,6 +2150,7 @@ function refreshPopup() {
     });
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
+    map.on('idle', endsSoon);
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
     $('leg').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (!h) return; const k = h.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } legend(); });
@@ -2128,7 +2164,7 @@ function refreshPopup() {
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
     $('fold-sum').onclick = () => $('fold').click();
-    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
+    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); map.setLayoutProperty('nodes-cc', 'visibility', on ? 'none' : 'visible'); };
     $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
     $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
     $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();
