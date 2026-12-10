@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.09.12
 - Curbs: an Intersections button colors every intersection by daylighting, with continental crosswalks marked; intersection cards list continental crosswalks and their year.
 - Curb facts: `facts_nodes.json` gets `cc` (continental crosswalks' install year, or 1) and a citywide count.
