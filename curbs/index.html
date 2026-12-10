@@ -310,12 +310,13 @@ details.about[open] .tri { transform: rotate(90deg); }
     <li><b>Saved curbs</b> from the weekly pull draw from zoom 15.5, from tiles. Counts in view and street stats come from the pull's facts by street side, at any zoom.</li>
     <li><b>Live curbs</b>: the ⟳ Live curbs button (from zoom 17, 16.5 on a phone) loads them from SFMTA as you move, and flags any that differ from the saved pull.</li>
     <li>Hover or tap a curb for its rules and its changes in our pulls (from zoom 16), a street for its stats (from zoom 13), or an intersection for its daylighting (AB 413, from zoom 15). Click one to pin it; the link keeps it.</li>
-    <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 15, then one per block (with Blocks off).</li>
+    <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 17, then one per block (with Blocks off).</li>
     <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or footprint (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
     <li>Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each curb inside the map view; curb with no zone isn't counted.</li>
     <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</li>
     <li>How it works: the <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/README.md" target="_blank" rel="noopener">README</a>. What we've learned about SFMTA's data, and its problems: <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/DATA-NOTES.md" target="_blank" rel="noopener">data notes</a>.</li>
-    <li>Map made by <a href="https://github.com/burritojustice" target="_blank" rel="noopener">Burrito Justice</a>. Code and data: <a href="https://github.com/burritojustice/sf-blocks" target="_blank" rel="noopener">burritojustice/sf-blocks</a>.</li>
+    <li>Map made by <a href="https://github.com/burritojustice" target="_blank" rel="noopener">Burrito Justice</a>. <a href="https://burritojustice.github.io/sf-blocks/curbs/" target="_blank" rel="noopener">burritojustice.github.io/sf-blocks/curbs</a></li>
+    <li id="about-ver">Version: <span id="ver">…</span> · <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/CHANGELOG.md" target="_blank" rel="noopener">what's new</a></li>
   </ul></details>
   </div>
 </div>
@@ -331,6 +332,8 @@ const DEFAULT_KEY = '071e272e8d5e13b7';
 const PHONE = matchMedia('(max-width: 600px)').matches;
 // live curbs (and the RPP circles) from MIN_ZOOM: 17 on computers, 16.5 on phones, where the screen holds less
 const SAVED_HOVER_ZOOM = 16, HOVER_ZOOM = PHONE ? 16.5 : 17, MIN_ZOOM = PHONE ? 16.5 : 17, CELL = 0.004, CAP = 500, PARALLEL = 2;
+// the sf-blocks version this page came with (stamped on main by the Stamp version action), shown in About
+fetch(BASE + 'VERSION', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(v => { const e = document.getElementById('ver'); if (e) e.textContent = v.trim() || 'unknown'; }).catch(() => {});
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 // Saved curbs, for zooms below MIN_ZOOM: the weekly pull's zones as tiles (from R2, through the sf-blocks-files
 // Worker; ?tiles= for another copy) and its facts by street side (data/curbs/facts_sides.json), built by
@@ -666,7 +669,7 @@ function streetHTML(cnn) {
 }
 
 // Where each zone starts and ends: a short mark across the curb (round caps hide the joins). Thin white from
-// TILE_MIN to 17.5, dark from there. From live zones when they're drawn, else the saved tiles, whose zones come
+// TILE_MIN to 18.5, dark from there. From live zones when they're drawn, else the saved tiles, whose zones come
 // in pieces cut at tile edges: an end that lies on another piece of the same zone is a cut, not an end.
 let endsKey = '';
 function endsSoon() {
@@ -1992,7 +1995,7 @@ function refreshPopup() {
       'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
     // continental crosswalks on their own from zoom 15 (hidden while the Intersections button shows them all)
     map.addLayer({ id: 'nodes-cc', type: 'symbol', source: 'nodes', minzoom: NODE_ZOOM, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.4, 18, 0.75] }, paint: { 'icon-color': '#fff', 'icon-halo-color': '#868e96', 'icon-halo-width': 1.2 } });
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.55, 18, 0.9] }, paint: { 'icon-color': '#fff', 'icon-halo-color': '#495057', 'icon-halo-width': 1.6 } });
     // continental crosswalks: squares, light gray edge
     map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: 13, filter: ['get', 'cc'], layout: { visibility: 'none', 'icon-image': 'sq', 'icon-allow-overlap': true,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
@@ -2094,8 +2097,8 @@ function refreshPopup() {
     map.addSource('ends', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const endL = (id, minzoom, maxzoom, color, size) => map.addLayer({ id, type: 'symbol', source: 'ends', minzoom, maxzoom, layout: { 'icon-image': 'tick', 'icon-rotate': ['+', ['get', 'br'], 90],
       'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': size }, paint: { 'icon-color': color } });
-    endL('ends-w', TILE_MIN, 17.5, '#fff', ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.45, 17.5, 0.6]);
-    endL('ends-d', 17.5, 24, '#343a40', ['interpolate', ['linear'], ['zoom'], 17.5, 0.8, 19, 1.3]);
+    endL('ends-w', TILE_MIN, 18.5, '#fff', ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.45, 18.5, 0.75]);
+    endL('ends-d', 18.5, 24, '#343a40', ['interpolate', ['linear'], ['zoom'], 18.5, 1, 20, 1.4]);
     // our lines and fills go under the basemap's labels, so street names stay on top; the RPP letters and circles
     // stay above everything
     if (firstSymbol) for (const l of map.getStyle().layers) if ((l.type === 'line' || l.type === 'fill') && OUR_SOURCES.has(l.source)) map.moveLayer(l.id, firstSymbol);
@@ -2225,11 +2228,11 @@ function refreshPopup() {
     // from 15 when Blocks is off, never when Circles is off
     const rppLetters = () => {
       const on = id => $(id).getAttribute('aria-pressed') === 'true', lt = on('rpp'), bl = on('rpp-blocks'), ci = on('rpp-circles');
-      // Blocks off (the default): the area's letter below 13, one circle per area 13 to 15, then a circle per block.
+      // Blocks off (the default): the area's letter below 13, one circle per area 13 to 17, then a circle per block.
       // Blocks on: the area's letter to 15, plain block letters over the fills, circles once the curbs draw.
-      const one = ci && !bl, from = !ci ? 24 : bl ? MIN_ZOOM : 15, vis = v => v ? 'visible' : 'none';
+      const one = ci && !bl, from = !ci ? 24 : bl ? MIN_ZOOM : 17, vis = v => v ? 'visible' : 'none';
       map.setLayerZoomRange('rpp-areas-lab', 0, one ? 13 : 15);
-      map.setLayerZoomRange('rpp-lab-plain', 15, Math.max(15, from)); map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
+      map.setLayerZoomRange('rpp-lab-plain', 15, bl ? Math.max(15, from) : 15); map.setLayerZoomRange('rpp-adot', 13, from === 24 ? 15 : from); map.setLayerZoomRange('rpp-alab', 13, from === 24 ? 15 : from); map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
       for (const l of ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']) map.setLayoutProperty(l, 'visibility', vis(lt));
       for (const l of ['rpp-adot', 'rpp-alab']) map.setLayoutProperty(l, 'visibility', vis(lt && one));
       for (const l of ['rpp-blocks-fill', 'rpp-blocks-line']) map.setLayoutProperty(l, 'visibility', vis(bl));
