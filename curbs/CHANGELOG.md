@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-version)
+- About shows the version (from sf-blocks' VERSION) with a link to what's new, and links to the map at burritojustice.github.io/sf-blocks/curbs.
+- RPP: one circle per area up to zoom 17, then one per block (they started at 15 before); no plain block letters in between.
+- Zone end marks stay thin and white until zoom 18.5, dark after.
+- Continental crosswalk squares are a little bigger, with a darker edge.
+
 ## 2026-12-10 (curb-ends)
 - Zone ends are marked: a thin white mark across the curb from zoom 15.5 to 17.5, a dark one from 17.5 (round caps hid where one zone stops and the next starts). Saved tiles' cuts at tile edges are left out.
 - Saved curbs start as wide as the street summary lines they replace (2.2 px at zoom 15.5).
