@@ -1625,7 +1625,7 @@ function nodeHTML(cnn) {
     row('Loading', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - dw)} sp`) +
     `</table><div class="muted nsm">within ${nearFt} of the corner</div>`;
   const cc = n.cc ? `<div class="ncc">🦓 Continental crosswalks${n.cc > 1 ? ` · ${n.cc}` : ''}</div>` : '';
-  const key = `<div class="nkey"><span><b class="kt"></b>approach</span><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parking to corner</span></div>`;
+  const key = `<div class="nkey"><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parking to corner</span></div>`;
   return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div>${key}` +
     `<details class="ninfo"><summary>About daylighting (AB 413)</summary><div class="muted asm">No parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details></div>${cc}`;
 }
