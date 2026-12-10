@@ -144,6 +144,12 @@ details.ctl[open] .tri { transform: rotate(90deg); }
 .ntbl { border-collapse: collapse; font-size: 12.5px; line-height: 1.45; white-space: nowrap; } .ntbl td { padding: 0 0 0 6px; } .ntbl td:first-child { padding-left: 0; }
 .ntbl td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; } .nsm { font-size: 11px; }
 body.following #pin .hint { display: none; }
+#node-key { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 4px; font-size: 11.5px; color: var(--soft); }
+#node-key[hidden], .panel.by-area #node-key { display: none; } #node-key .nk-t { color: var(--ink); font-weight: 600; }
+#node-key .nk { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid #fff; box-shadow: 0 0 0 1px #ced4da; }
+#node-key .nk.sq { border-radius: 1px; background: #868e96; }
+/* About's "imagery": a button that looks like the words around it */
+button.quiet { all: unset; cursor: text; } button.quiet:focus-visible { outline: 1px dotted var(--soft); }
 .ftop { display: flex; gap: 10px; align-items: center; } .fpie { flex: none; } .fsum { font-size: 12.5px; }
 .fside { margin-top: 6px; font-size: 12px; } .fbar { position: relative; height: 10px; background: #f1f3f5; border-radius: 5px; margin: 3px 0; overflow: visible; }
 .fbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; } .fbar.flat { display: flex; overflow: hidden; } .fbar.flat i { position: static; }
@@ -237,6 +243,7 @@ details.about[open] .tri { transform: rotate(90deg); }
   <div id="strip-say"></div>
   <div id="strip" title="Kinds of curb in view, by share"></div>
   <div id="strip-em" aria-hidden="true"></div>
+  <div id="node-key" hidden title="Intersections, by daylighting (AB 413): every approach, some or partly, none. The Intersections button in Map controls turns them off."><span class="nk-t">Corners</span><span><i class="nk" style="background:#2b8a3e"></i>all</span><span><i class="nk" style="background:#f08c00"></i>some</span><span><i class="nk" style="background:#e03131"></i>none</span><span><i class="nk sq"></i>continental</span></div>
   <span class="seg" id="fold-vsw"><button type="button" data-v="streets">Streets</button><button type="button" data-v="areas">Areas</button></span>
   <div id="fold-x"><div id="fold-sum" title="Open the panel to change"></div><div id="fold-menus"><select id="fold-set" aria-label="Areas"></select><select id="fold-mode" aria-label="Measure"><option value="sp">Spaces</option><option value="len">Length</option><option value="area">Footprint</option></select><select id="fold-per" aria-label="Ratio"><option value="home">Per home</option><option value="person">Per person</option><option value="land">% land</option><option value="total">Total</option></select><select id="fold-kind" aria-label="Kind of curb"></select></div><div class="akey" id="fold-key"></div></div>
   <div class="pbody">
@@ -313,7 +320,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 15, one per block from 17 (with Blocks off).</li>
     <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or footprint (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
     <li>Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each curb inside the map view; curb with no zone isn't counted.</li>
-    <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</li>
+    <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; <button type="button" id="img-sw" class="quiet">imagery</button> © <span id="img-by">Esri</span>.</li>
     <li>How it works: the <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/README.md" target="_blank" rel="noopener">README</a>. What we've learned about SFMTA's data, and its problems: <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/DATA-NOTES.md" target="_blank" rel="noopener">data notes</a>.</li>
     <li>Map made by <a href="https://github.com/burritojustice" target="_blank" rel="noopener">Burrito Justice</a>. <a href="https://burritojustice.github.io/sf-blocks/curbs/" target="_blank" rel="noopener">burritojustice.github.io/sf-blocks/curbs</a></li>
     <li id="about-ver">Version: <span id="ver">…</span> · <a href="https://github.com/burritojustice/sf-blocks/blob/main/curbs/CHANGELOG.md" target="_blank" rel="noopener">what's new</a></li>
@@ -677,6 +684,10 @@ function streetHTML(cnn) {
 // TILE_MIN to 18.5, dark from there. From live zones when they're drawn, else the saved tiles, whose zones come
 // in pieces cut at tile edges: an end that lies on another piece of the same zone is a cut, not an end.
 let endsKey = '';
+// the intersections' key: while they show (button on, from TILE_MIN)
+function nodeKey() { $('node-key').hidden = !($('nodes-on').getAttribute('aria-pressed') === 'true' && map.getZoom() >= TILE_MIN); }
+// street names over everything we draw (end marks, arrows, intersections)
+function labelsUp() { for (const l of map.getStyle().layers) if (l.type === 'symbol' && /^roads_labels/.test(l.id)) map.moveLayer(l.id); }
 function endsSoon() {
   const z = map.getZoom(), src = map.getSource('ends'); if (!src) return;
   if (z < TILE_MIN) { if (endsKey) { src.setData({ type: 'FeatureCollection', features: [] }); endsKey = ''; } return; }
@@ -1953,7 +1964,21 @@ function refreshPopup() {
   map.on('load', () => {
     fixBasemap();
     const firstSymbol = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
-    map.addSource('satellite', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' });
+    // MapTiler's sharper satellite layer (Selecter's key) instead of Esri's: ?imagery=maptiler, or the word "imagery"
+    // in About, which looks like plain text (MapTiler counts every tile against the key's quota, so no button)
+    let imagery = Q.get('imagery'); try { if (imagery) localStorage.setItem('curbs-imagery', imagery); else imagery = localStorage.getItem('curbs-imagery'); } catch (e) {}
+    const IMG = { maptiler: { type: 'raster', tileSize: 512, maxzoom: 20, tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=w7cYjpnLwt7QvNDTxD9h'], attribution: '© MapTiler © OpenStreetMap contributors' },
+      esri: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' } };
+    const useImagery = k => { imagery = k === 'maptiler' ? 'maptiler' : 'esri'; $('img-by').textContent = imagery === 'maptiler' ? 'MapTiler' : 'Esri'; $('sat').title = imagery === 'maptiler' ? 'Satellite imagery (MapTiler)' : 'Satellite imagery (Esri)'; };
+    useImagery(imagery);
+    map.addSource('satellite', IMG[imagery]);
+    $('img-sw').onclick = () => {
+      useImagery(imagery === 'maptiler' ? 'esri' : 'maptiler'); try { localStorage.setItem('curbs-imagery', imagery); } catch (e) {}
+      const vis = map.getLayoutProperty('satellite', 'visibility'), before = map.getStyle().layers[map.getStyle().layers.findIndex(l => l.id === 'satellite') + 1]?.id;
+      map.removeLayer('satellite'); map.removeSource('satellite'); map.addSource('satellite', IMG[imagery]);
+      map.addLayer({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: vis || 'none' } }, before);
+      zoomNote(`Satellite imagery: ${imagery === 'maptiler' ? 'MapTiler' : 'Esri'}`, 2500);
+    };
     map.addLayer({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } }, firstSymbol);
     map.addSource('streets', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'streets', type: 'line', source: 'streets', filter: ['==', ['get', 'big'], true], paint: { 'line-color': '#8a919c', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.8, 19, 2], 'line-dasharray': [3, 2] } });
@@ -2159,6 +2184,7 @@ function refreshPopup() {
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('idle', endsSoon);
+    map.on('zoomend', nodeKey); map.once('idle', () => { labelsUp(); nodeKey(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
     $('leg').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (!h) return; const k = h.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } legend(); });
@@ -2172,7 +2198,7 @@ function refreshPopup() {
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
     $('fold-sum').onclick = () => $('fold').click();
-    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
+    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); nodeKey(); };
     $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
     $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
     $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();

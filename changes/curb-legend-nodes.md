@@ -1,0 +1,1 @@
+- Curbs: street names on top, an intersections key in the panel, and a hidden MapTiler imagery option.

@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-legend-nodes)
+- Street names draw over the zone end marks, one-way arrows and intersections.
+- The panel (folded too) has a one-line key for intersections while they show: Corners · all · some · none · continental.
+- Hidden option: the word "imagery" in About's Data line (it looks like plain text) switches the Satellite button between Esri and MapTiler's sharper imagery, remembered on this device; `?imagery=maptiler` / `?imagery=esri` in a link does the same.
+
 ## 2026-12-10 (curb-pr-num)
 - Intersections show by themselves from zoom 15.5, when the curbs start, colored by daylighting (squares for continental crosswalks); the Intersections button turns them off. The separate white continental squares are gone.
 - RPP: one circle per area to zoom 15, then nothing until the per-block circles at 17.
