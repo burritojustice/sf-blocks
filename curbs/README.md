@@ -167,4 +167,4 @@ Curb data: SFMTA Digital Curb. Streets: sf-blocks, from DataSF. Basemap © OpenS
 See [CHANGELOG.md](CHANGELOG.md) for how the page got here.
 
 
-**Hidden imagery option:** add `?imagery=maptiler` to the link to make the Satellite button use MapTiler's sharper imagery (Selecter's key), remembered on that device; `?imagery=esri` goes back to Esri. There's no button because MapTiler counts every tile against the key's quota.
+**Hidden imagery option:** tap or click the word "imagery" in About's Data line (it isn't styled as a button) to switch the Satellite button between Esri and MapTiler's sharper imagery (Selecter's key); the line then credits the one in use, and the choice is remembered on that device. `?imagery=maptiler` or `?imagery=esri` in a link does the same. There's no button because MapTiler counts every tile against the key's quota.
