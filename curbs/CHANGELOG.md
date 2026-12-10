@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-10 (curb-pr-num)
+- Intersections show by themselves from zoom 15.5, when the curbs start, colored by daylighting (squares for continental crosswalks); the Intersections button turns them off. The separate white continental squares are gone.
+- RPP: one circle per area to zoom 15, then nothing until the per-block circles at 17.
+- Street names are black on a white halo, easier to read over the curbs.
+- About shows the pull requests in this version (#212) beside the version number.
+
 ## 2026-12-10 (curb-version)
 - About shows the version (from sf-blocks' VERSION) with a link to what's new, and links to the map at burritojustice.github.io/sf-blocks/curbs.
 - RPP: one circle per area up to zoom 17, then one per block (they started at 15 before); no plain block letters in between.
