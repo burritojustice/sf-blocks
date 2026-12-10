@@ -9,14 +9,16 @@ in plain words). When it merges, the "Stamp version" action runs this on main:
   2. the notes in changes/ go to the top of CHANGELOG.md under that version, oldest file first;
   3. each script in scripts/ changed since the last stamp gets the version in its first comment line
      ("# sf-blocks 2026.11.19");
-  4. the files in changes/ are removed (README.md stays).
+  4. the files in changes/ are removed (README.md stays);
+  5. version.json gets the version and the pull requests merged since the last stamp ({"version", "prs"}),
+     which pages show (curbs' About); CHANGELOG.md's heading lists them too.
 
     python3 scripts/stamp_version.py            stamp (does nothing when changes/ is empty)
     python3 scripts/stamp_version.py --dry-run  show what it would do
 
 Standard library only.
 """
-import argparse, re, subprocess, sys
+import argparse, json, re, subprocess, sys
 from datetime import date
 from pathlib import Path
 
@@ -57,6 +59,8 @@ def main():
     # scripts changed since VERSION last changed
     since = git('log', '-1', '--format=%H', '--', 'VERSION')
     changed = [ROOT / f for f in git('diff', '--name-only', since, 'HEAD', '--', 'scripts').splitlines()] if since else []
+    # pull requests merged since then, from their merge commits ("Merge pull request #212 from …")
+    prs = sorted({int(n) for n in re.findall(r'Merge pull request #(\d+)', git('log', '--merges', '--format=%s', f'{since}..HEAD'))}) if since else []
     stamped = []
     for p in changed:
         if not p.exists() or p.suffix != '.py': continue
@@ -66,12 +70,14 @@ def main():
                 lines[i] = re.sub(r'\d{4}\.\d\d\.\d\d(\.\d+)?', new, lines[i], count=1); stamped.append(p.name)
                 if not a.dry_run: p.write_text('\n'.join(lines))
                 break
-    print(f'{old} → {new}: {len(notes)} notes from {len(files)} files; scripts stamped: {", ".join(stamped) or "none"}')
+    print(f'{old} → {new} ({", ".join(f"#{n}" for n in prs) or "no PRs"}): {len(notes)} notes from {len(files)} files; scripts stamped: {", ".join(stamped) or "none"}')
     if a.dry_run:
         print('\n'.join(notes)); return
     (ROOT / 'VERSION').write_text(new + '\n')
+    (ROOT / 'version.json').write_text(json.dumps({'version': new, 'prs': prs}) + '\n')
+    head = f'{new} ({", ".join(f"#{n}" for n in prs)})' if prs else new
     log = ROOT / 'CHANGELOG.md'; s = log.read_text()
-    log.write_text(s.replace('# Changelog\n\n', f'# Changelog\n\n## {new}\n' + '\n'.join(notes) + '\n\n', 1))
+    log.write_text(s.replace('# Changelog\n\n', f'# Changelog\n\n## {head}\n' + '\n'.join(notes) + '\n\n', 1))
     for p in files: p.unlink()
 
 

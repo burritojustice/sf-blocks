@@ -269,7 +269,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <span class="muted">Map</span>
     <button id="sat" aria-pressed="false">Satellite</button>
     <button id="grid" aria-pressed="true">Street lines</button>
-    <button id="nodes-on" aria-pressed="false" title="Intersections from zoom 13, colored by daylighting: red none, orange some or partly, green every approach; a square has continental crosswalks">Intersections</button>
+    <button id="nodes-on" aria-pressed="true" title="Intersections from zoom 15.5, colored by daylighting: red none, orange some or partly, green every approach; a square has continental crosswalks">Intersections</button>
     <button id="curbs-on" aria-pressed="true" title="Show or hide the painted curb lines; the counts and street stats stay">Painted curbs</button>
   </div>
   <div class="row">
@@ -310,7 +310,7 @@ details.about[open] .tri { transform: rotate(90deg); }
     <li><b>Saved curbs</b> from the weekly pull draw from zoom 15.5, from tiles. Counts in view and street stats come from the pull's facts by street side, at any zoom.</li>
     <li><b>Live curbs</b>: the ⟳ Live curbs button (from zoom 17, 16.5 on a phone) loads them from SFMTA as you move, and flags any that differ from the saved pull.</li>
     <li>Hover or tap a curb for its rules and its changes in our pulls (from zoom 16), a street for its stats (from zoom 13), or an intersection for its daylighting (AB 413, from zoom 15). Click one to pin it; the link keeps it.</li>
-    <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 17, then one per block (with Blocks off).</li>
+    <li>Side streets draw from zoom 12, main streets at every zoom. RPP: one letter per area below zoom 13, one circle per area to 15, one per block from 17 (with Blocks off).</li>
     <li><b>By areas</b>: the curb census for neighborhoods, supervisor districts, census tracts, ZIP codes or RPP areas: spaces, curb length or footprint (curb length × 8 ft, SF Planning's standard stall width), per home, per person or as a share of the land, as a map, a list (with the city's median and mean) and a card for each area that compares it with the city. CSV to download.</li>
     <li>Parking spaces are estimates from the curb's length (see the README). Lengths and shares count the part of each curb inside the map view; curb with no zone isn't counted.</li>
     <li>Data: SFMTA Digital Curb (CDS 1.1); streets from sf-blocks (DataSF). Basemap © OpenStreetMap contributors, Protomaps; imagery © Esri.</li>
@@ -333,7 +333,12 @@ const PHONE = matchMedia('(max-width: 600px)').matches;
 // live curbs (and the RPP circles) from MIN_ZOOM: 17 on computers, 16.5 on phones, where the screen holds less
 const SAVED_HOVER_ZOOM = 16, HOVER_ZOOM = PHONE ? 16.5 : 17, MIN_ZOOM = PHONE ? 16.5 : 17, CELL = 0.004, CAP = 500, PARALLEL = 2;
 // the sf-blocks version this page came with (stamped on main by the Stamp version action), shown in About
-fetch(BASE + 'VERSION', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(v => { const e = document.getElementById('ver'); if (e) e.textContent = v.trim() || 'unknown'; }).catch(() => {});
+// and the pull requests merged into it (version.json, also stamped)
+fetch(BASE + 'version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(async j => {
+  const e = document.getElementById('ver'); if (!e) return;
+  const v = j?.version || (await fetch(BASE + 'VERSION', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').catch(() => '')).trim();
+  e.innerHTML = esc(v || 'unknown') + (j?.prs?.length ? ' · ' + j.prs.map(n => `<a href="https://github.com/burritojustice/sf-blocks/pull/${n}" target="_blank" rel="noopener">#${n}</a>`).join(', ') : '');
+});
 const BASE_POLICY = '50396405';   // on almost every zone, never loads
 // Saved curbs, for zooms below MIN_ZOOM: the weekly pull's zones as tiles (from R2, through the sf-blocks-files
 // Worker; ?tiles= for another copy) and its facts by street side (data/curbs/facts_sides.json), built by
@@ -1670,7 +1675,7 @@ function needNodes() {
   }).catch(() => null);
 }
 function nodeAt(e) {
-  if (!nodeFacts || map.getZoom() < ($('nodes-on')?.getAttribute('aria-pressed') === 'true' ? 13 : NODE_ZOOM) || !map.getLayer('nodes-hit')) return null;
+  if (!nodeFacts || map.getZoom() < NODE_ZOOM || !map.getLayer('nodes-hit')) return null;
   return map.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ['nodes-hit'] })[0]?.properties.cnn || null;
 }
 const kindCol = k => k === 'permit' ? PERMIT_COLOR : KINDS.find(x => x[0] === k)?.[2] || '#ced4da';
@@ -1849,6 +1854,9 @@ function fixBasemap() {
     if (map.getLayer('water_river')) map.setFilter('water_river', ['all', ['!', ['in', 'Creek', ['coalesce', ['get', 'name'], '']]], ['!', ['in', 'Arroyo', ['coalesce', ['get', 'name'], '']]]]);
     if (map.getLayer('water_waterway_label')) map.setFilter('water_waterway_label', ['all', ['!=', ['get', 'kind'], 'stream'], ['!', ['in', 'Creek', ['coalesce', ['get', 'name'], '']]], ['!', ['in', 'Arroyo', ['coalesce', ['get', 'name'], '']]]]);
     for (const l of map.getStyle().layers) if (l.id.includes('shield')) map.setLayoutProperty(l.id, 'visibility', 'none');
+    // street names: the basemap's gray is lost among the curbs, so black on a white halo
+    for (const l of map.getStyle().layers) if (l.type === 'symbol' && /^roads_labels/.test(l.id)) {
+      map.setPaintProperty(l.id, 'text-color', '#1b1f27'); map.setPaintProperty(l.id, 'text-halo-color', '#fff'); map.setPaintProperty(l.id, 'text-halo-width', 2); }
   } catch (e) { console.warn('[basemap fixes]', e); }
 }
 const setPressed = (id, on) => $(id).setAttribute('aria-pressed', String(on));
@@ -1989,16 +1997,13 @@ function refreshPopup() {
     // intersections (data/curbs/facts_nodes.json, read at NODE_ZOOM): an invisible target, and a ring on the one
     // hovered or pinned
     map.addSource('nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: 13, layout: { visibility: 'none' }, paint: {
+    map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: TILE_MIN, paint: {
       'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
       'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
-    // continental crosswalks on their own from zoom 15 (hidden while the Intersections button shows them all)
-    map.addLayer({ id: 'nodes-cc', type: 'symbol', source: 'nodes', minzoom: NODE_ZOOM, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.55, 18, 0.9] }, paint: { 'icon-color': '#fff', 'icon-halo-color': '#495057', 'icon-halo-width': 1.6 } });
     // continental crosswalks: squares, light gray edge
-    map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: 13, filter: ['get', 'cc'], layout: { visibility: 'none', 'icon-image': 'sq', 'icon-allow-overlap': true,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
+    map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: TILE_MIN, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
       paint: { 'icon-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'], 'icon-halo-color': '#ced4da', 'icon-halo-width': 1.5, 'icon-opacity': 0.95 } });
     map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
     map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2167,7 +2172,7 @@ function refreshPopup() {
     $('v-area').onclick = () => setByArea(true);
     $('fold-vsw').onclick = e => { const b = e.target.closest('button'); if (b) setByArea(b.dataset.v === 'areas'); };
     $('fold-sum').onclick = () => $('fold').click();
-    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); map.setLayoutProperty('nodes-cc', 'visibility', on ? 'none' : 'visible'); };
+    $('nodes-on').onclick = () => { const on = $('nodes-on').getAttribute('aria-pressed') !== 'true'; setPressed('nodes-on', on); if (on) needNodes(); for (const id of ['nodes-dot', 'nodes-sq']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
     $('fold-set').onchange = () => { $('a-set').value = $('fold-set').value; $('a-set').dispatchEvent(new Event('change')); };
     $('fold-mode').onchange = () => $('a-mode').querySelector(`[data-v="${$('fold-mode').value}"]`).click();
     $('fold-per').onchange = () => $('a-per').querySelector(`[data-v="${$('fold-per').value}"]`).click();
@@ -2228,11 +2233,11 @@ function refreshPopup() {
     // from 15 when Blocks is off, never when Circles is off
     const rppLetters = () => {
       const on = id => $(id).getAttribute('aria-pressed') === 'true', lt = on('rpp'), bl = on('rpp-blocks'), ci = on('rpp-circles');
-      // Blocks off (the default): the area's letter below 13, one circle per area 13 to 17, then a circle per block.
+      // Blocks off (the default): the area's letter below 13, one circle per area 13 to 15, then a circle per block from 17.
       // Blocks on: the area's letter to 15, plain block letters over the fills, circles once the curbs draw.
       const one = ci && !bl, from = !ci ? 24 : bl ? MIN_ZOOM : 17, vis = v => v ? 'visible' : 'none';
       map.setLayerZoomRange('rpp-areas-lab', 0, one ? 13 : 15);
-      map.setLayerZoomRange('rpp-lab-plain', 15, bl ? Math.max(15, from) : 15); map.setLayerZoomRange('rpp-adot', 13, from === 24 ? 15 : from); map.setLayerZoomRange('rpp-alab', 13, from === 24 ? 15 : from); map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
+      map.setLayerZoomRange('rpp-lab-plain', 15, bl ? Math.max(15, from) : 15);  map.setLayerZoomRange('rpp-dot', from, 24); map.setLayerZoomRange('rpp-lab', from, 24);
       for (const l of ['rpp-areas-lab', 'rpp-lab-plain', 'rpp-dot', 'rpp-lab']) map.setLayoutProperty(l, 'visibility', vis(lt));
       for (const l of ['rpp-adot', 'rpp-alab']) map.setLayoutProperty(l, 'visibility', vis(lt && one));
       for (const l of ['rpp-blocks-fill', 'rpp-blocks-line']) map.setLayoutProperty(l, 'visibility', vis(bl));
