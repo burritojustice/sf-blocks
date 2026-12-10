@@ -150,6 +150,8 @@ body.following #pin .hint { display: none; }
 #node-key .nk.sq { border-radius: 1px; background: #868e96; }
 /* About's "imagery": a button that looks like the words around it */
 button.quiet { all: unset; cursor: text; } button.quiet:focus-visible { outline: 1px dotted var(--soft); }
+/* Follow mode: the folded panel drops the strip of curb in view (the card says what's around you) */
+body.following .panel.folded #strip, body.following .panel.folded #strip-em, body.following .panel.folded #strip-say { display: none !important; }
 .ftop { display: flex; gap: 10px; align-items: center; } .fpie { flex: none; } .fsum { font-size: 12.5px; }
 .fside { margin-top: 6px; font-size: 12px; } .fbar { position: relative; height: 10px; background: #f1f3f5; border-radius: 5px; margin: 3px 0; overflow: visible; }
 .fbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; } .fbar.flat { display: flex; overflow: hidden; } .fbar.flat i { position: static; }
@@ -1736,8 +1738,14 @@ function nodeHTML(cnn) {
 // followCam: the map moves with you; a drag stops it until 🚶 is tapped again
 let following = false, followPin = null, followCam = true, followLL = null, followPrev = null, followMove = null;
 const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
+// intersection sizes: fully daylighted ones smaller, so the rest stand out; in Follow mode all one size (the
+// square's 16 px fill × size = the circle's width)
+const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]];
+const NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]];
+const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 3.5, 17, 6.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.44, 17, 0.81];
 function setFollow(on, geo) {
   following = on; followCam = true; followPrev = followMove = null; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
+  if (map.getLayer('nodes-dot')) { map.setPaintProperty('nodes-dot', 'circle-radius', on ? NODE_R1 : NODE_R); map.setLayoutProperty('nodes-sq', 'icon-size', on ? NODE_S1 : NODE_S); }
   if (on) {
     needNodes();
     if (followLL) followAt(followLL, true);
@@ -2024,11 +2032,11 @@ function refreshPopup() {
     map.addSource('nodes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'nodes-dot', type: 'circle', source: 'nodes', minzoom: TILE_MIN, paint: {
       'circle-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'],
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]],
+      'circle-radius': NODE_R,
       'circle-stroke-color': '#fff', 'circle-stroke-width': 1, 'circle-opacity': 0.9 }, filter: ['!', ['get', 'cc']] });
     // continental crosswalks: squares, light gray edge
     map.addLayer({ id: 'nodes-sq', type: 'symbol', source: 'nodes', minzoom: TILE_MIN, filter: ['get', 'cc'], layout: { 'icon-image': 'sq', 'icon-allow-overlap': true,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]] },
+      'icon-size': NODE_S },
       paint: { 'icon-color': ['match', ['get', 'st'], 'full', '#2b8a3e', 'part', '#f08c00', 'none', '#e03131', '#adb5bd'], 'icon-halo-color': '#ced4da', 'icon-halo-width': 1.5, 'icon-opacity': 0.95 } });
     map.addLayer({ id: 'nodes-hit', type: 'circle', source: 'nodes', minzoom: 13, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 7, 19, 22], 'circle-opacity': 0 } });
     map.addSource('node-hl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2184,7 +2192,8 @@ function refreshPopup() {
     map.getCanvas().addEventListener('mouseleave', () => { popWhat = null; pop.remove(); map.setFilter('curbs-hover', ['==', ['get', 'id'], '']); map.setFilter('curbs-hover-case', ['==', ['get', 'id'], '']); map.setFilter('saved-hover', ['==', ['get', 'i'], '']); map.setFilter('saved-hover-case', ['==', ['get', 'i'], '']); });
     map.on('moveend', () => { loadView(); legend(); });
     map.on('idle', endsSoon);
-    map.on('zoomend', nodeKey); map.once('idle', () => { labelsUp(); nodeKey(); });
+    // now and again once idle (the location dot's pulse can keep the map from ever going idle)
+    map.on('zoomend', nodeKey); labelsUp(); nodeKey(); map.once('idle', () => { labelsUp(); nodeKey(); });
     map.on('zoom', status);
     $('leg').addEventListener('change', e => { const k = e.target.dataset.k; e.target.checked ? off.delete(k) : off.add(k); filt(); });
     $('leg').addEventListener('click', e => { const h = e.target.closest('[data-sort]'); if (!h) return; const k = h.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } legend(); });
