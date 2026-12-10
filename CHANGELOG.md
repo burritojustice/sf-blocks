@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.10.3
+- Curbs: a shorter Follow card (pie, your side, the corner ahead), one-way arrows, a dark dashed picked street, tan crosswalks, square continental intersections, and phone layout fixes.
+
 ## 2026.12.10.2
 - Curbs: the folded strip's icons line up in one row; Changes is its own fold below Map controls.
 

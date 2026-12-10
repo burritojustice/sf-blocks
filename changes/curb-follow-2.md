@@ -1,1 +1,0 @@
-- Curbs: a shorter Follow card (pie, your side, the corner ahead), one-way arrows, a dark dashed picked street, tan crosswalks, square continental intersections, and phone layout fixes.
