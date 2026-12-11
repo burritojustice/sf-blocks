@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.11.2 (#222)
+- Curb facts: each intersection leg records its street (an index into the corner's names).
+- Curbs: intersection drawings use a circle, and draw a divided street's two roadways side by side.
+
 ## 2026.12.11 (#220)
 - Curb facts names zones by 8 characters of their id (was 6, which 3,229 zones shared) and logs any that still clash; the curbs map reads either length.
 
