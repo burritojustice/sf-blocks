@@ -18,6 +18,9 @@ import argparse, collections, gzip, json, math, os, re, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_POLICY = '50396405'   # on almost every zone, never loads
+# tiles, changes and links name a zone by the start of its id; 6 characters left 3,229 of 357,000 zones sharing theirs
+# (2026-12-07 pull), 8 leaves about 15. The build logs any that still clash.
+ZID = 8
 ORDER = ['driveway', 'red', 'bus', 'crosswalk', 'yellow', 'white', 'blue', 'metered', 'limited', 'motorcycle',
          'bikeshare', 'parking', 'unknown']
 PARKING = {'metered', 'limited', 'parking', 'motorcycle', 'blue'}
@@ -445,7 +448,7 @@ def write_changes(a, Z, P, pulled):
             old[z['curb_zone_id']] = z
     now, feats, n = set(), [], collections.Counter()
     def feat(s, z, c, k, k0=None, why=None):
-        p = {'s': s, 'k': k, 'i': z['curb_zone_id'][:6], 'len': round(length(c), 1)}
+        p = {'s': s, 'k': k, 'i': z['curb_zone_id'][:ZID], 'len': round(length(c), 1)}
         if k0 is not None: p['k0'] = k0
         if why: p['why'] = why
         for key, f in (('st', 'street_name'), ('from', 'cross_street_start_name'), ('to', 'cross_street_end_name')):
@@ -672,6 +675,9 @@ def main():
         if rpp: d['rpp'] = rpp
         blocks_out[b] = d
 
+    short = collections.Counter(r['z']['curb_zone_id'][:ZID] for r in Z)
+    clash = sum(n for n in short.values() if n > 1)
+    if clash: print(f'{clash} zones share their first {ZID} characters with another: ' + ', '.join(k for k, n in short.items() if n > 1)[:400], file=sys.stderr)
     placed = sum(1 for r in Z if r['cnn'] is not None)
     on_block = sum(1 for r in Z if r['block'])
     unknown = sum(1 for r in Z if r['kind'] == 'unknown')
@@ -679,7 +685,7 @@ def main():
             'pulled': pulled, 'built': time.strftime('%Y-%m-%d'),
             'units': {'length': 'm', 'spaces': 'estimated parking spaces (curbs/README.md)'},
             'kinds': ORDER[:-1] + ['permit', 'unknown'],
-            'zones': len(Z), 'zones_on_a_street': placed, 'zones_on_a_block': on_block, 'zones_rules_unknown': unknown,
+            'zones': len(Z), 'zone_id_chars': ZID, 'zone_ids_shared': clash, 'zones_on_a_street': placed, 'zones_on_a_block': on_block, 'zones_rules_unknown': unknown,
             'note': "k: kind → [curb length m, spaces]; 'permit' is time-limited curb in a residential permit area (split out of 'limited'); n: zones; rpp: permit areas named; blk: the assessor block a side mostly fronts; cnns: streets around a block"}
     os.makedirs(a.out, exist_ok=True)
     for name, data in (('facts_sides.json', {**meta, 'sides': sides}), ('facts_blocks.json', {**meta, 'blocks': blocks_out})):
@@ -698,7 +704,7 @@ def main():
                     set_ids[pids] = len(sets); sets.append(list(pids))
                 # kept small (the tiles are about 20 MB): the page compares a live zone with its saved one by i, the
                 # rule set and the ends of the line; streets and blocks are in the facts files
-                p = {'k': bucket(r), 'sp': round(r['sp'], 1), 'i': z['curb_zone_id'][:6], 'ps': set_ids[pids], 'len': round(r['len'], 1)}
+                p = {'k': bucket(r), 'sp': round(r['sp'], 1), 'i': z['curb_zone_id'][:ZID], 'ps': set_ids[pids], 'len': round(r['len'], 1)}
                 if z.get('last_updated_date'): p['u'] = int(time.strftime('%Y%m%d', time.gmtime(z['last_updated_date'] / 1000)))
                 f.write(json.dumps({'type': 'Feature', 'properties': p,
                                     'geometry': {'type': 'LineString', 'coordinates': [[round(x, 6), round(y, 6)] for x, y, *_ in r['c']]}},

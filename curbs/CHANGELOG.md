@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-11 (curb-zone-ids)
+- Zones are named by the first 8 characters of SFMTA's id, not 6 (3,229 zones shared their first 6). Older 6-character links still open the zone. Takes effect after the next Curb facts run.
+
 ## 2026-12-10 (curb-node-edges)
 - Intersection circles and squares have a dark edge, so the shapes are easier to tell apart; a little bigger in Follow mode.
 

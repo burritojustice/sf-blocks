@@ -984,6 +984,7 @@ function diffNow() {
   const saved = new Map();
   for (const f of map.querySourceFeatures('saved', { sourceLayer: 'zones' })) {
     const p = f.properties, cs = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat();
+    if (p.i) ZID = String(p.i).length;
     const v = saved.get(p.i) || { p, cs: [] };
     v.cs.push(...cs); saved.set(p.i, v);
   }
@@ -992,7 +993,7 @@ function diffNow() {
   for (const z of zones.values()) {
     const c = z.geometry?.coordinates; if (!c || c.length < 2) continue;
     const bb = bboxOf(c); if (bb[2] < w || bb[0] > e || bb[3] < so || bb[1] > n) continue;
-    const i = z.curb_zone_id.slice(0, 6), sv = saved.get(i);
+    const i = zid(z.curb_zone_id), sv = saved.get(i);
     liveIds.add(i);
     if (!sv) { out.set(z.curb_zone_id, { what: 'new', geom: c }); continue; }
     const why = [];
@@ -1571,7 +1572,12 @@ const chgRank = p => p.s === 'changed' && /kind/.test(p.why || '') ? 0 : p.s ===
 let chgList = [];
 // the history (data/curbs/history/: one file per pull, and index.json); without it, just changes.geojson
 let chgHist = null, chgRange = 'last';
-const zoneHist = new Map();   // zone id (first 6) → [{ p: pull, s, k0, k, why }], newest first
+const zoneHist = new Map();   // zone id (first 6 or 8) → [{ p: pull, s, k0, k, why }], newest first
+// Zones are named by the start of SFMTA's id: 6 characters until 2026-12 (3,229 of 357,000 shared theirs), 8 since.
+// The length comes from the tiles; links and history of either length still match.
+let ZID = 6;
+const zid = id => String(id).slice(0, ZID);
+const sameZone = (a, b) => { a = String(a); b = String(b); const n = Math.min(a.length, b.length); return n >= 6 && a.slice(0, n) === b.slice(0, n); };
 function loadChanges() {
   fetch(BASE + 'data/curbs/history/index.json').then(r => r.ok ? r.json() : null).then(async idx => {
     if (idx?.pulls?.length) {
@@ -1608,7 +1614,7 @@ function showChanges(j) {
 }
 // a curb's changes in our pulls, for its card
 function histHTML(i) {
-  const h = zoneHist.get(i); if (!h?.length) return '';
+  const h = zoneHist.get(String(i).slice(0, 8)) || zoneHist.get(String(i).slice(0, 6)); if (!h?.length) return '';
   return '<div class="zhist">' + h.map(e => `<div><span class="muted">${e.s === 'new' ? 'New' : e.s === 'gone' ? 'Gone' : 'Changed'} in the ${e.p} pull:</span> ${esc(e.s === 'changed' && e.k0 !== e.k ? `${kindName(e.k0)} → ${kindName(e.k)}` : e.s === 'changed' ? 'new rules' : kindName(e.k))}</div>`).join('') + '</div>';
 }
 function setChgMode(m) {
@@ -1886,7 +1892,7 @@ function zoneHTML(id) {
   const s = streets && z._cnn != null && streets.get(z._cnn);
   return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
-    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>SFMTA's date ${dated(z.last_updated_date)}` : '') + '</span>' + histHTML(String(id).slice(0, 6)) + diffLine(id) + rulesHTML(z);
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>SFMTA's date ${dated(z.last_updated_date)}` : '') + '</span>' + histHTML(String(id)) + diffLine(id) + rulesHTML(z);
 }
 // a saved curb (from the tiles): kind, length, spaces, when SFMTA last updated it, and its rules from the rule set
 function savedHTML(f) {
@@ -2311,9 +2317,10 @@ function refreshPopup() {
     const want = { cnn: Q.get('cnn'), zone: Q.get('zone'), node: Q.get('node') };
     if (want.node) needNodes().then(f => { if (!f?.nodes[want.node]) return; setPin({ node: want.node }); if (!h) map.jumpTo({ center: f.nodes[want.node].ll, zoom: 17.5 }); });
     if (want.cnn) streetsReady.then(() => { const s = streets?.get(+want.cnn); if (!s) return; setPin({ cnn: s.cnn }); if (!h) { const b = new maplibregl.LngLatBounds(); s.ll.forEach(p => b.extend(p)); map.fitBounds(b, { padding: 120, maxZoom: 18 }); } });
-    // a saved curb (6 characters): look for it in the saved tiles once the link's view has loaded
+    // a saved curb (6 or 8 characters): look for it in the saved tiles once the link's view has loaded; a 6-character
+    // link matches an 8-character tile id by its start, and the other way round
     if (want.zone && want.zone.length <= 8) map.once('idle', function find(tries = 0) {
-      const f = map.querySourceFeatures('saved', { sourceLayer: 'zones', filter: ['==', ['get', 'i'], want.zone] })[0];
+      const fs = map.querySourceFeatures('saved', { sourceLayer: 'zones' }), f = fs.find(f => f.properties.i === want.zone) || fs.find(f => sameZone(f.properties.i, want.zone));
       if (f) setPin({ saved: { properties: { ...f.properties }, geometry: f.geometry } });
       else if (tries < 5) setTimeout(() => find(tries + 1), 800);
     });

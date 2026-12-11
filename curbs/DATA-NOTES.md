@@ -25,11 +25,17 @@ Notes from building the [SF Curbs & Parking](https://burritojustice.github.io/sf
 16. **Lines aren't tied to street ids.** Zones carry street names but not the city's street (CNN) ids. We match each to a street and side by distance and direction: 99.2% place on a street side and 98.4% on an assessor block. SFMTA's lines run about 5.7 m (median) from the street centerlines.
 17. **RPP areas are words in a rule.** Permit areas appear as user classes like "residential permit z", not as a code or field on the zone.
 
+- **Zone ids:** we name zones by the start of SFMTA's `curb_zone_id`. Six characters left 3,229 of 357,000 zones sharing theirs; eight (since 2026-12-11) leaves about 15, and the build logs any. Old six-character links still open a zone that starts that way.
+
 ## Rules
 
 18. **No names or descriptions.** A rule has activities, purposes, user classes, limits, rates and times, but no title or sign text, so there's nothing to show a person but what we build from the parts.
 19. **Times cross midnight** (e.g. 18:00–02:00) and rules are ranked by `priority` when they overlap. Both are allowed by CDS, but every reader has to handle them.
 20. **Rule ids get re-issued.** Between 2026-12-05 and 2026-12-07, 425 zones got a different set of rule ids with no change in what kind of curb they are. A diff by rule id alone overstates change, so we split "kind" changes from "rules only" changes.
+
+- **Permit exemptions drop out on street-cleaning days.** In 7,708 of 25,728 zones that have a residential permit exemption, a time limit and street cleaning (2026-12-07 pull), the exemption leaves out the cleaning day entirely, so read literally the time limit binds permit holders all that day, not just during the two hours of cleaning. It clusters by permit area (Q 92%, W 83%, P 81%, HV 74%, X 72%, I 68%, S 63%; H, T, N, M under 2%) and by date (zones last updated in 2020: 50%; 2019: 29%; 2024: 15%), which looks like how areas were entered rather than real signs. The data has no field for who entered a zone. We assume the exemption holds outside the cleaning hours. Full list by zone: #219.
+- **Other rule problems** (#219, CSV by zone): the same policy listed more than once; times that end before they start and aren't overnight (loading 06:00–02:00); rules always under a higher-priority rule (meter rates under an all-week "no parking"); two different rules at the same times and priority (2 hr and 4 hr); times written as spreadsheet dates (`12/30/1899 8:00:00 AM`) or `7:00`, and `tues`.
+- **Double curbs:** about 4,400 zones overlap another zone on the same curb for 5 m or more (#219).
 
 ## Dates and change
 
