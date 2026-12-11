@@ -1,0 +1,1 @@
+- Curb facts names zones by 8 characters of their id (was 6, which 3,229 zones shared) and logs any that still clash; the curbs map reads either length.
