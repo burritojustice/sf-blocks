@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-11 (curb-node-circles)
+- Intersection drawings show the intersection as a small circle with each street starting at its edge. A divided street's two roadways (Dolores, Guerrero south of Cesar Chavez, Market here and there) are drawn side by side with the median between, not angled in to a point. Pairs need the street of each leg, which comes with the next Curb facts run; until then nothing pairs.
+
 ## 2026-12-11 (curb-zone-ids)
 - Zones are named by the first 8 characters of SFMTA's id, not 6 (3,229 zones shared their first 6). Older 6-character links still open the zone. Takes effect after the next Curb facts run.
 

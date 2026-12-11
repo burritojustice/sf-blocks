@@ -338,6 +338,10 @@ def write_nodes(out, Z, pulled):
         n0 = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
         out_legs, near = [], collections.defaultdict(lambda: [0.0, 0.0])
         appr = dl = pd = xw = 0
+        names = []
+        for c, _ in legs:
+            if segs[c]['name'] not in names:
+                names.append(segs[c]['name'])
         for cnn, end in legs:
             m = st[cnn]['m'] if end == 'f' else st[cnn]['m'][::-1]
             # the leg's direction: toward the point 15 m out (or its far end)
@@ -395,13 +399,11 @@ def write_nodes(out, Z, pulled):
                     dl += ok == 1
                     pd += ok == 0.5
                 leg.append([top, 1 if is_appr else 0, ok])
+            # which street the leg is (index into 'name'), so drawings can pair a divided street's two roadways
+            leg.append(names.index(segs[cnn]['name']))
             out_legs.append(leg)
         if not appr and not near:
             continue
-        names = []
-        for c, _ in legs:
-            if segs[c]['name'] not in names:
-                names.append(segs[c]['name'])
         nodes[str(node)] = {'ll': [round(n0[0] / KX, 5), round(n0[1] / KY, 5)], 'name': names, 'legs': out_legs, 'a': appr, 'dl': dl, 'pd': pd, 'xw': xw,
                             'k': {k: [round(v[0]), round(v[1], 1)] for k, v in sorted(near.items(), key=lambda kv: -kv[1][0]) if v[0] >= 0.5}}
         if str(node) in cont:
@@ -416,7 +418,7 @@ def write_nodes(out, Z, pulled):
         if near.get('red', [0])[0] > 0:
             tot['red'] += 1
     meta = {'pulled': pulled, 'built': time.strftime('%Y-%m-%d'),
-            'note': (f"intersections: ll; name (streets); legs: [bearing out from the corner, left side, right side], each side [kind filling most "
+            'note': (f"intersections: ll; name (streets); legs: [bearing out from the corner, left side, right side, street (index into name)], each side [kind filling most "
                      f"of the first {DAYLIT_FT - CURVE_FT} ft of straight curb (the corner's curve is the rest of the {DAYLIT_FT} ft), 1 if an approach, 1 if daylighted ({'/'.join(sorted(CLEAR))} fill 80% of it), 0.5 if partly (3 ft or more), else 0]; "
                      f"a: approaches; dl: daylighted approaches; pd: partly daylighted; xw: crosswalk zones within {NEAR_M} m; k: kind -> [m, spaces] within {NEAR_M} m"),
             'totals': dict(tot)}

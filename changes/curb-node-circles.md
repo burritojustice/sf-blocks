@@ -1,0 +1,2 @@
+- Curb facts: each intersection leg records its street (an index into the corner's names).
+- Curbs: intersection drawings use a circle, and draw a divided street's two roadways side by side.
