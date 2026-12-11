@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.11 (#220)
+- Curb facts names zones by 8 characters of their id (was 6, which 3,229 zones shared) and logs any that still clash; the curbs map reads either length.
+
 ## 2026.12.10.9 (#217)
 - Curbs: dark edges on intersection circles and squares, bigger in Follow mode.
 
