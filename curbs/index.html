@@ -480,17 +480,28 @@ async function getJSON(url) {
   const j = await r.json();
   return j.data ?? j;
 }
-async function loadBox(s, n, w, e, tries = 0) {
+async function loadBox(s, n, w, e, tries = 0, cell = null) {
   let d;
   try { d = await job(() => getJSON(`${API}/zones?min_lat=${s.toFixed(5)}&max_lat=${n.toFixed(5)}&min_lng=${w.toFixed(5)}&max_lng=${e.toFixed(5)}`)); }
-  catch (err) { if (tries < 4) { boxWaits++; status(); await new Promise(r => setTimeout(r, 2500 * (tries + 1))); boxWaits--; return loadBox(s, n, w, e, tries + 1); } throw err; }
+  catch (err) { if (tries < 4) { boxWaits++; status(); await new Promise(r => setTimeout(r, 2500 * (tries + 1))); boxWaits--; return loadBox(s, n, w, e, tries + 1, cell); } throw err; }
   const list = d.zones || d;
   if (list.length >= CAP) {           // the API stops at 500: split and ask again
     const ms = (s + n) / 2, mw = (w + e) / 2;
-    await Promise.all([loadBox(s, ms, w, mw), loadBox(s, ms, mw, e), loadBox(ms, n, w, mw), loadBox(ms, n, mw, e)]);
+    await Promise.all([loadBox(s, ms, w, mw, 0, cell), loadBox(s, ms, mw, e, 0, cell), loadBox(ms, n, w, mw, 0, cell), loadBox(ms, n, mw, e, 0, cell)]);
     return;
   }
-  for (const z of list) if (!zones.has(z.curb_zone_id)) { zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); placeZone(z); }
+  for (const z of list) if (!zones.has(z.curb_zone_id)) { z._cell = cell; zones.set(z.curb_zone_id, z); z.curb_policy_ids.forEach(needPolicy); placeZone(z); }
+}
+// Live zones are kept for the cells near the view only: walking or riding with Follow on loaded cell after cell and
+// kept every zone, redrawing them all on each move, until Safari ran out of memory and reloaded the page.
+const KEEP_CELLS = PHONE ? 36 : 80;
+function pruneCells() {
+  if (cells.size <= KEEP_CELLS) return;
+  const c = map.getCenter(), far = [...cells.keys()].map(k => { const [x, y] = k.split(',').map(Number); return [k, Math.hypot((x + 0.5) * CELL - c.lng, ((y + 0.5) * CELL - c.lat) * 1.27)]; })
+    .sort((a, b) => b[1] - a[1]).slice(0, cells.size - KEEP_CELLS).map(([k]) => k);
+  const drop = new Set(far); far.forEach(k => cells.delete(k));
+  let n = 0; for (const [id, z] of zones) if (drop.has(z._cell)) { zones.delete(id); n++; }
+  if (n) redrawSoon();
 }
 function loadView() {
   if (map.getZoom() < MIN_ZOOM || !liveOn) { status(); return; }
@@ -499,8 +510,9 @@ function loadView() {
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
     const k = x + ',' + y;
     if (cells.has(k)) continue;
-    cells.set(k, loadBox(y * CELL, (y + 1) * CELL, x * CELL, (x + 1) * CELL).then(redrawSoon, err => { console.warn(err); cells.delete(k); failed++; status(); }));
+    cells.set(k, loadBox(y * CELL, (y + 1) * CELL, x * CELL, (x + 1) * CELL, 0, k).then(redrawSoon, err => { console.warn(err); cells.delete(k); failed++; status(); }));
   }
+  pruneCells();
   status();
 }
 
@@ -690,7 +702,11 @@ let endsKey = '';
 function nodeKey() { $('node-key').hidden = !($('nodes-on').getAttribute('aria-pressed') === 'true' && map.getZoom() >= TILE_MIN); }
 // street names over everything we draw (end marks, arrows, intersections)
 function labelsUp() { for (const l of map.getStyle().layers) if (l.type === 'symbol' && /^roads_labels/.test(l.id)) map.moveLayer(l.id); }
+let endsAt = 0, endsTimer = null;
 function endsSoon() {
+  // while following, the map moves on every fix: work out the end marks at most every 5 s
+  if (following && Date.now() - endsAt < 5000) { clearTimeout(endsTimer); endsTimer = setTimeout(endsSoon, 5000 - (Date.now() - endsAt)); return; }
+  endsAt = Date.now();
   const z = map.getZoom(), src = map.getSource('ends'); if (!src) return;
   if (z < TILE_MIN) { if (endsKey) { src.setData({ type: 'FeatureCollection', features: [] }); endsKey = ''; } return; }
   const b = map.getBounds(), live = liveOn && z >= MIN_ZOOM && zones.size;
@@ -1773,8 +1789,20 @@ const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get',
 const NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]];
 const NODE_COL = { full: '#2b8a3e', part: '#f08c00', none: '#e03131', na: '#adb5bd' };
 const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 4.5, 17, 8.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.56, 17, 1.06];
+// Follow is remembered (localStorage, refreshed on each fix): Safari on phones throws away background tabs and
+// reloads them, so a reload within FOLLOW_KEEP of the last fix turns it back on. While following, a screen wake
+// lock keeps the phone from sleeping (a sleeping phone is the usual way the tab gets thrown away).
+const FOLLOW_KEEP = 30 * 60 * 1000;
+let wake = null;
+function keepAwake(on) {
+  if (on && !wake && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {});
+  if (!on && wake) { wake.release().catch(() => {}); wake = null; }
+}
+document.addEventListener('visibilitychange', () => { if (following) keepAwake(true); });
 function setFollow(on, geo) {
   following = on; followCam = true; followPrev = followMove = null; setPressed('follow-btn', on); document.body.classList.toggle('following', on);
+  try { if (on) localStorage.setItem('curbs-follow', String(Date.now())); else localStorage.removeItem('curbs-follow'); } catch (e) {}
+  keepAwake(on);
   if (map.getLayer('nodes-dot')) { map.setPaintProperty('nodes-dot', 'circle-radius', on ? NODE_R1 : NODE_R); map.setLayoutProperty('nodes-sq', 'icon-size', on ? NODE_S1 : NODE_S); }
   if (on) {
     needNodes();
@@ -1793,6 +1821,7 @@ function followCamera(ll) {
 }
 function followAt(ll, recenter) {
   followLL = ll;
+  try { localStorage.setItem('curbs-follow', String(Date.now())); } catch (e) {}
   if (!nodeFacts) { needNodes().then(f => f && following && followAt(ll)); }
   const m = p => [p[0] * Math.cos(ll[1] * Math.PI / 180) * 111320, p[1] * 110540], me = m(ll);
   const dist = p => { const q = m(p); return Math.hypot(q[0] - me[0], q[1] - me[1]); };
@@ -1998,6 +2027,9 @@ function refreshPopup() {
   map.on('dragstart', e => { if (following && followCam && e.originalEvent) { followCam = false; zoomNote('Map left alone; tap 🚶 to follow again', 4000); } });
   geo.on('geolocate', e => { if (following) followAt([e.coords.longitude, e.coords.latitude]); });
   geo.on('trackuserlocationend', () => { if (following && geo._watchState === 'OFF') setFollow(false, geo); });
+  // back on after a reload, if it was on lately
+  map.once('load', () => { let t = 0; try { t = +localStorage.getItem('curbs-follow') || 0; } catch (e) {}
+    if (t && Date.now() - t < FOLLOW_KEEP) setTimeout(() => { if (!following) { setFollow(true, geo); zoomNote('Following again (the page had reloaded)', 4000); } }, 800); });
   pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
   map.on('load', () => {
     fixBasemap();

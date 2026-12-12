@@ -2,6 +2,12 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-11 (curb-follow-keep)
+- Follow comes back on by itself when Safari reloads the page within 30 minutes of the last location fix.
+- While following, the screen is kept awake (where the browser allows it), since a sleeping phone is the usual way Safari throws a tab away.
+- Live curbs keep only the cells near the view (36 on phones, 80 on computers), so walking or riding with Follow no longer piles up zones until the page runs out of memory.
+- While following, the zone end marks are worked out at most every 5 seconds.
+
 ## 2026-12-11 (curb-node-circles)
 - Intersection drawings show the intersection as a small circle with each street starting at its edge. A divided street's two roadways (Dolores, Guerrero south of Cesar Chavez, Market here and there) are drawn side by side with the median between, not angled in to a point. Pairs need the street of each leg, which comes with the next Curb facts run; until then nothing pairs.
 
