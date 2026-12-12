@@ -60,7 +60,14 @@ def main():
     since = git('log', '-1', '--format=%H', '--', 'VERSION')
     changed = [ROOT / f for f in git('diff', '--name-only', since, 'HEAD', '--', 'scripts').splitlines()] if since else []
     # pull requests merged since then, from their merge commits ("Merge pull request #212 from …")
-    prs = sorted({int(n) for n in re.findall(r'Merge pull request #(\d+)', git('log', '--merges', '--format=%s', f'{since}..HEAD'))}) if since else []
+    # only the ones that brought a change note: docs-only PRs (no note) merged in between aren't part of the version
+    prs = []
+    for line in (git('log', '--merges', '--format=%H %s', f'{since}..HEAD').splitlines() if since else []):
+        sha, _, subj = line.partition(' ')
+        m = re.search(r'Merge pull request #(\d+)', subj)
+        if m and any(f.startswith('changes/') and f != 'changes/README.md' for f in git('diff', '--name-only', f'{sha}^1', sha).split()):
+            prs.append(int(m[1]))
+    prs.sort()
     stamped = []
     for p in changed:
         if not p.exists() or p.suffix != '.py': continue
