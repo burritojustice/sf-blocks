@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-12 (curb-node-straight)
+- Divided streets pair up even when their roadways splay up to 80° at the corner (Dolores & 17th's north side, 64°), and a street that carries on across the corner is drawn straight through it, so the roadways no longer veer off at an angle (Dolores & 19th).
+
 ## 2026-12-11 (curb-follow-keep)
 - Follow comes back on by itself when Safari reloads the page within 30 minutes of the last location fix.
 - While following, the screen is kept awake (where the browser allows it), since a sleeping phone is the usual way Safari throws a tab away.

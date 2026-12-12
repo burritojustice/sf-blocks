@@ -1722,14 +1722,24 @@ const titleSt = n => n.replace(/^0(\d)/, '$1').toLowerCase().replace(/\b\w/g, c 
 // drawn as one street, the two roadways side by side along their shared direction, not angled in to a point.
 // Legs carry their street (leg[3], an index into n.name) from the 2026-12-11 facts on; without it nothing pairs.
 const NODE_RC = 11;
+const angDiff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+const angMean = (a, b) => { const r = d => d * Math.PI / 180; return (Math.atan2(Math.sin(r(a)) + Math.sin(r(b)), Math.cos(r(a)) + Math.cos(r(b))) * 180 / Math.PI + 360) % 360; };
+// Units to draw: a divided street's two roadways (two legs of the same street within 80°: the bearings, taken 15 m
+// out, splay apart across the median, 64° at Dolores & 17th) or a single leg, each with a direction m. A street
+// that carries on across the corner is drawn straight: both sides take the axis between them (Dolores & 19th's
+// roadways otherwise veered off at 341°).
 function nodeUnits(n) {
-  const legs = n.legs, used = new Set(), units = [], diff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-  const pairs = [];
+  const legs = n.legs, used = new Set(), units = [], pairs = [];
   for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++)
-    if (legs[i][3] != null && legs[i][3] === legs[j][3] && diff(legs[i][0], legs[j][0]) < 60) pairs.push([diff(legs[i][0], legs[j][0]), i, j]);
+    if (legs[i][3] != null && legs[i][3] === legs[j][3] && angDiff(legs[i][0], legs[j][0]) < 80) pairs.push([angDiff(legs[i][0], legs[j][0]), i, j]);
   pairs.sort((a, b) => a[0] - b[0]);
-  for (const [, i, j] of pairs) { if (used.has(i) || used.has(j)) continue; used.add(i); used.add(j); units.push([legs[i], legs[j]]); }
-  legs.forEach((l, i) => { if (!used.has(i)) units.push([l]); });
+  for (const [, i, j] of pairs) { if (used.has(i) || used.has(j)) continue; used.add(i); used.add(j); units.push({ legs: [legs[i], legs[j]], m: angMean(legs[i][0], legs[j][0]), st: legs[i][3] }); }
+  legs.forEach((l, i) => { if (!used.has(i)) units.push({ legs: [l], m: l[0], st: l[3] }); });
+  for (const u of units) {
+    if (u.st == null || u.straight) continue;
+    const o = units.find(v => v !== u && v.st === u.st && !v.straight && angDiff(v.m, u.m + 180) < 35);
+    if (o) { const ax = angMean(u.m, o.m + 180); u.m = ax; o.m = (ax + 180) % 360; u.straight = o.straight = true; }
+  }
   return units;
 }
 function nodeSVG(n) {
@@ -1748,10 +1758,10 @@ function nodeSVG(n) {
     }
   };
   for (const u of nodeUnits(n)) {
-    if (u.length === 1) { const [ux, uy, px, py] = dir(u[0][0]); road(u[0], ux, uy, px, py, 0, 7, 6.5); continue; }
-    // the shared direction, and which roadway is on the left of it looking out
-    const rad = d => d * Math.PI / 180, m = Math.atan2(Math.sin(rad(u[0][0])) + Math.sin(rad(u[1][0])), Math.cos(rad(u[0][0])) + Math.cos(rad(u[1][0]))) * 180 / Math.PI;
-    const rel = l => ((l[0] - m + 540) % 360) - 180, [a, b] = rel(u[0]) < rel(u[1]) ? u : [u[1], u[0]], [ux, uy, px, py] = dir(m);
+    const [ux, uy, px, py] = dir(u.m);
+    if (u.legs.length === 1) { road(u.legs[0], ux, uy, px, py, 0, 7, 6.5); continue; }
+    // which roadway is on the left looking out
+    const rel = l => ((l[0] - u.m + 540) % 360) - 180, [a, b] = rel(u.legs[0]) < rel(u.legs[1]) ? u.legs : [u.legs[1], u.legs[0]];
     out.push(`<line x1="${f(ux * r)}" y1="${f(uy * r)}" x2="${f(ux * R)}" y2="${f(uy * R)}" stroke="#dfe4ea" stroke-width="4" stroke-dasharray="2 2"/>`);   // the median
     road(a, ux, uy, px, py, -8.5, 6.5, 5.2); road(b, ux, uy, px, py, 8.5, 6.5, 5.2);
   }
