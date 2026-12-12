@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.12 (#223, #224)
+- Curbs: Follow survives a page reload, keeps the screen awake, and live curbs drop far-off cells so the page doesn't run out of memory.
+
 ## 2026.12.11.2 (#222)
 - Curb facts: each intersection leg records its street (an index into the corner's names).
 - Curbs: intersection drawings use a circle, and draw a divided street's two roadways side by side.

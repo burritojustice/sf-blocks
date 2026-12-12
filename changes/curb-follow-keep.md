@@ -1,1 +1,0 @@
-- Curbs: Follow survives a page reload, keeps the screen awake, and live curbs drop far-off cells so the page doesn't run out of memory.
