@@ -1,1 +1,0 @@
-- Curbs: corner drawings pair divided streets up to 80° apart and draw a street straight through the corner.

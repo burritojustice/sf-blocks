@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.12.4 (#228)
+- Curbs: corner drawings pair divided streets up to 80° apart and draw a street straight through the corner.
+
 ## 2026.12.12.3 (#227)
 - Stamp version lists only pull requests that brought a change note (docs-only ones merged in between are left out).
 
