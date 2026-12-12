@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.12.3 (#227)
+- Stamp version lists only pull requests that brought a change note (docs-only ones merged in between are left out).
+
 ## 2026.12.12.2 (#225)
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
 

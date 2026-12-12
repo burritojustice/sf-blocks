@@ -1,1 +1,0 @@
-- Stamp version lists only pull requests that brought a change note (docs-only ones merged in between are left out).
