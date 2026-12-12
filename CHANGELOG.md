@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.12.2 (#225)
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-07 curb pull.
+
 ## 2026.12.12 (#223, #224)
 - Curbs: Follow survives a page reload, keeps the screen awake, and live curbs drop far-off cells so the page doesn't run out of memory.
 
