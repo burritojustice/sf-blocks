@@ -1,0 +1,1 @@
+- Curbs: a curb's rules shown as a week table (hover: from now; pinned: the whole week), and intersection icons all one size.

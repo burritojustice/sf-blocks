@@ -58,6 +58,10 @@ The map itself still shows intersections as dots (colored by daylighting, square
 - **MapLibre GL JS** for the map and **PMTiles** for the saved curb tiles. The diagram itself is hand-built SVG in the page.
 - **Headless Chromium with Playwright** for checking cards and diagrams (scripts in the scratchpad, not committed).
 
+## Tried and set aside
+
+- **Two zones per side (2026-12-14).** Drawing each side's first two (or more) zones in order, over the first 40 ft past where the curb starts, on 27 intersections run through the build with live SFMTA zones. Of 210 sides with curb, 169 have a different kind next, but only 52 of those start within the 10 ft that decides daylighting, and many of those start at the same spot as the first zone (a parking zone laid over the red: the overlap problem below), not paint next to paint. It didn't change the daylighting counts and made the small drawing busy, so the card keeps one kind per side. It may still be worth it in a bigger drawing (the export in #230).
+
 ## Overlapping and duplicate zones
 
 SFMTA's data has many zones drawn twice over the same curb (#219): about 4,400 zones overlap another for 5 m or more. Some are a long all-day "no parking" zone with the parking zones laid on top; some are copies; most are neighbors that run into each other by a few meters.

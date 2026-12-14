@@ -2,6 +2,10 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-14 (curb-rules-week)
+- A curb's rules as a week (#218): hovering shows today and the next three days from now; the pinned card shows the whole week, days across and time bands down, with meter rates, time limits ("2 hr · S ok" where a permit area is exempt), loading, street cleaning and no parking. A meter and a time limit at the same times merge into one cell; other same-priority conflicts are marked * with a note. The list of rules is folded below.
+- Intersection dots and squares are all one size (fully daylighted ones were smaller); a little bigger in Follow mode.
+
 ## 2026-12-14 (curb-node-card)
 - Intersection cards show the CNN, put the key on one line ("Key: ◐ partly ✕ parking to corner"), and say when the city's list has the corner's continental crosswalks as undetermined.
 - Corner curb is placed by the street's own line, so a roadway that bends away (Guerrero below Cesar Chavez) no longer shows its outer curb on the median side, and long zones land on the right side (Guerrero & 18th).
