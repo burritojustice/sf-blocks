@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.14 (#231)
+- Curb facts: corner curb placed and measured along each street's own line; big intersections look further out for the corner's curb; continental crosswalks marked undetermined where the city says so.
+- Curbs: intersection cards show the CNN, a one-line key, and undetermined continental crosswalks.
+
 ## 2026.12.12.4 (#228)
 - Curbs: corner drawings pair divided streets up to 80° apart and draw a street straight through the corner.
 
