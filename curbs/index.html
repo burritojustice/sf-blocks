@@ -157,7 +157,8 @@ body.following .panel.folded #strip, body.following .panel.folded #strip-em, bod
 .fbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; } .fbar.flat { display: flex; overflow: hidden; } .fbar.flat i { position: static; }
 .fbar .fme { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; background: #1b1f27; border: 1.5px solid #fff; border-radius: 3px; }
 .fnext { font-size: 12px; } .fcor { margin-top: 6px; padding-top: 6px; border-top: 1px solid #eef0f3; font-size: 13px; }
-.nkey { align-self: start; margin-top: 2px; display: flex; flex-direction: column; font-size: 11px; color: #6b7280; line-height: 1.5; } .nkey b { display: inline-block; width: 16px; text-align: center; margin-right: 3px; font-weight: 600; }
+.nrow2 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-top: 2px; } .nrow2 .ninfo { flex: 1 1 180px; }
+.nkey { align-self: start; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 0 8px; white-space: nowrap; font-size: 11px; color: #6b7280; line-height: 1.5; } .nkey b { display: inline-block; width: 16px; text-align: center; margin-right: 3px; font-weight: 600; }
 .nkey .kt { height: 4px; background: #495057; border-radius: 2px; vertical-align: middle; width: 14px; margin-right: 5px; } .nkey .kp { color: #e8590c; } .nkey .kx { color: #c92a2a; }
 .ncc { font-size: 12.5px; margin-top: 4px; }
 .ninfo summary { cursor: pointer; font-size: 12px; color: #6b7280; } .ninfo summary::marker { font-size: 10px; }
@@ -761,7 +762,7 @@ function followHTML(cnn, f) {
     side = `<div class="fside"><span class="muted">Your side (${f.side}) · ${Math.round(v.spaces)} spaces</span><div class="fbar${parts.length ? '' : ' flat'}">${bar}</div>${next ? `<div class="fnext">${next}</div>` : ''}</div>`;
   }
   const n = nodeFacts?.nodes[tn], nn = n ? n.name.map(titleSt).filter(x => x !== titleSt(s.name)) : [];
-  const corner = n ? `<div class="fcor">Next: <b>${esc(nn.join(' & ') || titleSt(toward))}</b>${n.cc ? ' · 🦓' : ''}${n.a ? ` · <b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl || n.pd ? '#e8590c' : '#c92a2a'}">daylighted ${n.dl} of ${n.a}${n.pd ? `, ${n.pd} partly` : ''}</b>` : ''}</div>`
+  const corner = n ? `<div class="fcor">Next: <b>${esc(nn.join(' & ') || titleSt(toward))}</b>${n.cc > 0 ? ' · 🦓' : ''}${n.a ? ` · <b style="color:${n.dl === n.a ? '#2b8a3e' : n.dl || n.pd ? '#e8590c' : '#c92a2a'}">daylighted ${n.dl} of ${n.a}${n.pd ? `, ${n.pd} partly` : ''}</b>` : ''}</div>`
     : `<div class="fcor">Next: <b>${esc(titleSt(toward))}</b></div>`;
   return `<div class="ftop">${kindPie(all.kinds)}<div><b>${esc(titleSt(s.name))}</b>${arrow}<div class="muted">to ${esc(titleSt(toward))} · ${fmtShort(s.len)}</div>` +
     `<div class="fsum">${sp} parking space${sp === 1 ? '' : 's'}${dw ? ` · ${dw} driveway${dw === 1 ? '' : 's'}` : ''}</div><div class="muted fsum">${top}</div></div></div>${side}${corner}`;
@@ -1705,7 +1706,7 @@ function needNodes() {
   return nodesP ||= fetch(BASE + 'data/curbs/facts_nodes.json').then(r => r.ok ? r.json() : null).then(j => {
     if (!j) return null;
     nodeFacts = j;
-    map.getSource('nodes')?.setData({ type: 'FeatureCollection', features: Object.entries(j.nodes).map(([c, n]) => ({ type: 'Feature', properties: { cnn: c, st: !n.a ? '' : n.dl === n.a ? 'full' : n.dl || n.pd ? 'part' : 'none', cc: !!n.cc }, geometry: { type: 'Point', coordinates: n.ll } })) });
+    map.getSource('nodes')?.setData({ type: 'FeatureCollection', features: Object.entries(j.nodes).map(([c, n]) => ({ type: 'Feature', properties: { cnn: c, st: !n.a ? '' : n.dl === n.a ? 'full' : n.dl || n.pd ? 'part' : 'none', cc: n.cc > 0 }, geometry: { type: 'Point', coordinates: n.ll } })) });
     return j;
   }).catch(() => null);
 }
@@ -1781,10 +1782,10 @@ function nodeHTML(cnn) {
     row('Bus', len(['bus']), kindCol('bus')) + row('Driveway', len(['driveway']), kindCol('driveway'), dw ? `${dw}` : '') +
     row('Loading', len(['yellow', 'white']), kindCol('yellow')) + row('Parking', len(['parking', 'limited', 'permit', 'metered', 'blue', 'motorcycle']), kindCol('parking'), `${Math.round(sp - dw)} sp`) +
     `</table><div class="muted nsm">within ${nearFt} of the corner</div>`;
-  const cc = n.cc ? `<div class="ncc">🦓 Continental crosswalks${n.cc > 1 ? ` · ${n.cc}` : ''}</div>` : '';
-  const key = `<div class="nkey"><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parking to corner</span></div>`;
-  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div>${key}` +
-    `<details class="ninfo"><summary>About daylighting (AB 413)</summary><div class="muted asm">No parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details></div>${cc}`;
+  const cc = n.cc > 0 ? `<div class="ncc">🦓 Continental crosswalks${n.cc > 1 ? ` · ${n.cc}` : ''}</div>` : n.cc === -1 ? `<div class="ncc muted">Continental crosswalks: undetermined in the city's data</div>` : '';
+  const key = `<div class="nkey"><span>Key:</span><span><b class="kp">◐</b>partly</span><span><b class="kx">✕</b>parking to corner</span></div>`;
+  return `<b>${esc(n.name.map(titleSt).join(' & '))}</b> <span class="muted nsm">· CNN ${esc(cnn)}</span><div>${day}</div><div class="ntop">${nodeSVG(n)}<div>${table}</div><div class="nrow2">${key}` +
+    `<details class="ninfo"><summary>About daylighting (AB 413)</summary><div class="muted asm">No parking within 20 ft of a crosswalk on the side traffic comes from. Counted when ${DAYLIT_KINDS} fills the first 10 ft of straight curb (the corner's curve covers the rest of the 20 ft); 3 ft or more counts as partly. Citywide, ${pc(T.dl || 0, T.appr || 0)} of approaches are daylighted${T.pd ? ` and ${pc(T.pd, T.appr)} partly` : ''}, and every approach at ${pc(T.full || 0, T.nodes || 0)} of intersections. From the ${esc(nodeFacts.pulled || '')} pull.</div></details></div></div>${cc}`;
 }
 // --- Follow -----------------------------------------------------------------------------------------------
 // While on: the map tracks you (MapLibre's locate, kept clear of the card with camera padding) and the card shows

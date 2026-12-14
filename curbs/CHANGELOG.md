@@ -2,6 +2,11 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-14 (curb-node-card)
+- Intersection cards show the CNN, put the key on one line ("Key: ◐ partly ✕ parking to corner"), and say when the city's list has the corner's continental crosswalks as undetermined.
+- Corner curb is placed by the street's own line, so a roadway that bends away (Guerrero below Cesar Chavez) no longer shows its outer curb on the median side, and long zones land on the right side (Guerrero & 18th).
+- At big intersections where every side's curb starts far out (Market & Castro & 17th, Market & Noe & 16th), the corner's curb is looked for further out, up to 45 m.
+
 ## 2026-12-12 (curb-node-straight)
 - Divided streets pair up even when their roadways splay up to 80° at the corner (Dolores & 17th's north side, 64°), and a street that carries on across the corner is drawn straight through it, so the roadways no longer veer off at an angle (Dolores & 19th).
 

@@ -296,6 +296,25 @@ PARTLY_M = 3 * 0.3048
 CLEAR = {'red', 'crosswalk', 'bus', 'driveway'}   # curb kinds that keep that 20 ft clear of parked cars
 NEAR_M = 30                          # "at the corner": curb within this far of the intersection, along each street
 FIRST_M = 25                         # a side's curb has to start this close to count as reaching the corner
+FIRST_MAX_M = 45                     # ... or this close at a big intersection, where every side starts far out
+
+
+def leg_at(p, m):
+    """(distance along the leg m from its corner end, side: + left / - right looking out) for a point p."""
+    best, run, out = None, 0.0, (0.0, 0.0)
+    for a, b in zip(m, m[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy)
+        if L:
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (L * L)))
+            d = math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1])
+            if best is None or d < best:
+                # past the far end, keep counting out along the last piece
+                along = run + ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L if b is m[-1] and t >= 1 else run + t * L
+                best, out = d, (along, dx * (p[1] - a[1]) - dy * (p[0] - a[0]))
+        run += L
+    return out
+
 
 
 def write_nodes(out, Z, pulled):
@@ -306,15 +325,19 @@ def write_nodes(out, Z, pulled):
     CLEAR kinds fill 80% of its first 10 ft of straight curb (see CURVE_FT). Also the curb within NEAR_M of the
     corner, by kind."""
     raw = json.load(open(os.path.join(ROOT, 'data', 'streets.json')))
-    # continental crosswalks (DataSF g9zy-srvv, by intersection CNN): the install year, else 1
+    # continental crosswalks (DataSF g9zy-srvv, by intersection CNN): the install year, else 1; -1 where the city's
+    # list says UNDETERMINED
     cont = {}
     cpath = os.path.join(ROOT, 'data', 'tiles', 'continental_crosswalks.geojson')
     if os.path.exists(cpath):
         for f in json.load(open(cpath))['features']:
             pr = f['properties']
-            if str(pr.get('continental', 'YES')).upper() == 'YES' and pr.get('cnn'):
+            v = str(pr.get('continental', 'YES')).upper()
+            if v == 'YES' and pr.get('cnn'):
                 y = str(pr.get('yr_install') or '')
                 cont[str(pr['cnn'])] = int(y) if y.isdigit() else 1
+            elif v == 'UNDETERMINED' and pr.get('cnn'):
+                cont.setdefault(str(pr['cnn']), -1)   # the city's list says it doesn't know
     S, F = raw['strings'], {f: i for i, f in enumerate(raw['seg_fields'])}
     sv = lambda r, f: S[r[F[f]]] if isinstance(r[F[f]], int) else (r[F[f]] or '')
     segs = {}
@@ -342,6 +365,9 @@ def write_nodes(out, Z, pulled):
         for c, _ in legs:
             if segs[c]['name'] not in names:
                 names.append(segs[c]['name'])
+        # each leg's curb, measured along the leg itself (not a straight line from the corner, which put the outer
+        # curb of a roadway that bends away, like Guerrero's below Cesar Chavez, on the wrong side)
+        info = []
         for cnn, end in legs:
             m = st[cnn]['m'] if end == 'f' else st[cnn]['m'][::-1]
             # the leg's direction: toward the point 15 m out (or its far end)
@@ -354,31 +380,40 @@ def write_nodes(out, Z, pulled):
             ux, uy = q[0] - m[0][0], q[1] - m[0][1]
             L = math.hypot(ux, uy) or 1
             ux, uy = ux / L, uy / L
-            ow = segs[cnn]['ow']
-            toward = (ow == 'T' and end == 'f') or (ow == 'F' and end == 't')
-            away = (ow == 'F' and end == 'f') or (ow == 'T' and end == 't')
             sides = {'L': [], 'R': []}
             for z in by_cnn.get(cnn, ()):
                 zm = [to_m(c) for c in z['c']]
-                ds = [(p[0] - n0[0]) * ux + (p[1] - n0[1]) * uy for p in zm]
+                ds = [leg_at(p, m)[0] for p in zm]
                 d0, d1 = min(ds), max(ds)
-                if d0 > NEAR_M + FIRST_M or d1 < 0:
+                if d0 > NEAR_M + FIRST_MAX_M or d1 < 0:
                     continue
-                mx_, my_ = (zm[0][0] + zm[-1][0]) / 2 - n0[0], (zm[0][1] + zm[-1][1]) / 2 - n0[1]
-                side = 'L' if ux * my_ - uy * mx_ > 0 else 'R'
-                sides[side].append((d0, d1, bucket(z)))
-                if d0 < NEAR_M:
-                    f = max(0.0, min(1.0, (NEAR_M - d0) / ((d1 - d0) or 1)))
-                    k = near[bucket(z)]
-                    k[0] += z['len'] * f
-                    k[1] += z['sp'] * f
-                    if bucket(z) == 'crosswalk':
-                        xw += 1
+                mid = ((zm[0][0] + zm[-1][0]) / 2, (zm[0][1] + zm[-1][1]) / 2)
+                sides['L' if leg_at(mid, m)[1] > 0 else 'R'].append((d0, d1, bucket(z), z))
+            info.append((cnn, end, ux, uy, sides))
+        # where the corner's curb starts: FIRST_M out, or further at a big intersection (Market & Noe & 16th,
+        # Market & Castro & 17th), where every side's curb starts 25-45 m from the centre: up to 12 m past the
+        # nearest side's first zone, at most FIRST_MAX_M
+        starts = [min(t[0] for t in sd) for *_, sides in info for sd in sides.values() if sd]
+        first_m = min(FIRST_MAX_M, max(FIRST_M, min(starts) + 12)) if starts else FIRST_M
+        near_m = NEAR_M + (first_m - FIRST_M)
+        for cnn, end, ux, uy, sides in info:
+            ow = segs[cnn]['ow']
+            toward = (ow == 'T' and end == 'f') or (ow == 'F' and end == 't')
+            away = (ow == 'F' and end == 'f') or (ow == 'T' and end == 't')
+            for sd in sides.values():
+                for d0, d1, b, z in sd:
+                    if d0 < near_m:
+                        f = max(0.0, min(1.0, (near_m - d0) / ((d1 - d0) or 1)))
+                        k = near[b]
+                        k[0] += z['len'] * f
+                        k[1] += z['sp'] * f
+                        if b == 'crosswalk':
+                            xw += 1
             leg = [round(math.degrees(math.atan2(ux, uy)) % 360)]
             for side in ('L', 'R'):
-                zs = sorted(sides[side])
+                zs = sorted((d0, d1, b) for d0, d1, b, _ in sides[side])
                 is_appr = not away and (toward or side == 'L')
-                if not zs or zs[0][0] > FIRST_M:
+                if not zs or zs[0][0] > first_m:
                     leg.append(['', 1 if is_appr else 0, 0])
                     continue
                 w0 = zs[0][0]
@@ -408,7 +443,7 @@ def write_nodes(out, Z, pulled):
                             'k': {k: [round(v[0]), round(v[1], 1)] for k, v in sorted(near.items(), key=lambda kv: -kv[1][0]) if v[0] >= 0.5}}
         if str(node) in cont:
             nodes[str(node)]['cc'] = cont[str(node)]
-            tot['cc'] += 1
+            tot['cc' if cont[str(node)] > 0 else 'cc_undetermined'] += 1
         tot['nodes'] += 1
         tot['appr'] += appr
         tot['dl'] += dl

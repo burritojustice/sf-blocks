@@ -1,0 +1,2 @@
+- Curb facts: corner curb placed and measured along each street's own line; big intersections look further out for the corner's curb; continental crosswalks marked undetermined where the city says so.
+- Curbs: intersection cards show the CNN, a one-line key, and undetermined continental crosswalks.

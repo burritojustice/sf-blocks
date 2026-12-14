@@ -10,7 +10,7 @@ The curbs map's intersection card has a small drawing of the corner: the streets
 - **Approach sides are thick**, the others thin and faded. An approach is a side traffic comes from: on a two-way street the left side looking out from the corner (the side cars drive toward the crosswalk on); on a one-way street toward the corner, both sides; one-way away, neither.
 - **Marks on an approach that isn't fully daylighted:** ◐ for partly (3 ft or more of clear curb), ✕ for parking up to the corner.
 - **A chevron** near the end of a one-way street points in toward the corner or out of it. Two-way streets get none.
-- Beside the drawing, the card lists the curb within 100 ft of the corner by kind (length, and driveways or parking spaces), the daylighting count ("5 of 6 approaches, 1 partly"), and continental crosswalks with their install year.
+- Beside the drawing, the card lists the curb within 100 ft of the corner by kind (length, and driveways or parking spaces), the daylighting count ("5 of 6 approaches, 1 partly"), continental crosswalks with their install year (or "undetermined in the city's data"), and the intersection's CNN.
 
 ## Where the data comes from
 
@@ -28,7 +28,11 @@ Run by the **Curb facts** GitHub Action (`curb-facts.yml`) after each pull; it w
 
 1. **Intersections:** every street node where two or more street names meet. Freeways, ramps and paper streets are left out.
 2. **Legs:** each street segment that ends at the node. A leg's **bearing** is the direction from the corner to the point 15 m along it (or its far end).
-3. **Curb on each side:** zones placed on that segment are split into left and right by which side of the leg they lie on. For each side, the zones within the first 25 m (`FIRST_M`) are measured along the leg, and the curb from where they start to 10 ft beyond (`DAYLIT_M`) is checked:
+3. **Curb on each side:** zones placed on that segment are split into left and right by which side of the leg's own line they lie on, measured at the nearest point of the street (`leg_at()`), and their distance is measured along the street, not in a straight line from the corner. Until 2026-12-14 both were measured on a straight line from the corner, so on a roadway that bends away (Guerrero below Cesar Chavez) or a long zone, curb could land on the wrong side.
+
+   **Where the corner's curb starts:** the first zone on a side counts if it starts within 25 m of the corner (`FIRST_M`). At a big intersection where every side starts further out (Market & Castro & 17th at 26–31 m, Market & Noe & 16th at 30–40 m), the limit moves out to 12 m past the nearest side's first zone, at most 45 m (`FIRST_MAX_M`); the 100 ft counts move out with it.
+
+   For each side, the curb from where it starts to 10 ft beyond (`DAYLIT_M`) is checked:
    - **daylighted** when red, crosswalk, bus or driveway curb (`CLEAR`) fills 80% of it;
    - **partly** when it covers 3 ft or more (`PARTLY_M`);
    - otherwise not.
@@ -36,7 +40,7 @@ Run by the **Curb facts** GitHub Action (`curb-facts.yml`) after each pull; it w
    The kind drawn is the biggest clear kind when the side is daylighted, else the biggest kind.
 4. **Approach:** from the segment's `oneway` and which end touches the node, as described above.
 5. **Counts within 30 m** (`NEAR_M`) of the corner by kind (length and spaces), and crosswalk zones.
-6. **Each leg is stored** as `[bearing, left side, right side, street]`. Each side is `[kind, approach 1/0, daylighted 1 / 0.5 / 0]`, and street is an index into the node's `name` list. The node also gets `a` (approaches), `dl` (daylighted), `pd` (partly), `cc` (continental crosswalk year), `ll` and `k` (the counts).
+6. **Each leg is stored** as `[bearing, left side, right side, street]`. Each side is `[kind, approach 1/0, daylighted 1 / 0.5 / 0]`, and street is an index into the node's `name` list. The node also gets `a` (approaches), `dl` (daylighted), `pd` (partly), `cc` (continental crosswalks: install year, 1 without one, -1 where the city's list says undetermined), `ll` and `k` (the counts).
 
 ### 2. The drawing: `curbs/index.html`, `nodeUnits()` and `nodeSVG()`
 
