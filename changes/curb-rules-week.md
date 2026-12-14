@@ -1,1 +1,2 @@
 - Curbs: a curb's rules shown as a week table (hover: from now; pinned: the whole week), and intersection icons all one size.
+- Branch previews on Cloudflare: a `wrangler.jsonc` so Workers Builds can make a preview of each branch.

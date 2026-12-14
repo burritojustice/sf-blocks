@@ -59,6 +59,10 @@ The **main copy** of San Francisco's map data: boundaries, aliases, city layers,
 - **Testing:** headless Playwright scripts in the scratchpad (not committed): serve the repo on port 8766 with a range-capable server, route the CDN libraries to local copies, stub the Protomaps style, and pass `?tiles=` a local copy of `curb_zones.pmtiles`. `--use-gl=swiftshader`.
 - **Words:** "Footprint" is curb length × 8 ft; "areas" are places (neighborhoods, districts, tracts, ZIPs, RPP areas); "on-street parking", not "parking". Exclude parks, the Presidio and the islands from per-home and per-person figures (`NO_RESIDENTS`).
 
+## Branch previews (Cloudflare)
+
+`wrangler.jsonc` serves the repo as static files (`.assetsignore` leaves out `.git` and the like), and Workers Builds runs `npx wrangler preview` for each branch, posting a check on its PR. GitHub Pages is still the live site that the apps read. A preview's address isn't burritojustice.github.io, so the Protomaps key, the CORS gateway and Google Drive may need it added. Files over 25 MiB can't be served this way.
+
 ## Gotchas
 
 - **Network from Claude's sandbox:** DataSF, Protomaps and jsDelivr are blocked here even when allowed in claude.ai settings, and the Terrarium S3 bucket too, so `--download` and `--slopes` hang there. Ask John for the CSVs, or run `--areas` alone and merge the new fields into the existing slopes `streets.json`.

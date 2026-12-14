@@ -1,0 +1,8 @@
+// Cloudflare Workers Builds: serves this repo as static files, so each branch can get a preview link.
+// GitHub Pages is still the live site; this is only for trying a branch before it's merged.
+{
+  "name": "sf-blocks",
+  "compatibility_date": "2026-12-14",
+  "assets": { "directory": "." },
+  "previews": {}
+}
