@@ -60,10 +60,11 @@ jobs:
             ${{ env.OUT }}/pull.json
           retention-days: 7
       - name: Post the report
-        if: always() && inputs.issue != '' && hashFiles('/tmp/assessor/report.md') != ''
+        if: always() && inputs.issue != ''   # hashFiles() only sees the checkout, so the script checks for the report
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [ -f "$OUT/report.md" ] || { echo 'No report to post.'; exit 0; }
           {
             cat "$OUT/report.md"
             echo
