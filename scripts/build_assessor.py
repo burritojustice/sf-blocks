@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Build the Assessor's secured roll (DataSF wv5m-vpq2) into map data, #233.
+
+  python3 scripts/build_assessor.py --in DIR --out DIR [--repo data/assessor]
+
+--in holds what the Assessor profile Action pulled: rolls/<year>.csv.gz and parcels.csv.gz.
+--out gets the files for R2 (too big or too many for git):
+  lots.csv          the latest roll by outline (mapblklot), condo units added up; joined onto our parcels tiles
+                    with tippecanoe's tile-join to make assessor_lots.pmtiles
+  exclude.txt       the parcels tiles' own fields, for tile-join -x
+  blocks/<b>.json   every roll year for every lot on assessor block <b> (a lot's record and its history)
+--repo gets the small summaries apps load (committed):
+  blocks.json       by assessor block; areas.json by analysis neighborhood and supervisor district; stats.json
+
+Homeowner's exemptions are only ever counted, never shown per lot: a block's share is given when it has at least
+MIN_HOMES residential lots, rounded to 10%. Standard library only.
+"""
+import argparse, csv, gzip, json, math, re, statistics, sys, time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+from profile_assessor import rolls, num            # noqa: E402
+import build_facts as bf                            # noqa: E402  (PMTiles and vector tile readers)
+
+PARCEL_TILES = ROOT / 'data' / 'Land_Use_with_Active_Parcel_Information.pmtiles'
+RES_USE = {'SRES', 'MRES'}
+MIN_HOMES = 10              # residential lots a block needs before its homeowner's exemption share is shown
+RECENT = 5                  # sale years counted as "recent" for land value per square foot
+SQFT = 10.7639
+
+
+def log(*a): print(*a, file=sys.stderr, flush=True)
+
+
+def whole(v):
+    f = num(v)
+    return None if f is None else int(round(f))
+
+
+def year_built(v, last):
+    y = whole(v)
+    return y if y and 1800 <= y <= last + 1 else None
+
+
+ADDR = re.compile(r'^(\d{4}[A-Z]?)\s+(\d{4}[A-Z]?)\s+(.*?)\s*([A-Z]{2})?(\w{4})?$')
+
+
+def address(raw):
+    """'0000 3001 HYDE                ST0000' → '3001 Hyde St'; '1179 1177 CHURCH ST0000' → '1177–1179 Church St'.
+    Best effort: the roll packs the number range, name, street type and unit into one padded field."""
+    s = ' '.join((raw or '').split())
+    m = ADDR.match(s)
+    if not m: return s.title()
+    a, b, name, kind, unit = m.groups()
+    a, b = a.lstrip('0'), b.lstrip('0')
+    nums = '–'.join(sorted({a, b} - {''}, key=lambda x: (len(x), x)))
+    unit = (unit or '').lstrip('0')
+    return ' '.join(x for x in (nums, name.title(), (kind or '').title(), f'#{unit}' if unit else '') if x)
+
+
+def lot_fields(r, last):
+    """One roll row → the fields we keep (None for empty, which isn't stored)."""
+    land, impr = whole(r.get('assessed_land_value')), whole(r.get('assessed_improvement_value'))
+    return {
+        'use': r.get('use_code') or None,
+        'cls': r.get('property_class_code') or None,
+        'yb': year_built(r.get('year_property_built'), last),
+        'units': whole(r.get('number_of_units')) or None,
+        'stories': whole(r.get('number_of_stories')) or None,
+        'rooms': whole(r.get('number_of_rooms')) or None,
+        'baths': num(r.get('number_of_bathrooms')) or None,
+        'bldg': whole(r.get('property_area')) or None,
+        'lot': whole(r.get('lot_area')) or None,
+        'land': land or None,
+        'impr': impr or None,
+        'status': (r.get('status_code') or 'NA') if (r.get('status_code') or 'NA') != 'NA' else None,
+    }
+
+
+# ---------------------------------------------------------------- lot outline areas from our parcels tiles
+
+def clip(ring, ext):
+    """Sutherland–Hodgman against the tile square, so the buffer around each tile isn't counted twice."""
+    for axis, lim, keep in ((0, 0, 1), (0, ext, -1), (1, 0, 1), (1, ext, -1)):
+        out, n = [], len(ring)
+        for i in range(n):
+            p, q = ring[i], ring[(i + 1) % n]
+            pin, qin = (p[axis] - lim) * keep >= 0, (q[axis] - lim) * keep >= 0
+            if pin: out.append(p)
+            if pin != qin:
+                t = (lim - p[axis]) / (q[axis] - p[axis])
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        ring = out
+        if not ring: break
+    return ring
+
+
+def outline_areas():
+    """mapblklot → (outline area in sq ft, its fields in the tiles) from the z15 parcels tiles."""
+    area, keys = defaultdict(float), set()
+    lat = math.radians(37.76)
+    for x, y, data in bf.pmtiles(PARCEL_TILES, 15):
+        for props, rings, ext in bf.mvt(data, 'parcels'):
+            keys.update(props)
+            lot = props.get('mapblklot')
+            if not lot: continue
+            m_px = 40075016.686 * math.cos(lat) / 2 ** 15 / ext
+            a = 0.0
+            for r in rings:
+                c = clip(r, ext)
+                a += sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c))) / 2
+            area[lot] += abs(a) * m_px * m_px * SQFT
+    return area, keys
+
+
+# ---------------------------------------------------------------- the build
+
+def compact(vals):
+    """A field over a lot's years: one value when it never changed, else the list."""
+    return vals[0] if all(v == vals[0] for v in vals) else vals
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--in', dest='src', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--repo', default=str(ROOT / 'data' / 'assessor'))
+    a = ap.parse_args()
+    src, out, repo = Path(a.src), Path(a.out), Path(a.repo)
+    (out / 'blocks').mkdir(parents=True, exist_ok=True); repo.mkdir(parents=True, exist_ok=True)
+
+    to_map = {}
+    with gzip.open(src / 'parcels.csv.gz', 'rt', newline='') as f:
+        rd = csv.DictReader(f); hd = {h.lower(): h for h in rd.fieldnames}
+        for r in rd:
+            b = r[hd['blklot']]
+            if b: to_map[b] = r.get(hd.get('mapblklot', ''), '') or b
+    log(f'{len(to_map):,} lots in Parcels – Active and Retired')
+    areas, tile_keys = outline_areas()
+    log(f'{len(areas):,} outlines in our parcels tiles')
+    (out / 'exclude.txt').write_text('\n'.join(sorted(tile_keys - {'mapblklot'})) + '\n')
+
+    readers = rolls(src); years = sorted(readers); last = years[-1]
+    heads = {y: next(r, None) for y, r in readers.items()}
+    cur = {}                                    # blklot → latest-roll fields, for the outlines and summaries
+    nblocks = 0
+    t0 = time.time()
+    while any(heads.values()):
+        blk = min(h[0] for h in heads.values() if h)
+        lots = defaultdict(dict)
+        for y in years:
+            h = heads[y]
+            if not h or h[0] != blk: continue
+            for r in h[1]: lots[r['parcel_number']][y] = r
+            heads[y] = next(readers[y], None)
+        rec = {}
+        for p, by in sorted(lots.items()):
+            ys = sorted(by)
+            rows = [lot_fields(by[y], last) for y in ys]
+            e = {'y': [ys[0], ys[-1]] if ys == list(range(ys[0], ys[-1] + 1)) else ys}
+            m = to_map.get(p, p)
+            if m != p: e['m'] = m
+            e['addr'] = address(by[ys[-1]].get('property_location'))
+            for k in rows[0]:
+                vals = [r[k] for r in rows]
+                if any(v is not None for v in vals): e[k] = compact(vals)
+            sales = sorted({(by[y].get('current_sales_date') or '')[:10] for y in ys} - {''})
+            if sales: e['sales'] = sales
+            rec[p] = e
+            if last in by:
+                r = by[last]
+                c = rows[-1]
+                c.update(m=m, blk=blk, hood=r.get('analysis_neighborhood') or '', sup=r.get('supervisor_district') or '',
+                         hox=(num(r.get('homeowner_exemption_value')) or 0) > 0, sold=int(sales[-1][:4]) if sales else None,
+                         sales=[int(s[:4]) for s in sales])
+                cur[p] = c
+        (out / 'blocks' / f'{blk}.json').write_text(json.dumps({'block': blk, 'years': [years[0], last], 'lots': rec}, separators=(',', ':')))
+        nblocks += 1
+        if nblocks % 500 == 0: log(f'{nblocks:,} blocks, {time.time() - t0:.0f} s')
+    log(f'{nblocks:,} block files, {len(cur):,} lots in the {last} roll')
+
+    # ---- the latest roll by outline: condo units and other lots sharing an outline added up
+    by_m = defaultdict(list)
+    for p, c in cur.items(): by_m[c['m']].append(c)
+    cols = ['mapblklot', 'use', 'cls', 'yb', 'units', 'stories', 'bldg', 'lot', 'land', 'impr', 'lpsf', 'sold', 'n', 'ntax']
+    lot_area = {}
+    with open(out / 'lots.csv', 'w', newline='') as f:
+        w = csv.writer(f); w.writerow(cols)
+        for m, cs in sorted(by_m.items()):
+            s = lambda k: sum(c[k] or 0 for c in cs) or ''
+            area = max((c['lot'] or 0) for c in cs) or round(areas.get(m, 0)) or None
+            lot_area[m] = area
+            land = sum(c['land'] or 0 for c in cs)
+            yb = [c['yb'] for c in cs if c['yb']]
+            uses, clss = Counter(c['use'] for c in cs if c['use']), Counter(c['cls'] for c in cs if c['cls'])
+            ntax = all(c['status'] == 'N' for c in cs)
+            w.writerow([m, uses.most_common(1)[0][0] if uses else '', clss.most_common(1)[0][0] if clss else '', min(yb) if yb else '',
+                        s('units'), max((c['stories'] or 0) for c in cs) or '', s('bldg'), area or '', land or '',
+                        s('impr'), round(land / area) if land and area else '', max((c['sold'] or 0) for c in cs) or '',
+                        len(cs), 1 if ntax else ''])
+    log(f'{len(by_m):,} outlines in lots.csv; {sum(1 for m in by_m if m in areas):,} of them in our tiles')
+
+    # ---- summaries by assessor block and by area
+    def summarize(group):
+        res = [c for c in group if c['use'] in RES_USE]
+        n_res = len(res)
+        yb = [c['yb'] for c in res if c['yb']]
+        # land value per square foot: taxable outlines with land value and area, all of them and those sold recently
+        outl = defaultdict(list)
+        for c in group: outl[c['m']].append(c)
+        tot = [0, 0]; rec = [0, 0, 0]
+        for m, cs in outl.items():
+            if all(c['status'] == 'N' for c in cs): continue
+            land, area = sum(c['land'] or 0 for c in cs), lot_area.get(m)
+            if not land or not area: continue
+            tot[0] += land; tot[1] += area
+            if max((c['sold'] or 0) for c in cs) > last - RECENT:
+                rec[0] += land; rec[1] += area; rec[2] += 1
+        sales = Counter(y for c in group for y in c['sales'] if y > last - 10)
+        o = {'lots': len(group), 'outlines': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
+             'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
+             'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
+             'recent_sold': rec[2], 'sales': dict(sorted(sales.items())), 'nontaxable': sum(1 for c in group if c['status'] == 'N')}
+        if n_res >= MIN_HOMES: o['hox_share'] = round(sum(1 for c in res if c['hox']) / n_res, 1)
+        return {k: v for k, v in o.items() if v not in (None, {}, 0) or k in ('lots', 'hox_share')}
+
+    groups = defaultdict(list)
+    for c in cur.values(): groups[c['blk']].append(c)
+    (repo / 'blocks.json').write_text(json.dumps({b: summarize(g) for b, g in sorted(groups.items())}, separators=(',', ':')))
+    area_out = {}
+    for key, name in (('hood', 'analysis_neighborhood'), ('sup', 'supervisor_district')):
+        gs = defaultdict(list)
+        for c in cur.values():
+            if c[key]: gs[c[key]].append(c)
+        area_out[name] = {k: summarize(g) for k, g in sorted(gs.items())}
+    area_out['city'] = summarize(list(cur.values()))
+    (repo / 'areas.json').write_text(json.dumps(area_out, indent=1))
+    stats = {'built': time.strftime('%Y-%m-%d'), 'dataset': 'wv5m-vpq2', 'roll_years': [years[0], last], 'lots': len(cur),
+             'outlines': len(by_m), 'outlines_in_tiles': sum(1 for m in by_m if m in areas), 'blocks': nblocks,
+             'min_homes': MIN_HOMES, 'recent_years': RECENT,
+             'fields': {'use': 'use code', 'cls': 'property class code', 'yb': 'year built (earliest on the outline)',
+                        'units': 'units', 'stories': 'stories (most)', 'bldg': 'building sq ft', 'lot': 'lot sq ft (outline area when the roll has none)',
+                        'land': 'assessed land value', 'impr': 'assessed improvement value', 'lpsf': 'land value per lot sq ft',
+                        'sold': 'year of the latest recorded sale', 'n': 'roll lots on the outline (condo units)', 'ntax': '1 when every lot is non-taxable'},
+             'files': {'tiles': 'assessor/build/latest/assessor_lots.pmtiles', 'blocks': 'assessor/build/latest/blocks/<block>.json'}}
+    (repo / 'stats.json').write_text(json.dumps(stats, indent=1))
+    print(json.dumps({k: v for k, v in stats.items() if k != 'fields'}, indent=1))
+    print('city:', json.dumps(area_out['city']))
+
+
+if __name__ == '__main__':
+    main()

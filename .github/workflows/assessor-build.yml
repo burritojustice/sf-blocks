@@ -1,0 +1,82 @@
+# Assessor build (#233): turns the Assessor's secured roll, as pulled by the Assessor profile Action into R2
+# (sf-blocks-raw/assessor/<date>/), into
+#   - assessor_lots.pmtiles: the latest roll on our parcel outlines (tile-join onto the parcels tiles), and
+#   - blocks/<block>.json: every roll year for every lot on an assessor block,
+# both uploaded to R2 under assessor/build/<date>/ and assessor/build/latest/ and served by the sf-blocks-files
+# Worker (files/), plus a pull request for the small summaries in data/assessor/. Rerun it after changing the
+# fields in scripts/build_assessor.py; no new download is needed. Same R2 secrets as Curb pull.
+name: Assessor build
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Which pull in R2 (a folder under assessor/, e.g. 2026-12-15); blank for the newest
+        default: ''
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: { group: assessor-build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: s3://sf-blocks-raw
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: The pull
+        run: |
+          day="${{ inputs.from }}"
+          [ -n "$day" ] || day=$(aws s3 ls "$BUCKET/assessor/" --endpoint-url "$R2" | awk '$1 == "PRE" {print $2}' | tr -d / | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort | tail -1)
+          echo "Pull of $day"; echo "$day" > /tmp/day
+          aws s3 cp "$BUCKET/assessor/$day/" /tmp/in --recursive --exclude '*' --include 'rolls/*' --include 'parcels.csv.gz' --include 'pull.json' --endpoint-url "$R2"
+          ls -la /tmp/in /tmp/in/rolls
+      - name: tippecanoe
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe
+          key: tippecanoe-4f26211
+      - name: Build tippecanoe
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          git init -q ~/tippecanoe-src && git -C ~/tippecanoe-src fetch -q --depth 1 https://github.com/felt/tippecanoe.git 4f2621186acfec33b63ddf636f665623c0fef2dd && git -C ~/tippecanoe-src checkout -q FETCH_HEAD
+          make -C ~/tippecanoe-src -j4 > /dev/null
+          mkdir -p ~/tippecanoe && cp ~/tippecanoe-src/tippecanoe ~/tippecanoe-src/tile-join ~/tippecanoe-src/tippecanoe-decode ~/tippecanoe/
+      - name: Build
+        run: python3 scripts/build_assessor.py --in /tmp/in --out /tmp/out | tee /tmp/build.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tiles
+        run: |
+          # the latest roll onto our parcel outlines, by mapblklot; the outlines' own fields left out
+          ~/tippecanoe/tile-join -q -f -o /tmp/out/assessor_lots.pmtiles -c /tmp/out/lots.csv --if-matched -R parcels:lots \
+            $(sed 's/^/-x /' /tmp/out/exclude.txt) data/Land_Use_with_Active_Parcel_Information.pmtiles
+          ls -la /tmp/out/assessor_lots.pmtiles | tee -a /tmp/build.txt
+          du -sh /tmp/out/blocks | tee -a /tmp/build.txt
+      - name: To R2
+        run: |
+          day=$(cat /tmp/day)
+          for d in "$day" latest; do
+            aws s3 cp /tmp/out/assessor_lots.pmtiles "$BUCKET/assessor/build/$d/assessor_lots.pmtiles" --endpoint-url "$R2" --content-type application/octet-stream --only-show-errors
+            aws s3 sync /tmp/out/blocks "$BUCKET/assessor/build/$d/blocks" --endpoint-url "$R2" --content-type application/json --delete --only-show-errors
+          done
+      - name: Pull request
+        run: |
+          day=$(cat /tmp/day)
+          if [ -z "$(git status --porcelain data/assessor/)" ]; then echo "Summaries unchanged."; exit 0; fi
+          b="assessor-build-$day-$GITHUB_RUN_NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$b"
+          echo "- Assessor summaries by assessor block and area, from the roll pulled $day (#233)." > "changes/assessor-build-$day.md"
+          git add data/assessor/ changes/
+          git commit -m "Assessor summaries from the $day pull"
+          git push -u origin "$b"
+          body=$(printf '%s\n' "Assessor summaries (#233) from the roll pulled $day, built by \`scripts/build_assessor.py\`. The lot tiles and block files went to R2 (\`assessor/build/$day/\` and \`latest/\`)." "" '```' "$(cat /tmp/build.txt)" '```')
+          gh pr create --base main --head "$b" --title "Assessor summaries from the $day pull" --body "$body"
