@@ -20,6 +20,8 @@ A zone isn't a block side or a parking space. One side of a block usually has se
 
 ## The kinds of curb
 
+**A zone's week:** hovering a curb shows what applies from now on, today first and the next three days; its pinned card shows the whole week as a table (days across, time bands down; meter rates, time limits with the permit areas exempt, loading, street cleaning 🧹, no parking). The highest priority wins at each time; two different rules at the same priority are marked `*`. The rules as SFMTA lists them are folded below.
+
 Each zone is colored by its main rule **on a weekday at noon**. When a zone has several rules, the first kind in this list wins:
 
 | Kind | From the rules |

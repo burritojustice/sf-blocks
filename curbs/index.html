@@ -215,9 +215,17 @@ details.about[open] .tri { transform: rotate(90deg); }
 #pin.abot { top: auto; bottom: 28px; }
 #pin-more { position: sticky; bottom: -12px; margin: 0 -14px -12px; padding: 14px 0 6px; text-align: center; font-size: 11.5px; color: #6b7280; background: linear-gradient(transparent, var(--bg) 55%); pointer-events: none; }
 .aperc { margin: 4px 0 2px; } .aperc .seg button { font-size: 12px; padding: 2px 7px; }
+@media (min-width: 601px) { #pin:has(table.wk-full) { width: 450px; } } table.wk { line-height: 1.25; }
 @media (max-width: 600px) { #pin { left: 12px; right: 12px; width: auto; top: auto; bottom: 12px; max-height: 45%; } }
 .nw { white-space: nowrap; }
 .rule { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+table.wk { border-collapse: separate; border-spacing: 2px; margin-top: 6px; table-layout: fixed; width: 100%; font-size: 10.5px; }
+table.wk th { font-weight: 600; color: #495057; padding: 1px 0; font-size: 10.5px; } table.wk th.wk-today { color: #1b1f27; text-decoration: underline; }
+table.wk th.wk-t { width: 46px; vertical-align: top; text-align: right; padding-right: 3px; font-weight: 500; color: #6b7280; white-space: nowrap; }
+table.wk td { text-align: center; border-radius: 3px; padding: 2px 1px; line-height: 1.15; overflow: hidden; } table.wk td.wk-free { color: #adb5bd; background: #f8f9fa; }
+table.wk td.wk-now { outline: 2px solid #1b1f27; outline-offset: -1px; font-weight: 700; }
+.wk-e { text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff; } .wk-note { font-size: 11px; margin-top: 3px; }
+details.wk-list summary { cursor: pointer; font-size: 12px; color: #6b7280; margin-top: 4px; }
 .side { margin-top: 6px; }
 .bar { display: flex; height: 12px; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); margin: 2px 0; }
 .bar i { display: block; height: 100%; }
@@ -581,7 +589,111 @@ function kindOf(z) {
   return { kind: k || (waiting && !any ? 'unknown' : 'parking'), sweep };
 }
 const STATE_TEXT = { waiting: 'waiting its turn', retrying: 'SFMTA was busy, trying again', failed: 'SFMTA answered "not found" 7 times' };
-function rulesHTML(z) {
+// --- the week as a table (#218): days across, time bands down, each cell what applies then. A band breaks
+// wherever any day's rule changes; a rule that runs on through several bands on one day is one tall cell.
+// The highest priority (lowest number) wins; two different rules at the same priority and time show the shorter
+// stay, marked *. A residential permit exemption shows on the time limit as "S ok" on every day the limit runs:
+// many zones leave the street-cleaning day out of the exemption entirely (curbs/DATA-NOTES.md), which we read
+// as a data quirk. Spans that end before they start run on past midnight.
+const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], WEEK_SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+function tmin(t) {
+  const m = /(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?/i.exec(String(t || '')); if (!m) return null;
+  let h = +m[1]; if (/pm/i.test(m[3] || '') && h < 12) h += 12; if (/am/i.test(m[3] || '') && h === 12) h = 0;
+  return h * 60 + +m[2];
+}
+function cellOf(r) {
+  const a = r.activity, pu = r.purposes || [], uc = (r.user_classes || []).map(u => u.toLowerCase());
+  const stay = r.max_stay && r.max_stay < 1440 ? (r.max_stay_unit === 'hour' || r.max_stay >= 60 && r.max_stay % 60 === 0 ? `${r.max_stay_unit === 'hour' ? r.max_stay : r.max_stay / 60} hr` : `${r.max_stay} min`) : '';
+  const mins = r.max_stay_unit === 'hour' ? r.max_stay * 60 : r.max_stay || 1e9;
+  if (a === 'no parking' || a === 'no stopping') return pu.includes('street cleaning') ? { k: 'red', t: '🧹', w: 'Street cleaning', s: 0 } : { k: 'red', t: a === 'no stopping' ? 'No stopping' : 'No parking', w: a === 'no stopping' ? 'No stopping' : 'No parking', s: 0 };
+  if (a === 'loading') {
+    if (uc.some(u => u.includes('transit'))) return { k: 'bus', t: 'Bus', w: 'Bus zone', s: 0 };
+    if (uc.includes('passenger')) return { k: 'white', t: `🚕${stay ? ' ' + stay : ''}`, w: 'Passenger loading', s: mins };
+    return { k: 'yellow', t: `🚚${stay ? ' ' + stay : ''}`, w: 'Commercial loading', s: mins };
+  }
+  if (a === 'parking') {
+    if (uc.some(u => u.includes('permit'))) return null;   // the exemption, shown on the limit
+    if (uc.some(u => u.includes('disab')) || pu.some(x => x.includes('accessible'))) return { k: 'blue', t: '♿', w: 'Accessible parking', s: mins };
+    if (r.rate && r.rate.length) return { k: 'metered', t: '$' + (r.rate[0].rate / 100).toFixed(2) + (stay ? ` · ${stay}` : ''), w: 'Metered ($/hr)', s: mins };
+    if (stay) return { k: 'limited', t: stay, w: 'Time limit', s: mins };
+    return { k: 'parking', t: '—', w: 'No limit', s: 1e9 };
+  }
+  return null;
+}
+function weekGrid(ids) {
+  const rules = [], permits = new Set(); let odd = false;
+  for (const id of ids) {
+    if (id.startsWith(BASE_POLICY)) continue;
+    const p = policies.get(id); if (!p) continue;
+    for (const r of p.rules || []) {
+      for (const u of r.user_classes || []) { const m = /^residential permit (\w+)$/i.exec(u); if (m && r.activity === 'parking') permits.add(m[1].toUpperCase()); }
+      const c = cellOf(r); if (!c) continue;
+      for (const t of p.time_spans || [{}]) {
+        const a = tmin(t.time_of_day_start ?? '00:00'), b0 = tmin(t.time_of_day_end ?? '24:00'); if (a == null || b0 == null) continue;
+        const b = b0 === 23 * 60 + 59 || (b0 === 0 && a === 0) ? 1440 : b0;
+        const days = (t.days_of_week || WEEK).map(d => WEEK.indexOf(String(d).toLowerCase().slice(0, 3))).filter(d => d >= 0);
+        rules.push({ c, pri: p.priority ?? 99, days, a, b });
+      }
+    }
+  }
+  if (!rules.length) return null;
+  // 30-minute slots, 7 × 48: the winning rule, and whether another differed at the same priority
+  const cell = Array.from({ length: 7 }, () => Array(48).fill(null)), tie = Array.from({ length: 7 }, () => Array(48).fill(null));
+  const put = (d, sl, r) => { const w = cell[d][sl];
+    if (!w || r.pri < w.pri) { cell[d][sl] = r; tie[d][sl] = null; }
+    else if (r.pri === w.pri && r.c.t !== w.c.t) {
+      // a meter and a time limit at the same priority and time: one cell, "$2.25 · 2 hr"
+      const met = [r, w].find(x => x.c.k === 'metered' && !x.c.t.includes(' · ')), lim = [r, w].find(x => x.c.k === 'limited');
+      if (met && lim) { cell[d][sl] = { ...met, c: { ...met.c, t: `${met.c.t} · ${lim.c.t}`, s: lim.c.s } }; return; }
+      const [keep, other] = r.c.s < w.c.s ? [r, w] : [w, r]; cell[d][sl] = keep; tie[d][sl] = other.c.t; odd = true; } };
+  for (const r of rules) for (const d of r.days) {
+    if (r.b > r.a) { for (let sl = Math.floor(r.a / 30); sl < Math.ceil(r.b / 30); sl++) put(d, sl, r); }
+    else { for (let sl = Math.floor(r.a / 30); sl < 48; sl++) put(d, sl, r); for (let sl = 0; sl < Math.ceil(r.b / 30); sl++) put((d + 1) % 7, sl, r); }
+  }
+  const lab = (d, sl) => { const w = cell[d][sl]; if (!w) return { k: 'free', t: '—', w: 'Nothing posted' };
+    const t = w.c.t + (['limited', 'metered'].includes(w.c.k) && w.c.t.includes('hr') && permits.size ? ` · ${[...permits].join(', ')} ok` : '') + (tie[d][sl] ? '*' : '');
+    return { k: w.c.k, t, w: w.c.w }; };
+  return { lab, permits, odd, tie, any: d => d };
+}
+function weekNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { d: WEEK.indexOf(p.weekday.toLowerCase().slice(0, 3)), m: +p.hour * 60 + +p.minute };
+}
+const hm = m => { if (m >= 1440) return '12am'; let h = Math.floor(m / 60); const mm = m % 60, ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (mm ? ':' + String(mm).padStart(2, '0') : '') + ap; };
+// compact: today first and the next three days, from the current band, four bands; full: the week, 6 am to
+// 10 pm plus any hours outside that with something posted
+function weekHTML(ids, full) {
+  const g = weekGrid(ids); if (!g) return '';
+  const now = weekNow(), cols = full ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3].map(i => (now.d + i) % 7);
+  let s0 = 12, s1 = 44;   // 6 am to 10 pm
+  for (let sl = 0; sl < 48; sl++) if (cols.some(d => g.lab(d, sl).k !== 'free')) { s0 = Math.min(s0, sl); s1 = Math.max(s1, sl + 1); }
+  if (!full) s0 = Math.floor(now.m / 30);
+  const rows = [];
+  for (let sl = s0; sl < (full ? s1 : 48); sl++) {
+    const r = cols.map(d => g.lab(d, sl)), last = rows[rows.length - 1];
+    if (last && last.r.every((x, i) => x.t === r[i].t && x.k === r[i].k)) last.e = sl + 1; else rows.push({ s: sl, e: sl + 1, r });
+  }
+  const show = full ? rows : rows.slice(0, 4);
+  if (!show.length || show.every(row => row.r.every(x => x.k === 'free'))) return '';
+  const span = show.map(() => cols.map(() => 1));
+  for (let c = 0; c < cols.length; c++) for (let i = show.length - 1; i > 0; i--) if (show[i].r[c].t === show[i - 1].r[c].t && show[i].r[c].k === show[i - 1].r[c].k) { span[i - 1][c] += span[i][c]; span[i][c] = 0; }
+  const nowSl = Math.floor(now.m / 30), glow = t => esc(t).replace(/(\p{Extended_Pictographic}\uFE0F?)/u, '<span class="wk-e">$1</span>');
+  let h = `<table class="wk${full ? ' wk-full' : ''}"><tr><th></th>${cols.map(d => `<th class="${d === now.d ? 'wk-today' : ''}">${!full && d === now.d ? 'Today' : WEEK_SHORT[d]}</th>`).join('')}</tr>`;
+  show.forEach((row, i) => {
+    h += `<tr><th class="wk-t" title="${hm(row.s * 30)}–${hm(row.e * 30)}">${hm(row.s * 30)}</th>`;   // each band from its start to the next
+    row.r.forEach((x, c) => { if (!span[i][c]) return; const end = show[i + span[i][c] - 1].e, isNow = cols[c] === now.d && nowSl >= row.s && nowSl < end;
+      const col = x.k === 'free' ? null : kindCol(x.k), fg = x.k === 'free' ? '' : ['white', 'yellow', 'parking'].includes(x.k) ? '#1b1f27' : '#fff';
+      h += `<td rowspan="${span[i][c]}" class="${isNow ? 'wk-now' : ''}${x.k === 'free' ? ' wk-free' : ''}" style="${col ? `background:${col};color:${fg}` : ''}" title="${esc(x.w)}">${glow(x.t)}</td>`; });
+    h += '</tr>';
+  });
+  h += '</table>';
+  const notes = [];
+  if (g.odd) notes.push('* SFMTA lists another rule for the same times at the same priority; the shorter stay is shown.');
+  if (g.permits.size) notes.push(`Permit ${[...g.permits].join(', ')} holders are exempt from the time limit, assumed outside street cleaning on every day it runs (the data often leaves out the cleaning day).`);
+  return h + (notes.length ? `<div class="muted wk-note">${notes.join(' ')}</div>` : '') + (full ? '' : `<div class="muted wk-note">${PHONE ? 'Pin it for the whole week' : 'Click to pin for the whole week'}</div>`);
+}
+function rulesHTML(z, full) {
+  const week = weekHTML(z.curb_policy_ids, full);
   const out = [];
   for (const id of z.curb_policy_ids) {
     if (id.startsWith(BASE_POLICY)) continue;
@@ -595,7 +707,7 @@ function rulesHTML(z) {
       out.push(`<div class="rule"><b>${esc(bits)}</b>${esc(rate + stay)}<br><span class="muted">${esc(when)} · priority ${esc(p.priority)}</span></div>`);
     }
   }
-  return out.join('');
+  return week ? week + `<details class="wk-list"><summary>Rules as SFMTA lists them (${out.length})</summary>${out.join('')}</details>` : out.join('');
 }
 
 // --- street grid (sf-blocks streets.json) --------------------------------
@@ -1794,11 +1906,9 @@ function nodeHTML(cnn) {
 // followCam: the map moves with you; a drag stops it until 🚶 is tapped again
 let following = false, followPin = null, followCam = true, followLL = null, followPrev = null, followMove = null;
 const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
-// intersection sizes: fully daylighted ones smaller, so the rest stand out; in Follow mode all one size (the
-// square's 16 px fill × size = the circle's width)
-const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 2.5, 4], 17, ['match', ['get', 'st'], 'full', 5, 8]];
-const NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, ['match', ['get', 'st'], 'full', 0.4, 0.55], 17, ['match', ['get', 'st'], 'full', 0.7, 0.95]];
-const NODE_COL = { full: '#2b8a3e', part: '#f08c00', none: '#e03131', na: '#adb5bd' };
+// intersection sizes: every dot and square the same size (the square's 16 px fill × size = the circle's width),
+// a little bigger in Follow mode
+const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 3.5, 17, 6.5], NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.44, 17, 0.81];
 const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 4.5, 17, 8.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.56, 17, 1.06];
 // Follow is remembered (localStorage, refreshed on each fix): Safari on phones throws away background tabs and
 // reloads them, so a reload within FOLLOW_KEEP of the last fix turns it back on. While following, a screen wake
@@ -1949,20 +2059,20 @@ function fixBasemap() {
   } catch (e) { console.warn('[basemap fixes]', e); }
 }
 const setPressed = (id, on) => $(id).setAttribute('aria-pressed', String(on));
-function zoneHTML(id) {
+function zoneHTML(id, full) {
   const z = zones.get(id); if (!z) return '';
   const { kind, sweep } = kindOf(z), len = lenOf(z.geometry.coordinates), rpp = [...rppOf(z)];
   const s = streets && z._cnn != null && streets.get(z._cnn);
   return `<b>${esc(NAME[kind])}</b> · ${fmtZone(len)}` + (z.num_spaces ? ` · ${z.num_spaces} spaces` : '') + (sweep ? '<br>Street sweeping too' : '') + (rpp.length ? `<br>Residential permit area ${rpp.join(', ')}` : '') +
     `<br><span class="muted">${esc(z.street_name || '')}${z.cross_street_start_name ? ` · ${esc(z.cross_street_start_name)} to ${esc(z.cross_street_end_name || '')}` : ''}` +
-    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>SFMTA's date ${dated(z.last_updated_date)}` : '') + '</span>' + histHTML(String(id)) + diffLine(id) + rulesHTML(z);
+    (s ? `<br>Matched to CNN ${s.cnn}, ${esc(z._side)} side` : '') + (z.last_updated_date ? `<br>SFMTA's date ${dated(z.last_updated_date)}` : '') + '</span>' + histHTML(String(id)) + diffLine(id) + rulesHTML(z, full);
 }
 // a saved curb (from the tiles): kind, length, spaces, when SFMTA last updated it, and its rules from the rule set
-function savedHTML(f) {
+function savedHTML(f, full) {
   const p = f.properties, kind = p.k === 'permit' ? 'limited' : p.k;
   const coords = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat();
   const ids = ruleSets?.[p.ps];
-  const rules = ids ? rulesHTML({ curb_policy_ids: ids }) : `<div class="rule muted">${ruleSetsWant ? 'Loading its rules…' : ''}</div>`;
+  const rules = ids ? rulesHTML({ curb_policy_ids: ids }, full) : `<div class="rule muted">${ruleSetsWant ? 'Loading its rules…' : ''}</div>`;
   return `<b>${esc(p.k === 'permit' ? 'Time limit, permit area' : NAME[kind] || p.k)}</b> · ${fmtZone(p.len ?? lenOf(coords))}` + (p.sp >= 0.5 ? ` · ${Math.round(p.sp)} space${Math.round(p.sp) === 1 ? '' : 's'}` : '') +
     `<br><span class="muted">${p.u ? `SFMTA's date ${dated(p.u)} · ` : ''}saved from the ${esc(facts?.pulled || 'weekly')} pull</span>` + histHTML(p.i) + rules;
 }
@@ -1982,7 +2092,7 @@ function setLive(on) {
 }
 // --- pinning: a click on a curb or street keeps its card on the right, and in the link (?zone= or ?cnn=)
 let pinned = null;
-function pinHTML() { return pinned?.node ? nodeHTML(pinned.node) : pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone) : pinned?.saved ? savedHTML(pinned.saved) : pinned?.cnn != null && streets?.get(pinned.cnn) ? (pinned.fol ? followHTML(pinned.cnn, pinned.fol) : streetHTML(pinned.cnn)) : ''; }
+function pinHTML() { return pinned?.node ? nodeHTML(pinned.node) : pinned?.area ? areaCardHTML(pinned.area, pinned.amode || aMode, true) : pinned?.zone ? zoneHTML(pinned.zone, true) : pinned?.saved ? savedHTML(pinned.saved, true) : pinned?.cnn != null && streets?.get(pinned.cnn) ? (pinned.fol ? followHTML(pinned.cnn, pinned.fol) : streetHTML(pinned.cnn)) : ''; }
 function setPin(what) {
   pinned = what;
   $('pin').hidden = !what;
