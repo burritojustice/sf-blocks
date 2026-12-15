@@ -98,8 +98,9 @@ def clip(ring, ext):
 
 
 def outline_areas():
-    """mapblklot → (outline area in sq ft, its fields in the tiles) from the z15 parcels tiles."""
-    area, keys = defaultdict(float), set()
+    """mapblklot → (outline area in sq ft, its fields in the tiles) from the z15 parcels tiles. Condo buildings are
+    in the tiles once per unit, all the same outline, so each tile counts an outline once (the largest copy)."""
+    piece, keys = {}, set()
     lat = math.radians(37.76)
     for x, y, data in bf.pmtiles(PARCEL_TILES, 15):
         for props, rings, ext in bf.mvt(data, 'parcels'):
@@ -111,7 +112,10 @@ def outline_areas():
             for r in rings:
                 c = clip(r, ext)
                 a += sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c))) / 2
-            area[lot] += abs(a) * m_px * m_px * SQFT
+            a = abs(a) * m_px * m_px * SQFT
+            if a > piece.get((lot, x, y), 0): piece[(lot, x, y)] = a
+    area = defaultdict(float)
+    for (lot, _, _), a in piece.items(): area[lot] += a
     return area, keys
 
 
@@ -190,7 +194,8 @@ def main():
         w = csv.writer(f); w.writerow(cols)
         for m, cs in sorted(by_m.items()):
             s = lambda k: sum(c[k] or 0 for c in cs) or ''
-            area = max((c['lot'] or 0) for c in cs) or round(areas.get(m, 0)) or None
+            # the outline's measured area, else the roll's (the roll's is close for single lots, often wrong for condos)
+            area = round(areas.get(m, 0)) or max((c['lot'] or 0) for c in cs) or None
             lot_area[m] = area
             land = sum(c['land'] or 0 for c in cs)
             yb = [c['yb'] for c in cs if c['yb']]
@@ -210,18 +215,20 @@ def main():
         # land value per square foot: taxable outlines with land value and area, all of them and those sold recently
         outl = defaultdict(list)
         for c in group: outl[c['m']].append(c)
-        tot = [0, 0]; rec = [0, 0, 0]
+        tot = [0, 0]; rec = [0, 0, 0]; per_all, per_rec = [], []
         for m, cs in outl.items():
             if all(c['status'] == 'N' for c in cs): continue
             land, area = sum(c['land'] or 0 for c in cs), lot_area.get(m)
             if not land or not area: continue
-            tot[0] += land; tot[1] += area
+            tot[0] += land; tot[1] += area; per_all.append(land / area)
             if max((c['sold'] or 0) for c in cs) > last - RECENT:
-                rec[0] += land; rec[1] += area; rec[2] += 1
+                rec[0] += land; rec[1] += area; rec[2] += 1; per_rec.append(land / area)
         sales = Counter(y for c in group for y in c['sales'] if y > last - 10)
         o = {'lots': len(group), 'outlines': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
              'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
              'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
+             'land_psf_median': round(statistics.median(per_all), 1) if per_all else None,
+             'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
              'recent_sold': rec[2], 'sales': dict(sorted(sales.items())), 'nontaxable': sum(1 for c in group if c['status'] == 'N')}
         if n_res >= MIN_HOMES: o['hox_share'] = round(sum(1 for c in res if c['hox']) / n_res, 1)
         return {k: v for k, v in o.items() if v not in (None, {}, 0) or k in ('lots', 'hox_share')}
@@ -241,7 +248,7 @@ def main():
              'outlines': len(by_m), 'outlines_in_tiles': sum(1 for m in by_m if m in areas), 'blocks': nblocks,
              'min_homes': MIN_HOMES, 'recent_years': RECENT,
              'fields': {'use': 'use code', 'cls': 'property class code', 'yb': 'year built (earliest on the outline)',
-                        'units': 'units', 'stories': 'stories (most)', 'bldg': 'building sq ft', 'lot': 'lot sq ft (outline area when the roll has none)',
+                        'units': 'units', 'stories': 'stories (most)', 'bldg': 'building sq ft', 'lot': 'lot sq ft (the outline measured on our parcels tiles; the roll\'s figure when the outline is missing)',
                         'land': 'assessed land value', 'impr': 'assessed improvement value', 'lpsf': 'land value per lot sq ft',
                         'sold': 'year of the latest recorded sale', 'n': 'roll lots on the outline (condo units)', 'ntax': '1 when every lot is non-taxable'},
              'files': {'tiles': 'assessor/build/latest/assessor_lots.pmtiles', 'blocks': 'assessor/build/latest/blocks/<block>.json'}}

@@ -1,0 +1,1 @@
+- Assessor build: measure each lot outline once (condo buildings are in the parcels tiles once per unit, so lot areas came out hundreds of times too big), use the measured outline for lot area, and add median land value per sq ft (#233).

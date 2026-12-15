@@ -15,7 +15,8 @@ Each summary has:
 | `res_lots` | lots used as homes (use code `SRES` or `MRES`) |
 | `units` | units the roll lists |
 | `built_median` | median year built of the homes; `built_pre1906` how many were built before 1906 |
-| `land_psf` | assessed land value per square foot of lot, over taxable outlines with both |
+| `land_psf` | total assessed land value over total lot area, for taxable outlines with both (lot area is the outline measured on our parcels tiles) |
+| `land_psf_median`, `land_psf_recent_median` | the middle outline's land value per square foot, all and recent; a few very large lots can't pull these the way they pull the totals |
 | `land_psf_recent`, `recent_sold` | the same, for outlines sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
 | `sales` | sales recorded, by year, for the last 10 years |
 | `nontaxable` | non-taxable lots (government, some nonprofits) |
