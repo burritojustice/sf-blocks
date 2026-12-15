@@ -11,6 +11,9 @@ on:
       issue:
         description: Issue to post the report on (blank for none)
         default: '233'
+      reuse:
+        description: Profile an earlier download in R2 instead (its folder, e.g. 2026-12-15); blank to download again
+        default: ''
 
 permissions:
   contents: read
@@ -24,23 +27,31 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
+      # newer AWS CLIs add checksums that R2 rejects on multipart uploads ("InvalidPart")
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       BUCKET: s3://sf-blocks-raw
       OUT: /tmp/assessor
     steps:
       - uses: actions/checkout@v4
       - name: Download from DataSF
+        if: inputs.reuse == ''
         run: python3 scripts/profile_assessor.py pull "$OUT"
+      - name: Or take an earlier download from R2
+        if: inputs.reuse != ''
+        run: aws s3 cp "$BUCKET/assessor/${{ inputs.reuse }}/" "$OUT" --recursive --exclude 'report.*' --endpoint-url "$R2"
       - name: Profile
         run: python3 scripts/profile_assessor.py profile "$OUT"
       - name: Keep the downloads in R2
-        if: env.AWS_ACCESS_KEY_ID != ''
+        if: env.AWS_ACCESS_KEY_ID != '' && inputs.reuse == ''
         run: |
           day=$(date +%F)
           aws s3 cp "$OUT" "$BUCKET/assessor/$day/" --recursive --endpoint-url "$R2"
           aws s3 cp "$OUT" "$BUCKET/assessor/latest/" --recursive --endpoint-url "$R2"
           echo "R2_DIR=sf-blocks-raw/assessor/$day/" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: assessor-profile
           path: |
@@ -49,7 +60,7 @@ jobs:
             ${{ env.OUT }}/pull.json
           retention-days: 7
       - name: Post the report
-        if: inputs.issue != ''
+        if: always() && inputs.issue != '' && hashFiles('/tmp/assessor/report.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -208,6 +208,7 @@ def profile(d):
     cols = sorted({k for y in years for k in list(blank[y]) + list(zero[y])} | set(seen_cols))
     hist_sizes.sort()
     rep = {'pull': pullmeta, 'years': years, 'rows': dict(rows_y), 'total_rows': sum(rows_y.values()), 'duplicates': dict(dup),
+           'blank_by_year': {k: {y: blank[y][k] for y in years} for k in ('current_sales_date', 'year_property_built', 'number_of_units', 'property_area')},
            'churn': churn, 'in_every_year': len(every), 'sales_seen': dict(sales_y), 'geom_blank': dict(geo_blank),
            'columns': {k: {'first_year': seen_cols.get(k), 'blank_all': sum(blank[y][k] for y in years), 'blank_last': blank[last][k],
                            'zero_last': zero[last][k]} for k in cols},
@@ -235,6 +236,8 @@ def markdown(r):
                  f"{r['sales_seen'].get(y, '') if y != Y[0] else ''} | {r['duplicates'].get(y, 0)} | {r['geom_blank'].get(y, 0):,} | {p.get('bytes', 0) / 1e6:.0f} |")
     tot = sum(v.get('bytes', 0) for v in r['pull'].get('years', {}).values()); gz = sum(v.get('gz', 0) for v in r['pull'].get('years', {}).values())
     if tot: L += ['', f"All years: **{tot / 1e9:.2f} GB as CSV, {gz / 1e6:.0f} MB gzipped.** \"Sales seen\" counts lots whose latest sale date changed from the year before."]
+    L += ['', '### Blank by year', '', '| Year | ' + ' | '.join(f'`{k}`' for k in r['blank_by_year']) + ' |', '|---|' + '---|' * len(r['blank_by_year'])]
+    for y in Y: L.append(f'| {y} | ' + ' | '.join(pct(v[y], r['rows'][y]) for v in r['blank_by_year'].values()) + ' |')
     L += ['', f'### Columns ({last}: {n_last:,} rows)', '', '| Column | First filled | Blank (all years) | Blank, ' + str(last) + ' | Zero, ' + str(last) + ' |', '|---|---|---|---|---|']
     tot_rows = r['total_rows']
     for k, c in r['columns'].items():

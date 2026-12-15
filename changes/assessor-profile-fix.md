@@ -1,0 +1,1 @@
+- Assessor profile: R2 uploads no longer fail on big files, the report is posted even when an upload fails, a rerun can reuse an earlier download, and the report shows blanks by year (#233).
