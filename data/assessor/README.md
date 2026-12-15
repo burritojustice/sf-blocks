@@ -1,0 +1,27 @@
+# Assessor summaries
+
+From the Assessor's secured property tax roll ([DataSF wv5m-vpq2](https://data.sf.gov/Housing-and-Buildings/Assessor-Historical-Secured-Property-Tax-Rolls/wv5m-vpq2/about_data)), roll years 2007 on, built by `scripts/build_assessor.py` (the **Assessor build** Action). See #233.
+
+- `blocks.json`: by assessor block (`mapblklot` minus the lot).
+- `areas.json`: by analysis neighborhood and supervisor district (from the roll's own columns), plus the whole city.
+- `stats.json`: when it was built, the roll years, counts, the fields in the lot tiles, and where the big files are.
+
+Each summary has:
+
+| Field | What |
+|---|---|
+| `lots` | roll lots (each condo unit is a lot) |
+| `outlines` | parcel outlines (`mapblklot`) they make |
+| `res_lots` | lots used as homes (use code `SRES` or `MRES`) |
+| `units` | units the roll lists |
+| `built_median` | median year built of the homes; `built_pre1906` how many were built before 1906 |
+| `land_psf` | assessed land value per square foot of lot, over taxable outlines with both |
+| `land_psf_recent`, `recent_sold` | the same, for outlines sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
+| `sales` | sales recorded, by year, for the last 10 years |
+| `nontaxable` | non-taxable lots (government, some nonprofits) |
+| `hox_share` | share of home lots with a homeowner's exemption, to the nearest 10%. Only where there are at least 10 home lots, and never per lot. The exemption has to be claimed, so it undercounts owners who live there |
+
+The big files are in R2, served by the **sf-blocks-files** Worker (`https://sf-blocks-files.hubgit-534.workers.dev/`):
+
+- `assessor/build/latest/assessor_lots.pmtiles`: layer `lots`, one feature per outline, with `use`, `cls` (property class), `yb`, `units`, `stories`, `bldg` and `lot` (sq ft), `land` and `impr` (assessed value), `lpsf` (land value per sq ft), `sold` (latest sale year), `n` (lots on the outline) and `ntax`.
+- `assessor/build/latest/blocks/<block>.json`: every lot on the block, every roll year. A field that never changed is one value; otherwise it's a list by year over the lot's `y` range. Also `addr` (cleaned from the roll's packed field) and `sales` (every sale date seen), and `m`, the outline it belongs to, when that isn't the lot itself.

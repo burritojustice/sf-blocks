@@ -1,0 +1,1 @@
+- The Assessor build Action and `scripts/build_assessor.py`: the Assessor's roll as lot tiles and per-block history files (in R2), and summaries by block and area in `data/assessor/` (#233).

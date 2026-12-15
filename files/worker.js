@@ -2,7 +2,7 @@
 // git every week. Only names matching FILES are served, read-only, with Range requests (PMTiles needs them)
 // and CORS for the sites that use them. Deployed as the Worker "sf-blocks-files" with an R2 binding RAW to
 // sf-blocks-raw; see files/README.md.
-const FILES = /^curbs\/(latest|\d{4}-\d{2}-\d{2})\/[a-z0-9_]+\.pmtiles$/;
+const FILES = /^(curbs\/(latest|\d{4}-\d{2}-\d{2})\/[a-z0-9_]+\.pmtiles|assessor\/build\/(latest|\d{4}-\d{2}-\d{2})\/(assessor_lots\.pmtiles|blocks\/[0-9A-Z]{4,6}\.json))$/;
 const ORIGINS = [/^https:\/\/burritojustice\.github\.io$/, /^https:\/\/civic-joy-fund\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 function cors(req, h = new Headers()) {
