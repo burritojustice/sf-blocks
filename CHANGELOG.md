@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.15.4 (#237)
+- The Assessor build Action and `scripts/build_assessor.py`: the Assessor's roll as lot tiles and per-block history files (in R2), and summaries by block and area in `data/assessor/` (#233).
+
 ## 2026.12.15.3 (#235)
 - Assessor profile: R2 uploads no longer fail on big files, the report is posted even when an upload fails, a rerun can reuse an earlier download, and the report shows blanks by year (#233).
 
