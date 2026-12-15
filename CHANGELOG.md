@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.15.6 (#240)
+- Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
+
 ## 2026.12.15.5 (#239)
 - Assessor build: measure each lot outline once (condo buildings are in the parcels tiles once per unit, so lot areas came out hundreds of times too big), use the measured outline for lot area, and add median land value per sq ft (#233).
 
