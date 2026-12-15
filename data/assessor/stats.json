@@ -1,0 +1,33 @@
+{
+ "built": "2026-12-15",
+ "dataset": "wv5m-vpq2",
+ "roll_years": [
+  2007,
+  2025
+ ],
+ "lots": 211547,
+ "outlines": 154434,
+ "outlines_in_tiles": 153414,
+ "blocks": 5420,
+ "min_homes": 10,
+ "recent_years": 5,
+ "fields": {
+  "use": "use code",
+  "cls": "property class code",
+  "yb": "year built (earliest on the outline)",
+  "units": "units",
+  "stories": "stories (most)",
+  "bldg": "building sq ft",
+  "lot": "lot sq ft (outline area when the roll has none)",
+  "land": "assessed land value",
+  "impr": "assessed improvement value",
+  "lpsf": "land value per lot sq ft",
+  "sold": "year of the latest recorded sale",
+  "n": "roll lots on the outline (condo units)",
+  "ntax": "1 when every lot is non-taxable"
+ },
+ "files": {
+  "tiles": "assessor/build/latest/assessor_lots.pmtiles",
+  "blocks": "assessor/build/latest/blocks/<block>.json"
+ }
+}
