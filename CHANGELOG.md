@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.15.3 (#235)
+- Assessor profile: R2 uploads no longer fail on big files, the report is posted even when an upload fails, a rerun can reuse an earlier download, and the report shows blanks by year (#233).
+
 ## 2026.12.15.2 (#234)
 - The Assessor profile Action and `scripts/profile_assessor.py`: download the Assessor's property tax rolls (2007 on) and describe what's in them (#233).
 
