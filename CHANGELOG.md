@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.15.2 (#234)
+- The Assessor profile Action and `scripts/profile_assessor.py`: download the Assessor's property tax rolls (2007 on) and describe what's in them (#233).
+
 ## 2026.12.15 (#232)
 - Curbs: a curb's rules shown as a week table (hover: from now; pinned: the whole week), and intersection icons all one size.
 - Branch previews on Cloudflare: a `wrangler.jsonc` so Workers Builds can make a preview of each branch.
