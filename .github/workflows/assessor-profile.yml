@@ -1,0 +1,62 @@
+# Assessor profile (#233): download every year of the Assessor's secured property tax rolls (DataSF wv5m-vpq2)
+# and Parcels – Active and Retired (acdm-wktn), describe what's in them (scripts/profile_assessor.py), keep the
+# downloads in R2 (sf-blocks-raw/assessor/<date>/ and assessor/latest/), and post the report on the issue.
+# Run it from Actions → Assessor profile → Run workflow. Uses the same R2 secrets as Curb pull; without them it
+# still posts the report and keeps the files as a run artifact for a week.
+name: Assessor profile
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue to post the report on (blank for none)
+        default: '233'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: s3://sf-blocks-raw
+      OUT: /tmp/assessor
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from DataSF
+        run: python3 scripts/profile_assessor.py pull "$OUT"
+      - name: Profile
+        run: python3 scripts/profile_assessor.py profile "$OUT"
+      - name: Keep the downloads in R2
+        if: env.AWS_ACCESS_KEY_ID != ''
+        run: |
+          day=$(date +%F)
+          aws s3 cp "$OUT" "$BUCKET/assessor/$day/" --recursive --endpoint-url "$R2"
+          aws s3 cp "$OUT" "$BUCKET/assessor/latest/" --recursive --endpoint-url "$R2"
+          echo "R2_DIR=sf-blocks-raw/assessor/$day/" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assessor-profile
+          path: |
+            ${{ env.OUT }}/report.md
+            ${{ env.OUT }}/report.json
+            ${{ env.OUT }}/pull.json
+          retention-days: 7
+      - name: Post the report
+        if: inputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat "$OUT/report.md"
+            echo
+            echo "Full numbers: \`report.json\` in the run's artifact (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})${R2_DIR:+ and in R2, \`$R2_DIR\`}."
+          } > /tmp/body.md
+          head -c 64000 /tmp/body.md > /tmp/body2.md
+          gh issue comment "${{ inputs.issue }}" --repo "${{ github.repository }}" --body-file /tmp/body2.md
