@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.15.5 (#239)
+- Assessor build: measure each lot outline once (condo buildings are in the parcels tiles once per unit, so lot areas came out hundreds of times too big), use the measured outline for lot area, and add median land value per sq ft (#233).
+
 ## 2026.12.15.4 (#237)
 - The Assessor build Action and `scripts/build_assessor.py`: the Assessor's roll as lot tiles and per-block history files (in R2), and summaries by block and area in `data/assessor/` (#233).
 
