@@ -144,7 +144,9 @@ def main():
     log(f'{len(to_map):,} lots in Parcels – Active and Retired')
     areas, tile_keys = outline_areas()
     log(f'{len(areas):,} outlines in our parcels tiles')
-    (out / 'exclude.txt').write_text('\n'.join(sorted(tile_keys - {'mapblklot'})) + '\n')
+    # keep the outline's land use and zoning code, so apps can filter and color the Assessor's lots by them too
+    keep = {'mapblklot', 'landuse', 'parcelsactiveandretired_zoning_code'}
+    (out / 'exclude.txt').write_text('\n'.join(sorted(tile_keys - keep)) + '\n')
 
     readers = rolls(src); years = sorted(readers); last = years[-1]
     heads = {y: next(r, None) for y, r in readers.items()}
@@ -250,7 +252,7 @@ def main():
              'fields': {'use': 'use code', 'cls': 'property class code', 'yb': 'year built (earliest on the outline)',
                         'units': 'units', 'stories': 'stories (most)', 'bldg': 'building sq ft', 'lot': 'lot sq ft (the outline measured on our parcels tiles; the roll\'s figure when the outline is missing)',
                         'land': 'assessed land value', 'impr': 'assessed improvement value', 'lpsf': 'land value per lot sq ft',
-                        'sold': 'year of the latest recorded sale', 'n': 'roll lots on the outline (condo units)', 'ntax': '1 when every lot is non-taxable'},
+                        'sold': 'year of the latest recorded sale', 'n': 'roll lots on the outline (condo units)', 'ntax': '1 when every lot is non-taxable', 'landuse': 'Planning\'s land use (2023), from the parcels tiles', 'parcelsactiveandretired_zoning_code': 'zoning code(s), from the parcels tiles'},
              'files': {'tiles': 'assessor/build/latest/assessor_lots.pmtiles', 'blocks': 'assessor/build/latest/blocks/<block>.json'}}
     (repo / 'stats.json').write_text(json.dumps(stats, indent=1))
     print(json.dumps({k: v for k, v in stats.items() if k != 'fields'}, indent=1))
