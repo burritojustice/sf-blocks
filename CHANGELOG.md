@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.16.2 (#245)
+- Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
+
 ## 2026.12.16 (#244)
 - Assessor lot tiles keep each outline's land use and zoning code, so the apps can filter and color the Assessor's lots by them (#233).
 
