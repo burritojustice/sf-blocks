@@ -1,5 +1,5 @@
 {
- "built": "2026-12-15",
+ "built": "2026-12-16",
  "dataset": "wv5m-vpq2",
  "roll_years": [
   2007,
@@ -24,7 +24,9 @@
   "lpsf": "land value per lot sq ft",
   "sold": "year of the latest recorded sale",
   "n": "roll lots on the outline (condo units)",
-  "ntax": "1 when every lot is non-taxable"
+  "ntax": "1 when every lot is non-taxable",
+  "landuse": "Planning's land use (2023), from the parcels tiles",
+  "parcelsactiveandretired_zoning_code": "zoning code(s), from the parcels tiles"
  },
  "files": {
   "tiles": "assessor/build/latest/assessor_lots.pmtiles",
