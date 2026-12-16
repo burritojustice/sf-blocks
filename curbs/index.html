@@ -1909,6 +1909,8 @@ const FOLLOW_NODE_M = 22, FOLLOW_ST_M = 30;
 // intersection sizes: every dot and square the same size (the square's 16 px fill × size = the circle's width),
 // a little bigger in Follow mode
 const NODE_R = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 3.5, 17, 6.5], NODE_S = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.44, 17, 0.81];
+// the intersections' colors by how daylighted they are (the squares' icons; dropped by mistake in #218's change)
+const NODE_COL = { full: '#2b8a3e', part: '#f08c00', none: '#e03131', na: '#adb5bd' };
 const NODE_R1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 4.5, 17, 8.5], NODE_S1 = ['interpolate', ['linear'], ['zoom'], TILE_MIN, 0.56, 17, 1.06];
 // Follow is remembered (localStorage, refreshed on each fix): Safari on phones throws away background tabs and
 // reloads them, so a reload within FOLLOW_KEEP of the last fix turns it back on. While following, a screen wake

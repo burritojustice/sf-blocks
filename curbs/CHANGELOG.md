@@ -2,6 +2,9 @@
 
 Newest first. sf-blocks' own `CHANGELOG.md` has these too, by sf-blocks version.
 
+## 2026-12-16 (curbs-node-col)
+- Fix: the page loads again. The week-table change dropped the corner colors that the intersection squares use, so the map stopped with "NODE_COL is not defined" and nothing showed.
+
 ## 2026-12-14 (curb-rules-week)
 - A curb's rules as a week (#218): hovering shows today and the next three days from now; the pinned card shows the whole week, days across and time bands down, with meter rates, time limits ("2 hr · S ok" where a permit area is exempt), loading, street cleaning and no parking. A meter and a time limit at the same times merge into one cell; other same-priority conflicts are marked * with a note. The list of rules is folded below.
 - Intersection dots and squares are all one size (fully daylighted ones were smaller); a little bigger in Follow mode.
