@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.16 (#244)
+- Assessor lot tiles keep each outline's land use and zoning code, so the apps can filter and color the Assessor's lots by them (#233).
+
 ## 2026.12.15.8 (#242)
 - Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-15 curb pull.
 

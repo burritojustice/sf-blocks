@@ -1,1 +1,0 @@
-- Assessor lot tiles keep each outline's land use and zoning code, so the apps can filter and color the Assessor's lots by them (#233).
