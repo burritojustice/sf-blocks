@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.16.3 (#246)
+- Curbs: fix the page not loading ("NODE_COL is not defined"), from the week-table change; the corner colors are back.
+
 ## 2026.12.16.2 (#245)
 - Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
 

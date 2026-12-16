@@ -1,1 +1,0 @@
-- Curbs: fix the page not loading ("NODE_COL is not defined"), from the week-table change; the corner colors are back.
