@@ -24,5 +24,5 @@ Each summary has:
 
 The big files are in R2, served by the **sf-blocks-files** Worker (`https://sf-blocks-files.hubgit-534.workers.dev/`):
 
-- `assessor/build/latest/assessor_lots.pmtiles`: layer `lots`, one feature per outline, with `use`, `cls` (property class), `yb`, `units`, `stories`, `bldg` and `lot` (sq ft), `land` and `impr` (assessed value), `lpsf` (land value per sq ft), `sold` (latest sale year), `n` (lots on the outline) and `ntax`.
+- `assessor/build/latest/assessor_lots.pmtiles`: layer `lots`, one feature per outline, with `use`, `cls` (property class), `yb`, `units`, `stories`, `bldg` and `lot` (sq ft), `land` and `impr` (assessed value), `lpsf` (land value per sq ft), `sold` (latest sale year), `n` (lots on the outline) and `ntax`, plus the outline's `landuse` and `parcelsactiveandretired_zoning_code` from our parcels tiles, so apps can filter by them.
 - `assessor/build/latest/blocks/<block>.json`: every lot on the block, every roll year. A field that never changed is one value; otherwise it's a list by year over the lot's `y` range. Also `addr` (cleaned from the roll's packed field) and `sales` (every sale date seen), and `m`, the outline it belongs to, when that isn't the lot itself.
