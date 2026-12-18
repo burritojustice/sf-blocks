@@ -29,6 +29,8 @@ RES_USE = {'SRES', 'MRES'}
 MIN_HOMES = 10              # residential lots a block needs before its homeowner's exemption share is shown
 RECENT = 5                  # sale years counted as "recent" for land value per square foot
 SQFT = 10.7639
+GROW_SHARE, GROW_SQFT = 0.10, 200    # building work: the building's area grew by 10% and 200 sq ft or more (or it gained a story)
+HIST_YEARS = 20             # sales and building work by year, over this many years
 
 
 def log(*a): print(*a, file=sys.stderr, flush=True)
@@ -121,6 +123,34 @@ def outline_areas():
 
 # ---------------------------------------------------------------- the build
 
+def work_events(lots, first_year, to_map):
+    """Building work on one block's outlines, from each lot's history: {outline: {'adds': [years], 'new': year}}.
+    lots: {blklot: (years, rows)}. An addition is a year the building's area grew (GROW_SHARE and GROW_SQFT) or it
+    gained a story, read on the outline's own lot (else its first). New: every lot on the outline first appears after
+    the first roll (a condo map or a split, usually a new building)."""
+    by_m = defaultdict(list)
+    for p, (ys, rows) in lots.items(): by_m[to_map.get(p, p)].append((p, ys, rows))
+    out = {}
+    for m, ls in by_m.items():
+        e = {}
+        start = min(ys[0] for _, ys, _ in ls)
+        if start > first_year: e['new'] = start
+        p, ys, rows = next((x for x in ls if x[0] == m), sorted(ls)[0])
+        adds = []
+        for i in range(1, len(ys)):
+            if ys[i] != ys[i - 1] + 1: continue
+            a, b = rows[i - 1].get('bldg'), rows[i].get('bldg')
+            sa, sb = rows[i - 1].get('stories'), rows[i].get('stories')
+            if (a and b and b >= a * (1 + GROW_SHARE) and b - a >= GROW_SQFT) or (sa and sb and sb > sa): adds.append(ys[i])
+        if adds: e['adds'] = adds
+        if e: out[m] = e
+    return out
+
+
+def decades(years):
+    return {str(d): n for d, n in sorted(Counter(y // 10 * 10 for y in years).items())}
+
+
 def compact(vals):
     """A field over a lot's years: one value when it never changed, else the list."""
     return vals[0] if all(v == vals[0] for v in vals) else vals
@@ -151,6 +181,7 @@ def main():
     readers = rolls(src); years = sorted(readers); last = years[-1]
     heads = {y: next(r, None) for y, r in readers.items()}
     cur = {}                                    # blklot → latest-roll fields, for the outlines and summaries
+    work = {}                                   # outline → building work (work_events)
     nblocks = 0
     t0 = time.time()
     while any(heads.values()):
@@ -161,7 +192,7 @@ def main():
             if not h or h[0] != blk: continue
             for r in h[1]: lots[r['parcel_number']][y] = r
             heads[y] = next(readers[y], None)
-        rec = {}
+        rec = {}; hist = {}
         for p, by in sorted(lots.items()):
             ys = sorted(by)
             rows = [lot_fields(by[y], last) for y in ys]
@@ -172,6 +203,7 @@ def main():
             for k in rows[0]:
                 vals = [r[k] for r in rows]
                 if any(v is not None for v in vals): e[k] = compact(vals)
+            hist[p] = (ys, rows)
             sales = sorted({(by[y].get('current_sales_date') or '')[:10] for y in ys} - {''})
             if sales: e['sales'] = sales
             rec[p] = e
@@ -182,6 +214,7 @@ def main():
                          hox=(num(r.get('homeowner_exemption_value')) or 0) > 0, sold=int(sales[-1][:4]) if sales else None,
                          sales=[int(s[:4]) for s in sales])
                 cur[p] = c
+        work.update(work_events(hist, years[0], to_map))
         (out / 'blocks' / f'{blk}.json').write_text(json.dumps({'block': blk, 'years': [years[0], last], 'lots': rec}, separators=(',', ':')))
         nblocks += 1
         if nblocks % 500 == 0: log(f'{nblocks:,} blocks, {time.time() - t0:.0f} s')
@@ -226,12 +259,23 @@ def main():
             if max((c['sold'] or 0) for c in cs) > last - RECENT:
                 rec[0] += land; rec[1] += area; rec[2] += 1; per_rec.append(land / area)
         sales = Counter(y for c in group for y in c['sales'] if y > last - 10)
+        # histograms: buildings by decade built (one per outline: its lots' most common year), sales by decade and by
+        # year (each lot's, so every condo unit's sale counts; before the first roll only each lot's latest sale is
+        # known), and building work by year (additions; outlines first appearing)
+        ybs = [Counter(c['yb'] for c in cs if c['yb']).most_common(1) for cs in outl.values()]
+        all_sales = [y for c in group for y in c['sales']]
+        y0 = last - HIST_YEARS + 1
+        adds = Counter(y for m in outl for y in work.get(m, {}).get('adds', []) if y >= y0)
+        new = Counter(work[m]['new'] for m in outl if m in work and work[m].get('new', 0) >= y0)
         o = {'lots': len(group), 'outlines': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
              'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
              'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
              'land_psf_median': round(statistics.median(per_all), 1) if per_all else None,
              'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
-             'recent_sold': rec[2], 'sales': dict(sorted(sales.items())), 'nontaxable': sum(1 for c in group if c['status'] == 'N')}
+             'recent_sold': rec[2], 'sales': dict(sorted(sales.items())), 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
+             'built_dec': decades(y[0][0] for y in ybs if y), 'sales_dec': decades(all_sales),
+             'sales_yr': {str(y): n for y, n in sorted(Counter(y for y in all_sales if y >= y0).items())},
+             'adds_yr': {str(y): n for y, n in sorted(adds.items())}, 'new_yr': {str(y): n for y, n in sorted(new.items())}}
         if n_res >= MIN_HOMES: o['hox_share'] = round(sum(1 for c in res if c['hox']) / n_res, 1)
         return {k: v for k, v in o.items() if v not in (None, {}, 0) or k in ('lots', 'hox_share')}
 
