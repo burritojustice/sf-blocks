@@ -24,7 +24,7 @@ Each summary has:
 | `built_dec`, `built_yr` | buildings by decade built and by year built, all the way back: one per parcel, the most common year built among its lots (`"1900": 64`). The roll often uses 1900 for "old" |
 | `sales_yr` | sales by year, 2007 on: each lot's, so every condo unit's sale counts. The last year or two run low because recording lags |
 | `adds_yr` | building work by year, 2008 on: parcels whose building grew by 10% and 200 sq ft or more, or gained a story |
-| `new_yr` | parcels whose lots all first appear after 2007, by that year: condo maps and splits, usually new buildings |
+| `newbldg_yr`, `condo_yr`, `remap_yr` | parcels whose lots all first appear after 2007, by that year and by why: a new building (year built within 3 years of then), an older building turned into condos (condo lots, property class `Z…`), or lots split, merged or renumbered. See [DATA-NOTES.md](DATA-NOTES.md) |
 | `hox_share` | share of home lots with a homeowner's exemption, to the nearest 10%. Only where there are at least 10 home lots, and never per lot. The exemption has to be claimed, so it undercounts owners who live there |
 
 The big files are in R2, served by the **sf-blocks-files** Worker (`https://sf-blocks-files.hubgit-534.workers.dev/`):

@@ -1,2 +1,3 @@
 - Assessor summaries: `outlines` is now `parcels` (the piece of land, `mapblklot`); sales and building work by year from 2007 only (`sales_yr`, `adds_yr`, `new_yr`), year built by decade and by year (`built_dec`, `built_yr`); `sales` (last 10 years) and `sales_dec` are gone.
 - `data/assessor/DATA-NOTES.md`: what we've learned about the Assessor's roll (condos, sale dates, placeholder years, building work).
+- New parcels are split by why: `newbldg_yr` (new buildings), `condo_yr` (older buildings turned into condos) and `remap_yr` (lots split or renumbered), replacing `new_yr`.

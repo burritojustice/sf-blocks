@@ -29,7 +29,8 @@ RES_USE = {'SRES', 'MRES'}
 MIN_HOMES = 10              # residential lots a block needs before its homeowner's exemption share is shown
 RECENT = 5                  # sale years counted as "recent" for land value per square foot
 SQFT = 10.7639
-GROW_SHARE, GROW_SQFT = 0.10, 200    # building work: the building's area grew by 10% and 200 sq ft or more (or it gained a story)
+GROW_SHARE, GROW_SQFT = 0.10, 200
+NEW_BUILT_YEARS = 3         # a new parcel whose year built is this close to when it first appears is a new building    # building work: the building's area grew by 10% and 200 sq ft or more (or it gained a story)
 
 
 def log(*a): print(*a, file=sys.stderr, flush=True)
@@ -123,17 +124,24 @@ def outline_areas():
 # ---------------------------------------------------------------- the build
 
 def work_events(lots, first_year, to_map):
-    """Building work on one block's parcels, from each lot's history: {parcel: {'adds': [years], 'new': year}}.
+    """Building work on one block's parcels, from each lot's history: {parcel: {'adds': [years], 'new': year, 'kind': k}}.
     lots: {blklot: (years, rows)}. An addition is a year the building's area grew (GROW_SHARE and GROW_SQFT) or it
-    gained a story, read on the outline's own lot (else its first). New: every lot on the outline first appears after
-    the first roll (a condo map or a split, usually a new building)."""
+    gained a story, read on the parcel's own lot (else its first). New: every lot on the parcel first appears after
+    the first roll, and kind says why (DATA-NOTES.md): 'built' when its year built is within NEW_BUILT_YEARS of then
+    (a new building), 'condo' when its lots are condo units of an older building (property class Z..., a conversion),
+    else 'remap' (lots split, merged or renumbered)."""
     by_m = defaultdict(list)
     for p, (ys, rows) in lots.items(): by_m[to_map.get(p, p)].append((p, ys, rows))
     out = {}
     for m, ls in by_m.items():
         e = {}
         start = min(ys[0] for _, ys, _ in ls)
-        if start > first_year: e['new'] = start
+        if start > first_year:
+            latest = [rows[-1] for _, _, rows in ls]
+            yb = Counter(r.get('yb') for r in latest if r.get('yb')).most_common(1)
+            e['new'] = start
+            e['kind'] = ('built' if yb and yb[0][0] >= start - NEW_BUILT_YEARS
+                         else 'condo' if any((r.get('cls') or '').startswith('Z') for r in latest) else 'remap')
         p, ys, rows = next((x for x in ls if x[0] == m), sorted(ls)[0])
         adds = []
         for i in range(1, len(ys)):
@@ -265,7 +273,7 @@ def main():
         y0 = years[0]
         all_sales = [y for c in group for y in c['sales'] if y >= y0]
         adds = Counter(y for m in outl for y in work.get(m, {}).get('adds', []))
-        new = Counter(work[m]['new'] for m in outl if m in work and 'new' in work[m])
+        new = {k: Counter(work[m]['new'] for m in outl if m in work and work[m].get('kind') == k) for k in ('built', 'condo', 'remap')}
         yr = lambda c: {str(y): n for y, n in sorted(c.items())}
         o = {'lots': len(group), 'parcels': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
              'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
@@ -274,7 +282,7 @@ def main():
              'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
              'recent_sold': rec[2], 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
              'built_dec': decades(ybs), 'built_yr': yr(Counter(ybs)), 'sales_yr': yr(Counter(all_sales)),
-             'adds_yr': yr(adds), 'new_yr': yr(new)}
+             'adds_yr': yr(adds), 'newbldg_yr': yr(new['built']), 'condo_yr': yr(new['condo']), 'remap_yr': yr(new['remap'])}
         if n_res >= MIN_HOMES: o['hox_share'] = round(sum(1 for c in res if c['hox']) / n_res, 1)
         return {k: v for k, v in o.items() if v not in (None, {}, 0) or k in ('lots', 'hox_share')}
 

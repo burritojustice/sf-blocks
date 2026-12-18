@@ -24,28 +24,34 @@ Notes from building the Assessor data (#233) from the [secured property tax roll
 ## Year built
 
 11. **1900 is often a placeholder for "old".** 12,850 lots say 1900. Before 1900, 1,719 lots, mostly on round years (1880, 1890). We keep the numbers as given and say so wherever year built shows.
-12. **Year built changes from roll to roll, and that's usually a correction, not a rebuild.** Lot 3616061 says 2004 until 2021, then 1907. So we don't read building work from year built (item 14). For a parcel's year built we take the most common year among its lots on the latest roll.
+12. **Year built changes from roll to roll, and that's usually a correction, not a rebuild.** Lot 3616061 says 2004 until 2021, then 1907. So we don't read building work from year built (item 15). For a parcel's year built we take the most common year among its lots on the latest roll.
 13. **It's clumpy.** Many blocks were built within a decade or two, so a decade chart can be one tall bar. We keep yearly counts too (`built_yr`).
+14. **Year built in the 1900s decade mixes three things:** the 1900 placeholder, real 1901–1905 buildings, and the rebuilding after the 1906 earthquake and fire. Charts by decade should split it into 1900, 1901–05 and 1906–09, and mark 1900 as often a placeholder.
 
 ## Building work
 
-14. **There's no field for construction.** We read it from each lot's history, year to year from 2008: the building's area grew by 10% and 200 sq ft or more, or it gained a story (`GROW_SHARE`, `GROW_SQFT` in `work_events()`). Checked by hand on blocks 3609, 3616, 1425 and 3610; for example 3616003 went from 2,500 to 3,699 sq ft and from one story to two.
-15. **New parcels stand for new buildings.** A parcel whose lots all first appear after 2007 is usually a condo map or a lot split, and often a new building (`new_yr`).
+15. **There's no field for construction.** We read it from each lot's history, year to year from 2008: the building's area grew by 10% and 200 sq ft or more, or it gained a story (`GROW_SHARE`, `GROW_SQFT` in `work_events()`). Checked by hand on blocks 3609, 3616, 1425 and 3610; for example 3616003 went from 2,500 to 3,699 sq ft and from one story to two.
+16. **New parcels are mostly condo conversions, not new buildings.** A parcel whose lots all first appear after 2007 has three usual causes. On blocks 3609, 3616, 1425 and 3610, 13 new parcels split this way:
+    - **Older buildings turned into condos (8):** two or three condo units in a building from 1890–1910, often a TIC converting.
+    - **New buildings (2):** 2014 with 115 units, and 2025 with 15 units.
+    - **Commercial lots split or renumbered (3)**, on Mission St.
+
+    The summaries keep them apart (`condo_yr`, `newbldg_yr`, `remap_yr`; `kind` in `work_events()`). A new parcel is a new building when its year built is within 3 years of when it appears (`NEW_BUILT_YEARS`); else condo when its lots are condo units (property class `Z…`); else a split or renumbering.
 
 ## Values
 
-16. **Assessed, not market, value.** Prop 13 lets assessed value rise at most 2% a year until a sale or new construction, then resets it. Lots held a long time read far below market. We give land value per sq ft for all parcels and for those sold in the last 5 sale years, which are closer to market (city medians $163 and $533).
-17. **The spread is wide.** Assessed value per lot: 10th percentile $127K, median $819K, 90th percentile $3.1M; 18% under $250K, 7.6% under $100K, 1.3% under $50K. 71% of lots list one unit.
+17. **Assessed, not market, value.** Prop 13 lets assessed value rise at most 2% a year until a sale or new construction, then resets it. Lots held a long time read far below market. We give land value per sq ft for all parcels and for those sold in the last 5 sale years, which are closer to market (city medians $163 and $533).
+18. **The spread is wide.** Assessed value per lot: 10th percentile $127K, median $819K, 90th percentile $3.1M; 18% under $250K, 7.6% under $100K, 1.3% under $50K. 71% of lots list one unit.
 
 ## Homeowner's exemption
 
-18. **It's claimed, so it undercounts owners who live there.** We only ever give a share for a block or area with at least 10 home lots, rounded to the nearest 10%, and never for one lot.
+19. **It's claimed, so it undercounts owners who live there.** We only ever give a share for a block or area with at least 10 home lots, rounded to the nearest 10%, and never for one lot.
 
 ## Joining
 
-19. **Lots join to parcels cleanly.** Every lot on the roll finds its `mapblklot` in Parcels – Active and Retired, and 99.3% of parcels are in our parcels tiles.
-20. **Addresses are packed.** `property_location` packs the street number range, name, type and unit into fixed-width pieces; `address()` turns it into "2400–2402 Mission St".
+20. **Lots join to parcels cleanly.** Every lot on the roll finds its `mapblklot` in Parcels – Active and Retired, and 99.3% of parcels are in our parcels tiles.
+21. **Addresses are packed.** `property_location` packs the street number range, name, type and unit into fixed-width pieces; `address()` turns it into "2400–2402 Mission St".
 
 ## The download
 
-21. **It's big.** 3,934,467 rows for 2007–2025 (about 211,000 lots a year), 1.82 GB as CSV, 191 MB gzipped. The Assessor profile Action pulls it into R2; this sandbox can't reach DataSF.
+22. **It's big.** 3,934,467 rows for 2007–2025 (about 211,000 lots a year), 1.82 GB as CSV, 191 MB gzipped. The Assessor profile Action pulls it into R2; this sandbox can't reach DataSF.
