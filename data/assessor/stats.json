@@ -1,13 +1,13 @@
 {
- "built": "2026-12-16",
+ "built": "2026-12-18",
  "dataset": "wv5m-vpq2",
  "roll_years": [
   2007,
   2025
  ],
  "lots": 211547,
- "outlines": 154434,
- "outlines_in_tiles": 153414,
+ "parcels": 154434,
+ "parcels_in_tiles": 153414,
  "blocks": 5420,
  "min_homes": 10,
  "recent_years": 5,
