@@ -20,6 +20,10 @@ Each summary has:
 | `land_psf_recent`, `recent_sold` | the same, for outlines sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
 | `sales` | sales recorded, by year, for the last 10 years |
 | `nontaxable` | non-taxable lots (government, some nonprofits) |
+| `built_dec` | buildings by decade built: one per outline, the most common year built among its lots (`"1900": 64`). The roll often uses 1900 for "old" |
+| `sales_dec`, `sales_yr` | sales by decade, and by year for the last 20 years: each lot's, so every condo unit's sale counts. Before 2007 only each lot's latest sale is known, so older decades undercount; the last year or two run low because recording lags |
+| `adds_yr` | building work by year, last 20 years: outlines whose building grew by 10% and 200 sq ft or more, or gained a story, read year to year from 2008 |
+| `new_yr` | outlines whose lots all first appear after 2007, by that year: condo maps and splits, usually new buildings |
 | `hox_share` | share of home lots with a homeowner's exemption, to the nearest 10%. Only where there are at least 10 home lots, and never per lot. The exemption has to be claimed, so it undercounts owners who live there |
 
 The big files are in R2, served by the **sf-blocks-files** Worker (`https://sf-blocks-files.hubgit-534.workers.dev/`):
