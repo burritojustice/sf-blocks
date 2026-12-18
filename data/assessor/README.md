@@ -6,27 +6,28 @@ From the Assessor's secured property tax roll ([DataSF wv5m-vpq2](https://data.s
 - `areas.json`: by analysis neighborhood and supervisor district (from the roll's own columns), plus the whole city.
 - `stats.json`: when it was built, the roll years, counts, the fields in the lot tiles, and where the big files are.
 
+What we've learned about the roll (condos, sale dates, placeholder years and more) is in [DATA-NOTES.md](DATA-NOTES.md).
+
 Each summary has:
 
 | Field | What |
 |---|---|
 | `lots` | roll lots (each condo unit is a lot) |
-| `outlines` | parcel outlines (`mapblklot`) they make |
+| `parcels` | the pieces of land those lots are on (`mapblklot`): a condo building is one parcel with many lots. Called `outlines` before 2026-12-18; see [DATA-NOTES.md](DATA-NOTES.md) |
 | `res_lots` | lots used as homes (use code `SRES` or `MRES`) |
 | `units` | units the roll lists |
-| `built_median` | median year built of the homes; `built_pre1906` how many were built before 1906 |
-| `land_psf` | total assessed land value over total lot area, for taxable outlines with both (lot area is the outline measured on our parcels tiles) |
-| `land_psf_median`, `land_psf_recent_median` | the middle outline's land value per square foot, all and recent; a few very large lots can't pull these the way they pull the totals |
-| `land_psf_recent`, `recent_sold` | the same, for outlines sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
-| `sales` | sales recorded, by year, for the last 10 years |
+| `built_median` | median year built of the home lots; `built_pre1906` how many home lots were built before 1906 |
+| `land_psf` | total assessed land value over total lot area, for taxable parcels with both (lot area is the parcel measured on our parcels tiles) |
+| `land_psf_median`, `land_psf_recent_median` | the middle parcel's land value per square foot, all and recent; a few very large lots can't pull these the way they pull the totals |
+| `land_psf_recent`, `recent_sold` | the same, for parcels sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
 | `nontaxable` | non-taxable lots (government, some nonprofits) |
-| `built_dec` | buildings by decade built: one per outline, the most common year built among its lots (`"1900": 64`). The roll often uses 1900 for "old" |
-| `sales_dec`, `sales_yr` | sales by decade, and by year for the last 20 years: each lot's, so every condo unit's sale counts. Before 2007 only each lot's latest sale is known, so older decades undercount; the last year or two run low because recording lags |
-| `adds_yr` | building work by year, last 20 years: outlines whose building grew by 10% and 200 sq ft or more, or gained a story, read year to year from 2008 |
-| `new_yr` | outlines whose lots all first appear after 2007, by that year: condo maps and splits, usually new buildings |
+| `built_dec`, `built_yr` | buildings by decade built and by year built, all the way back: one per parcel, the most common year built among its lots (`"1900": 64`). The roll often uses 1900 for "old" |
+| `sales_yr` | sales by year, 2007 on: each lot's, so every condo unit's sale counts. The last year or two run low because recording lags |
+| `adds_yr` | building work by year, 2008 on: parcels whose building grew by 10% and 200 sq ft or more, or gained a story |
+| `new_yr` | parcels whose lots all first appear after 2007, by that year: condo maps and splits, usually new buildings |
 | `hox_share` | share of home lots with a homeowner's exemption, to the nearest 10%. Only where there are at least 10 home lots, and never per lot. The exemption has to be claimed, so it undercounts owners who live there |
 
 The big files are in R2, served by the **sf-blocks-files** Worker (`https://sf-blocks-files.hubgit-534.workers.dev/`):
 
-- `assessor/build/latest/assessor_lots.pmtiles`: layer `lots`, one feature per outline, with `use`, `cls` (property class), `yb`, `units`, `stories`, `bldg` and `lot` (sq ft), `land` and `impr` (assessed value), `lpsf` (land value per sq ft), `sold` (latest sale year), `n` (lots on the outline) and `ntax`, plus the outline's `landuse` and `parcelsactiveandretired_zoning_code` from our parcels tiles, so apps can filter by them.
-- `assessor/build/latest/blocks/<block>.json`: every lot on the block, every roll year. A field that never changed is one value; otherwise it's a list by year over the lot's `y` range. Also `addr` (cleaned from the roll's packed field) and `sales` (every sale date seen), and `m`, the outline it belongs to, when that isn't the lot itself.
+- `assessor/build/latest/assessor_lots.pmtiles`: layer `lots`, one feature per parcel, with `use`, `cls` (property class), `yb`, `units`, `stories`, `bldg` and `lot` (sq ft), `land` and `impr` (assessed value), `lpsf` (land value per sq ft), `sold` (latest sale year), `n` (lots on the parcel) and `ntax`, plus the parcel's `landuse` and `parcelsactiveandretired_zoning_code` from our parcels tiles, so apps can filter by them.
+- `assessor/build/latest/blocks/<block>.json`: every lot on the block, every roll year. A field that never changed is one value; otherwise it's a list by year over the lot's `y` range. Also `addr` (cleaned from the roll's packed field) and `sales` (every sale date seen), and `m`, the parcel it's on, when that isn't the lot itself.

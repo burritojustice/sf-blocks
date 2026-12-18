@@ -30,7 +30,6 @@ MIN_HOMES = 10              # residential lots a block needs before its homeowne
 RECENT = 5                  # sale years counted as "recent" for land value per square foot
 SQFT = 10.7639
 GROW_SHARE, GROW_SQFT = 0.10, 200    # building work: the building's area grew by 10% and 200 sq ft or more (or it gained a story)
-HIST_YEARS = 20             # sales and building work by year, over this many years
 
 
 def log(*a): print(*a, file=sys.stderr, flush=True)
@@ -124,7 +123,7 @@ def outline_areas():
 # ---------------------------------------------------------------- the build
 
 def work_events(lots, first_year, to_map):
-    """Building work on one block's outlines, from each lot's history: {outline: {'adds': [years], 'new': year}}.
+    """Building work on one block's parcels, from each lot's history: {parcel: {'adds': [years], 'new': year}}.
     lots: {blklot: (years, rows)}. An addition is a year the building's area grew (GROW_SHARE and GROW_SQFT) or it
     gained a story, read on the outline's own lot (else its first). New: every lot on the outline first appears after
     the first roll (a condo map or a split, usually a new building)."""
@@ -258,24 +257,24 @@ def main():
             tot[0] += land; tot[1] += area; per_all.append(land / area)
             if max((c['sold'] or 0) for c in cs) > last - RECENT:
                 rec[0] += land; rec[1] += area; rec[2] += 1; per_rec.append(land / area)
-        sales = Counter(y for c in group for y in c['sales'] if y > last - 10)
-        # histograms: buildings by decade built (one per outline: its lots' most common year), sales by decade and by
-        # year (each lot's, so every condo unit's sale counts; before the first roll only each lot's latest sale is
-        # known), and building work by year (additions; outlines first appearing)
-        ybs = [Counter(c['yb'] for c in cs if c['yb']).most_common(1) for cs in outl.values()]
-        all_sales = [y for c in group for y in c['sales']]
-        y0 = last - HIST_YEARS + 1
-        adds = Counter(y for m in outl for y in work.get(m, {}).get('adds', []) if y >= y0)
-        new = Counter(work[m]['new'] for m in outl if m in work and work[m].get('new', 0) >= y0)
-        o = {'lots': len(group), 'outlines': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
+        # histograms. Year built: one per parcel (its lots' most common year), by decade and by year, all the way back.
+        # Sales and building work only from the first roll on (2007): before it, the rolls hold just each lot's latest
+        # sale, and there's no year-to-year history to read work from. Sales count per lot, so every condo unit's
+        # sale counts; building work per parcel (additions; parcels first appearing). See DATA-NOTES.md.
+        ybs = [y[0][0] for y in (Counter(c['yb'] for c in cs if c['yb']).most_common(1) for cs in outl.values()) if y]
+        y0 = years[0]
+        all_sales = [y for c in group for y in c['sales'] if y >= y0]
+        adds = Counter(y for m in outl for y in work.get(m, {}).get('adds', []))
+        new = Counter(work[m]['new'] for m in outl if m in work and 'new' in work[m])
+        yr = lambda c: {str(y): n for y, n in sorted(c.items())}
+        o = {'lots': len(group), 'parcels': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
              'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
              'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
              'land_psf_median': round(statistics.median(per_all), 1) if per_all else None,
              'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
-             'recent_sold': rec[2], 'sales': dict(sorted(sales.items())), 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
-             'built_dec': decades(y[0][0] for y in ybs if y), 'sales_dec': decades(all_sales),
-             'sales_yr': {str(y): n for y, n in sorted(Counter(y for y in all_sales if y >= y0).items())},
-             'adds_yr': {str(y): n for y, n in sorted(adds.items())}, 'new_yr': {str(y): n for y, n in sorted(new.items())}}
+             'recent_sold': rec[2], 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
+             'built_dec': decades(ybs), 'built_yr': yr(Counter(ybs)), 'sales_yr': yr(Counter(all_sales)),
+             'adds_yr': yr(adds), 'new_yr': yr(new)}
         if n_res >= MIN_HOMES: o['hox_share'] = round(sum(1 for c in res if c['hox']) / n_res, 1)
         return {k: v for k, v in o.items() if v not in (None, {}, 0) or k in ('lots', 'hox_share')}
 
@@ -291,7 +290,7 @@ def main():
     area_out['city'] = summarize(list(cur.values()))
     (repo / 'areas.json').write_text(json.dumps(area_out, indent=1))
     stats = {'built': time.strftime('%Y-%m-%d'), 'dataset': 'wv5m-vpq2', 'roll_years': [years[0], last], 'lots': len(cur),
-             'outlines': len(by_m), 'outlines_in_tiles': sum(1 for m in by_m if m in areas), 'blocks': nblocks,
+             'parcels': len(by_m), 'parcels_in_tiles': sum(1 for m in by_m if m in areas), 'blocks': nblocks,
              'min_homes': MIN_HOMES, 'recent_years': RECENT,
              'fields': {'use': 'use code', 'cls': 'property class code', 'yb': 'year built (earliest on the outline)',
                         'units': 'units', 'stories': 'stories (most)', 'bldg': 'building sq ft', 'lot': 'lot sq ft (the outline measured on our parcels tiles; the roll\'s figure when the outline is missing)',
