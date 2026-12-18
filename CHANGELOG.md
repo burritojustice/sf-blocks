@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.18 (#247)
+- Assessor summaries (`blocks.json`, `areas.json`) add histograms: buildings by decade built, sales by decade and by year (last 20), and building work by year (additions and new lots). Needs an Assessor build run after merging.
+
 ## 2026.12.16.3 (#246)
 - Curbs: fix the page not loading ("NODE_COL is not defined"), from the week-table change; the corner colors are back.
 

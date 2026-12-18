@@ -1,1 +1,0 @@
-- Assessor summaries (`blocks.json`, `areas.json`) add histograms: buildings by decade built, sales by decade and by year (last 20), and building work by year (additions and new lots). Needs an Assessor build run after merging.
