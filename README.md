@@ -181,3 +181,7 @@ python3 scripts/match_polygons.py projects.geojson --no-intersections      # blo
 - Felt's text labels (`"felt:type": "Text"`) are skipped.
 
 Thresholds are flags: `--thin-m`, `--max-strip-m`, `--min-partial`, `--near-m`. Standard library only.
+
+## License
+
+The code here (scripts, pages and Workers) is under the [GNU Affero General Public License v3.0](LICENSE). The data keeps its sources' terms: city datasets from DataSF and other public agencies as they publish them, and anything from OpenStreetMap (`data/osm/`) under the [Open Database License](https://opendatacommons.org/licenses/odbl/) ("© OpenStreetMap contributors").
