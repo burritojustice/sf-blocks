@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.20.3 (#255)
+- Assessor blocks: median year built now counts each parcel once, so condo buildings (one lot per unit) no longer pull a block's year toward their own; adds `built_1900`, the parcels giving the 1900 placeholder.
+
 ## 2026.12.20.2 (#252)
 - Assessor summaries add each block's (and area's) median assessed value per parcel and the range of values and of land value per sq ft (`value_median`, `value_min` / `value_max`, `land_psf_min` / `land_psf_max`), for the assessor blocks map layer.
 
