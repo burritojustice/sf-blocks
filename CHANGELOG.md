@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.20 (#251)
+- Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
+
 ## 2026.12.18.2 (#248)
 - Assessor summaries: `outlines` is now `parcels` (the piece of land, `mapblklot`); sales and building work by year from 2007 only (`sales_yr`, `adds_yr`, `new_yr`), year built by decade and by year (`built_dec`, `built_yr`); `sales` (last 10 years) and `sales_dec` are gone.
 - `data/assessor/DATA-NOTES.md`: what we've learned about the Assessor's roll (condos, sale dates, placeholder years, building work).
