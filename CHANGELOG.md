@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.20.2 (#252)
+- Assessor summaries add each block's (and area's) median assessed value per parcel and the range of values and of land value per sq ft (`value_median`, `value_min` / `value_max`, `land_psf_min` / `land_psf_max`), for the assessor blocks map layer.
+
 ## 2026.12.20 (#251)
 - Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
 
