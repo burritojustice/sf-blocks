@@ -253,7 +253,6 @@ def main():
     def summarize(group):
         res = [c for c in group if c['use'] in RES_USE]
         n_res = len(res)
-        yb = [c['yb'] for c in res if c['yb']]
         # land value per square foot: taxable outlines with land value and area, all of them and those sold recently
         outl = defaultdict(list)
         for c in group: outl[c['m']].append(c)
@@ -278,7 +277,9 @@ def main():
         new = {k: Counter(work[m]['new'] for m in outl if m in work and work[m].get('kind') == k) for k in ('built', 'condo', 'remap')}
         yr = lambda c: {str(y): n for y, n in sorted(c.items())}
         o = {'lots': len(group), 'parcels': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
-             'built_median': int(statistics.median(yb)) if yb else None, 'built_pre1906': sum(1 for y in yb if y < 1906),
+             # year built per parcel (ybs), not per lot: counting each condo unit let one new building outvote a block
+             'built_median': int(statistics.median(ybs)) if ybs else None, 'built_pre1906': sum(1 for y in ybs if y < 1906),
+             'built_1900': sum(1 for y in ybs if y == 1900),
              'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
              'land_psf_median': round(statistics.median(per_all), 1) if per_all else None,
              'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
