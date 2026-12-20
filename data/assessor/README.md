@@ -21,6 +21,8 @@ Each summary has:
 | `land_psf_median`, `land_psf_recent_median` | the middle parcel's land value per square foot, all and recent; a few very large lots can't pull these the way they pull the totals |
 | `land_psf_recent`, `recent_sold` | the same, for parcels sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |
 | `nontaxable` | non-taxable lots (government, some nonprofits) |
+| `value_median`, `value_min`, `value_max` | assessed value (land + building) per taxable parcel, condo units added up: the median and the range |
+| `land_psf_min`, `land_psf_max` | the lowest and highest land value per sq ft among the block's taxable parcels |
 | `built_dec`, `built_yr` | buildings by decade built and by year built, all the way back: one per parcel, the most common year built among its lots (`"1900": 64`). The roll often uses 1900 for "old" |
 | `sales_yr` | sales by year, 2007 on: each lot's, so every condo unit's sale counts. The last year or two run low because recording lags |
 | `adds_yr` | building work by year, 2008 on: parcels whose building grew by 10% and 200 sq ft or more, or gained a story |

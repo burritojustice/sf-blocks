@@ -257,9 +257,11 @@ def main():
         # land value per square foot: taxable outlines with land value and area, all of them and those sold recently
         outl = defaultdict(list)
         for c in group: outl[c['m']].append(c)
-        tot = [0, 0]; rec = [0, 0, 0]; per_all, per_rec = [], []
+        tot = [0, 0]; rec = [0, 0, 0]; per_all, per_rec, vals = [], [], []
         for m, cs in outl.items():
             if all(c['status'] == 'N' for c in cs): continue
+            v = sum((c['land'] or 0) + (c['impr'] or 0) for c in cs)   # the parcel's assessed value, condo units added up
+            if v: vals.append(v)
             land, area = sum(c['land'] or 0 for c in cs), lot_area.get(m)
             if not land or not area: continue
             tot[0] += land; tot[1] += area; per_all.append(land / area)
@@ -280,6 +282,10 @@ def main():
              'land_psf': round(tot[0] / tot[1], 1) if tot[1] else None, 'land_psf_recent': round(rec[0] / rec[1], 1) if rec[1] else None,
              'land_psf_median': round(statistics.median(per_all), 1) if per_all else None,
              'land_psf_recent_median': round(statistics.median(per_rec), 1) if per_rec else None,
+             # assessed value per taxable parcel: the median and the range (for the map's "spread within a block")
+             'value_median': round(statistics.median(vals)) if vals else None,
+             'value_min': min(vals) if vals else None, 'value_max': max(vals) if vals else None,
+             'land_psf_min': round(min(per_all), 1) if per_all else None, 'land_psf_max': round(max(per_all), 1) if per_all else None,
              'recent_sold': rec[2], 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
              'built_dec': decades(ybs), 'built_yr': yr(Counter(ybs)), 'sales_yr': yr(Counter(all_sales)),
              'adds_yr': yr(adds), 'newbldg_yr': yr(new['built']), 'condo_yr': yr(new['condo']), 'remap_yr': yr(new['remap'])}
