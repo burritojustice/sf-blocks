@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.20.4 (#256)
+- Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
+
 ## 2026.12.20.3 (#255)
 - Assessor blocks: median year built now counts each parcel once, so condo buildings (one lot per unit) no longer pull a block's year toward their own; adds `built_1900`, the parcels giving the 1900 placeholder.
 
