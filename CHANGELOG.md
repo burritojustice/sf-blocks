@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.20.5 (#257)
+- Assessor blocks: total assessed value, land and structure (`value_total`, `land_total`, `impr_total`), medians per parcel of land, structure, homes, building area, stories, last sale year and lots per outline, and the most common use, so the map can color blocks in the same units as lots.
+
 ## 2026.12.20.4 (#256)
 - Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
 
