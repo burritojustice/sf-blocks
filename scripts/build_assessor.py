@@ -257,6 +257,19 @@ def main():
         outl = defaultdict(list)
         for c in group: outl[c['m']].append(c)
         tot = [0, 0]; rec = [0, 0, 0]; per_all, per_rec, vals = [], [], []
+        # per taxable parcel, condo units added up the way lots.csv does, so a block's median is in the same units as
+        # its lots on the map: land, structure, homes, stories, building area, lots on the outline, last sale year
+        pm = defaultdict(list)
+        for m, cs in outl.items():
+            if all(c['status'] == 'N' for c in cs): continue
+            for k in ('land', 'impr', 'units', 'bldg'):
+                v = sum(c[k] or 0 for c in cs)
+                if v: pm[k].append(v)
+            st = max((c['stories'] or 0) for c in cs)
+            if st: pm['stories'].append(st)
+            sold = max((c['sold'] or 0) for c in cs)
+            if sold: pm['sold'].append(sold)
+            pm['n'].append(len(cs))
         for m, cs in outl.items():
             if all(c['status'] == 'N' for c in cs): continue
             v = sum((c['land'] or 0) + (c['impr'] or 0) for c in cs)   # the parcel's assessed value, condo units added up
@@ -276,6 +289,9 @@ def main():
         adds = Counter(y for m in outl for y in work.get(m, {}).get('adds', []))
         new = {k: Counter(work[m]['new'] for m in outl if m in work and work[m].get('kind') == k) for k in ('built', 'condo', 'remap')}
         yr = lambda c: {str(y): n for y, n in sorted(c.items())}
+        # the most common use among the block's parcels (each parcel by its lots' most common use)
+        puse = Counter(Counter(c['use'] for c in cs if c['use']).most_common(1)[0][0] for cs in outl.values() if any(c['use'] for c in cs))
+        use_top = puse.most_common(1)[0][0] if puse else None
         o = {'lots': len(group), 'parcels': len(outl), 'res_lots': n_res, 'units': sum(c['units'] or 0 for c in group),
              # year built per parcel (ybs), not per lot: counting each condo unit let one new building outvote a block
              'built_median': int(statistics.median(ybs)) if ybs else None, 'built_pre1906': sum(1 for y in ybs if y < 1906),
@@ -286,6 +302,11 @@ def main():
              # assessed value per taxable parcel: the median and the range (for the map's "spread within a block")
              'value_median': round(statistics.median(vals)) if vals else None,
              'value_min': min(vals) if vals else None, 'value_max': max(vals) if vals else None,
+             **{f'{k}_median': round(statistics.median(v)) for k, v in pm.items() if v},
+             # the block's whole assessed value, every lot (exempt ones too: they're still assessed)
+             'land_total': sum(c['land'] or 0 for c in group), 'impr_total': sum(c['impr'] or 0 for c in group),
+             'value_total': sum((c['land'] or 0) + (c['impr'] or 0) for c in group),
+             'use_top': use_top,
              'land_psf_min': round(min(per_all), 1) if per_all else None, 'land_psf_max': round(max(per_all), 1) if per_all else None,
              'recent_sold': rec[2], 'nontaxable': sum(1 for c in group if c['status'] == 'N'),
              'built_dec': decades(ybs), 'built_yr': yr(Counter(ybs)), 'sales_yr': yr(Counter(all_sales)),
