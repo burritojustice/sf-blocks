@@ -16,7 +16,7 @@ Each summary has:
 | `parcels` | the pieces of land those lots are on (`mapblklot`): a condo building is one parcel with many lots. Called `outlines` before 2026-12-18; see [DATA-NOTES.md](DATA-NOTES.md) |
 | `res_lots` | lots used as homes (use code `SRES` or `MRES`) |
 | `units` | units the roll lists |
-| `built_median` | median year built of the home lots; `built_pre1906` how many home lots were built before 1906 |
+| `built_median` | median year built of the parcels (one year per parcel, so a condo building counts once); `built_pre1906` how many parcels were built before 1906; `built_1900` how many say exactly 1900, often a placeholder (DATA-NOTES 11) |
 | `land_psf` | total assessed land value over total lot area, for taxable parcels with both (lot area is the parcel measured on our parcels tiles) |
 | `land_psf_median`, `land_psf_recent_median` | the middle parcel's land value per square foot, all and recent; a few very large lots can't pull these the way they pull the totals |
 | `land_psf_recent`, `recent_sold` | the same, for parcels sold in the last 5 sale years, which are nearer market value (Prop 13 keeps the others near their last sale price); and how many there were |

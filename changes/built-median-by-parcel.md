@@ -1,0 +1,1 @@
+- Assessor blocks: median year built now counts each parcel once, so condo buildings (one lot per unit) no longer pull a block's year toward their own; adds `built_1900`, the parcels giving the 1900 placeholder.
