@@ -76,6 +76,11 @@ SOURCES = {
     # Updated often, so it stays GeoJSON (re-run this) until it settles; then it can be tiled.
     'sfcta_curbs': {'title': 'SFCTA curbs 2026 (partial, in progress, unofficial)', 'id': None, 'format': 'GeoJSON',
                     'url': None, 'also': [], 'path': 'data/uploads/SFCTA curbs 2026 partial.geojson'},
+    # v2026.12.22: the assessor blocks inside the area burned after the 1906 earthquake (DataSF ff3a-iqhv, built as
+    # the map layer data/tiles/fire_1906.geojson), with how much of each block burned. Not downloaded: built from
+    # that layer and data/boundaries/assessor_blocks.geojson (build_fire_blocks).
+    'fire_1906_blocks': {'title': 'Areas Damaged by Fire Following 1906 Earthquake: assessor blocks inside', 'id': None, 'format': 'GeoJSON',
+                         'url': 'https://data.sf.gov/d/ff3a-iqhv', 'also': [], 'path': 'data/tiles/fire_1906.geojson'},
     'health': {'title': 'Health Care Facilities', 'id': 'jhsu-2pka', 'format': 'CSV',
                'url': 'https://data.sf.gov/Health-and-Social-Services/Health-Care-Facilities/jhsu-2pka/about_data',
                'also': ['health']},
@@ -96,6 +101,9 @@ LAYER_INFO = {
                   'colors': {'1850–52': '#7048E8', '1853': '#E8590C', '1857': '#A61E4D'},
                   'roles': {'edge': '#4C8C2B', 'water': '#1971C2'}},
     'chart_1853': {'label': 'Names on the 1853 chart', 'category': 'kind', 'name': 'name'},
+    # burned: 'all' (90% or more of the block's area), 'most' (50–90%) or 'part' (5–50%); share is 0–1
+    'fire_1906_blocks': {'label': 'Blocks burned in 1906', 'category': 'burned', 'name': 'block_num',
+                         'colors': {'all': '#B0281A', 'most': '#E0632B', 'part': '#F2B05E'}},
     # draw 'water': apps paint it in the basemap's water color, just above the basemap's water and under its
     # roads, so land that was water then shows as water
     'shoreline_water': {'label': 'Water in the 1850s', 'category': 'survey', 'name': 'survey', 'draw': 'water',
@@ -359,6 +367,44 @@ def build_rpp_labels(p):
                 feats.append(feat({'type': 'Point', 'coordinates': pt},
                                   {'rppeligib': pr.get('rppeligib'), 'block_num': pr.get('block_num'), 'color': pr.get('color')}))
     write('rpp_labels', feats, p, None)
+
+
+FIRE_BANDS = ((0.9, 'all'), (0.5, 'most'), (0.05, 'part'))
+
+
+def build_fire_blocks(p):
+    """assessor blocks with at least 5% of their area inside the 1906 fire area: share and band. Area is measured
+    by sampling each block on a grid (about 400 points a block, at least one every 4 m), which is plenty for
+    bands of 5% and up and keeps this standard library only."""
+    fire = [f['geometry'] for f in json.loads(p.read_text())['features']]
+    polys = [poly for g in fire for poly in ([g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'])]
+    fb = [min(c[0] for poly in polys for c in poly[0]), min(c[1] for poly in polys for c in poly[0]),
+          max(c[0] for poly in polys for c in poly[0]), max(c[1] for poly in polys for c in poly[0])]
+    in_fire = lambda pt: any(_in_ring(pt, poly[0]) and not any(_in_ring(pt, h) for h in poly[1:]) for poly in polys)
+    blocks = json.loads((ROOT / 'data' / 'boundaries' / 'assessor_blocks.geojson').read_text())['features']
+    feats = []
+    for b in blocks:
+        g = b['geometry']
+        bp = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates']
+        xs = [c[0] for poly in bp for c in poly[0]]; ys = [c[1] for poly in bp for c in poly[0]]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        if x1 < fb[0] or x0 > fb[2] or y1 < fb[1] or y0 > fb[3]:
+            continue
+        w, h = (x1 - x0) * 88000, (y1 - y0) * 111000   # meters, near 37.8° N
+        step = max(min(w, h) / 20, (w * h / 400) ** 0.5, 0.5) if w and h else 1
+        nx, ny = max(1, int(w / step)), max(1, int(h / step))
+        inside = hit = 0
+        for i in range(nx):
+            for j in range(ny):
+                pt = (x0 + (i + 0.5) / nx * (x1 - x0), y0 + (j + 0.5) / ny * (y1 - y0))
+                if any(_in_ring(pt, poly[0]) and not any(_in_ring(pt, hl) for hl in poly[1:]) for poly in bp):
+                    inside += 1
+                    hit += in_fire(pt)
+        share = hit / inside if inside else 0
+        band = next((name for lo, name in FIRE_BANDS if share >= lo), None)
+        if band:
+            feats.append(feat(g, {'block_num': b['properties'].get('block_num'), 'share': round(share, 2), 'burned': band}))
+    write('fire_1906_blocks', feats, p, None)
 
 
 def build_muni(p):
@@ -1192,7 +1238,8 @@ def main():
     SRC.mkdir(exist_ok=True)
     jobs = {'muni': build_muni, 'bike': build_bike, 'schools': build_schools,
             'stations': build_stations, 'health': build_health, 'slow': build_slow, 'lands': build_lands,
-            'shoreline': build_shoreline, 'chart_1853': build_chart_1853, 'rpp_labels': build_rpp_labels, 'sfcta_curbs': build_sfcta_curbs}
+            'shoreline': build_shoreline, 'chart_1853': build_chart_1853, 'rpp_labels': build_rpp_labels, 'sfcta_curbs': build_sfcta_curbs,
+            'fire_1906_blocks': build_fire_blocks}
     for key, fn in jobs.items():
         if a.only and key not in a.only:
             continue

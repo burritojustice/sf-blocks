@@ -299,6 +299,37 @@
    "data_as_of": null
   },
   {
+   "id": "fire_1906_blocks",
+   "label": "Blocks burned in 1906",
+   "file": "fire_1906_blocks.geojson",
+   "format": "geojson",
+   "geometry": "Polygon",
+   "features": 566,
+   "bytes": 264125,
+   "fields": {
+    "block_num": "text",
+    "share": "number",
+    "burned": "text"
+   },
+   "category": "burned",
+   "name": "block_num",
+   "categories": {
+    "all": 497,
+    "part": 35,
+    "most": 34
+   },
+   "colors": {
+    "all": "#B0281A",
+    "most": "#E0632B",
+    "part": "#F2B05E"
+   },
+   "draw": null,
+   "title": "Areas Damaged by Fire Following 1906 Earthquake: assessor blocks inside",
+   "dataset": null,
+   "page": "https://data.sf.gov/d/ff3a-iqhv",
+   "data_as_of": null
+  },
+  {
    "id": "shoreline_water",
    "label": "Water in the 1850s",
    "file": "shoreline_water.geojson",
