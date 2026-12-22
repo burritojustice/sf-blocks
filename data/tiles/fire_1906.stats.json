@@ -1,0 +1,91 @@
+{
+ "id": "fire_1906",
+ "records": 1,
+ "built": "2026-12-22",
+ "fields": {
+  "fid_1906_f": {
+   "type": "number",
+   "n": 1,
+   "missing": 0,
+   "min": 0.0,
+   "max": 0.0,
+   "mean": 0.0,
+   "median": 0.0,
+   "std": 0,
+   "quantiles": {
+    "5": [
+     0.0
+    ],
+    "7": [
+     0.0
+    ],
+    "10": [
+     0.0
+    ]
+   }
+  },
+  "fid_export": {
+   "type": "number",
+   "n": 1,
+   "missing": 0,
+   "min": -1.0,
+   "max": -1.0,
+   "mean": -1.0,
+   "median": -1.0,
+   "std": 0,
+   "quantiles": {
+    "5": [
+     -1.0
+    ],
+    "7": [
+     -1.0
+    ],
+    "10": [
+     -1.0
+    ]
+   }
+  },
+  "id": {
+   "type": "number",
+   "n": 1,
+   "missing": 0,
+   "min": 0.0,
+   "max": 0.0,
+   "mean": 0.0,
+   "median": 0.0,
+   "std": 0,
+   "quantiles": {
+    "5": [
+     0.0
+    ],
+    "7": [
+     0.0
+    ],
+    "10": [
+     0.0
+    ]
+   }
+  },
+  "id_1": {
+   "type": "number",
+   "n": 1,
+   "missing": 0,
+   "min": 0.0,
+   "max": 0.0,
+   "mean": 0.0,
+   "median": 0.0,
+   "std": 0,
+   "quantiles": {
+    "5": [
+     0.0
+    ],
+    "7": [
+     0.0
+    ],
+    "10": [
+     0.0
+    ]
+   }
+  }
+ }
+}

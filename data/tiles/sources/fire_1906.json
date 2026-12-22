@@ -1,0 +1,20 @@
+{
+  "id": "fire_1906",
+  "label": "Burned in the fire after the 1906 earthquake",
+  "dataset": "ff3a-iqhv",
+  "page": "https://data.sf.gov/d/ff3a-iqhv",
+  "year": "1906",
+  "fields": {
+    "fid_1906_f": "num:fid_1906_f",
+    "fid_export": "num:fid_export",
+    "id": "num:id",
+    "id_1": "num:id_1",
+    "multigeom": "text:multigeom"
+  },
+  "categories": [],
+  "tiles": {
+    "minzoom": 15,
+    "maxzoom": 15
+  },
+  "format": "geojson"
+}
