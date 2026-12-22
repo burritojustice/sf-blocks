@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.22 (#258)
+- **Burned in the fire after the 1906 earthquake** (`fire_1906`): 1 features from 1 rows, 0.0 MB `fire_1906.geojson`; 0 rows outside the region or without a location. Data year: 1906.
+
 ## 2026.12.20.5 (#257)
 - Assessor blocks: total assessed value, land and structure (`value_total`, `land_total`, `impr_total`), medians per parcel of land, structure, homes, building area, stories, last sale year and lots per outline, and the most common use, so the map can color blocks in the same units as lots.
 

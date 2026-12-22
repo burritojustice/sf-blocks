@@ -1,1 +1,0 @@
-- **Burned in the fire after the 1906 earthquake** (`fire_1906`): 1 features from 1 rows, 0.0 MB `fire_1906.geojson`; 0 rows outside the region or without a location. Data year: 1906.
