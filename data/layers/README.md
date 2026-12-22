@@ -11,6 +11,7 @@ City layers that apps draw on the map (Block Party's Layers menu). Each is trimm
 | `bike.geojson` | lines | [MTA Bike Network Linear Features](https://data.sf.gov/Transportation/MTA-Bike-Network-Linear-Features/ygmz-vaxd/about_data) `ygmz-vaxd` | `sf_bike_lanes.geojson` |
 | `slow.geojson` | lines | [Slow Streets](https://data.sf.gov/Transportation/Slow-Streets/hkz3-itiu/about_data) `hkz3-itiu` | `Slow_Streets_20261012.geojson` |
 | `lands.geojson` | polygons | [City Lands](https://data.sf.gov/City-Infrastructure/City-Lands/gtnh-hgvs/about_data) `gtnh-hgvs` | `City_Lands_20261013.geojson` |
+| `fire_1906_blocks.geojson` | polygons | [Areas Damaged by Fire Following 1906 Earthquake](https://data.sf.gov/d/ff3a-iqhv) `ff3a-iqhv`, through the map layer `../tiles/fire_1906.geojson` | the assessor blocks in `../boundaries/assessor_blocks.geojson` with 5% or more of their area inside the burned area: `share` (0–1) and `burned` (`all` 90%+, `most` 50–90%, `part` 5–50%) |
 
 `index.json` lists them for apps (label, file, geometry, fields, the field to split by, source), in the same shape as `../tiles/index.json`.
 

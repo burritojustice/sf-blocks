@@ -21,3 +21,7 @@ Notes on the city datasets we build into `data/tiles/` and `data/facts/`: busine
 ## Layers keyed by street
 
 8. **Some datasets give one point per CNN**, not where the thing is (utility excavation permits). We draw each row as the street it's on (`geometry: {cnn}`; see ADDING-DATA.md).
+
+## Historic
+
+9. **The 1906 fire area is one outline with no fields that mean anything** (`fire_1906`, DataSF `ff3a-iqhv`: `fid_1906_f`, `fid_export`, `id`, `id_1`, `multigeom` are all 0 or −1, and the page names no source map or date of drawing). It covers about 4 square miles: Van Ness and Franklin on the west, 20th Street and Dolores in the Mission. We draw it as published; `../layers/fire_1906_blocks.geojson` measures it against today's assessor blocks, so a block that's half in the outline is a block the outline cuts, not a block that half burned. Blocks that didn't exist in 1906 (fill along the waterfront, Mission Bay) can show as burned when the line runs over them.
