@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.22.2 (#259, #260)
+- Curb rules refreshed from SFMTA's Digital Curb (2026-12-21): 11,687 of 11,734 rules in `data/curbs/policies.json`, for 366,059 zones. The full pull is in R2 (`sf-blocks-raw/curbs/2026-12-21/`).
+- Curb facts by street side and assessor block, and the curb census by area, from the 2026-12-21 curb pull.
+
 ## 2026.12.22 (#258)
 - **Burned in the fire after the 1906 earthquake** (`fire_1906`): 1 features from 1 rows, 0.0 MB `fire_1906.geojson`; 0 rows outside the region or without a location. Data year: 1906.
 
