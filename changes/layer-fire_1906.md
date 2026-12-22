@@ -1,2 +1,1 @@
 - **Burned in the fire after the 1906 earthquake** (`fire_1906`): 1 features from 1 rows, 0.0 MB `fire_1906.geojson`; 0 rows outside the region or without a location. Data year: 1906.
-- Blocks burned in 1906 (`data/layers/fire_1906_blocks.geojson`): the 566 assessor blocks with 5% or more of their area inside the 1906 fire area (497 all, 34 most, 35 part), built by `build_layers.py` from the new map layer.
