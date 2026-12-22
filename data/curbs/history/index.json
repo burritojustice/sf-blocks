@@ -16,6 +16,14 @@
    "gone": 10,
    "changed_kind": 3850,
    "changed_rules": 1350
+  },
+  {
+   "pulled": "2026-12-21",
+   "since": "2026-12-15",
+   "new": 32,
+   "gone": 20,
+   "changed_kind": 35,
+   "changed_rules": 551
   }
  ]
 }
