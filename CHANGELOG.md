@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.23.2 (#262)
+- Lot tiles: each parcel gets `num`, its street number from the roll (`1177–1179`; a condo building's most common), so apps can label lots by address.
+
 ## 2026.12.23 (#261)
 - Assessor summaries by assessor block and area, from the roll pulled 2026-12-15 (#233).
 
