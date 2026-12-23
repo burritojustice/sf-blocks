@@ -26,6 +26,7 @@ import build_facts as bf                            # noqa: E402  (PMTiles and v
 
 PARCEL_TILES = ROOT / 'data' / 'Land_Use_with_Active_Parcel_Information.pmtiles'
 RES_USE = {'SRES', 'MRES'}
+HOME_USE = 'SRES'   # one home per roll lot: a house or a condo unit (apartment buildings and flats are MRES)
 MIN_HOMES = 10              # residential lots a block needs before its homeowner's exemption share is shown
 RECENT = 5                  # sale years counted as "recent" for land value per square foot
 SQFT = 10.7639
@@ -289,6 +290,12 @@ def main():
             tot[0] += land; tot[1] += area; per_all.append(land / area)
             if max((c['sold'] or 0) for c in cs) > last - RECENT:
                 rec[0] += land; rec[1] += area; rec[2] += 1; per_rec.append(land / area)
+        # homes only: a value per home (each condo unit on its own, not added up by parcel), and land per sq ft for
+        # parcels that are all homes. For the map's spread, which shops and apartment buildings otherwise stretch.
+        homes = [(c['land'] or 0) + (c['impr'] or 0) for c in group if c['use'] == HOME_USE and c['status'] != 'N']
+        homes = [v for v in homes if v]
+        home_psf = [sum(c['land'] or 0 for c in cs) / lot_area[m] for m, cs in outl.items()
+                    if lot_area.get(m) and all(c['use'] == HOME_USE and c['status'] != 'N' for c in cs) and any(c['land'] for c in cs)]
         # histograms. Year built: one per parcel (its lots' most common year), by decade and by year, all the way back.
         # Sales and building work only from the first roll on (2007): before it, the rolls hold just each lot's latest
         # sale, and there's no year-to-year history to read work from. Sales count per lot, so every condo unit's
@@ -312,6 +319,10 @@ def main():
              # assessed value per taxable parcel: the median and the range (for the map's "spread within a block")
              'value_median': round(statistics.median(vals)) if vals else None,
              'value_min': min(vals) if vals else None, 'value_max': max(vals) if vals else None,
+             'homes': len(homes), 'home_value_median': round(statistics.median(homes)) if homes else None,
+             'home_value_min': min(homes) if len(homes) > 1 else None, 'home_value_max': max(homes) if len(homes) > 1 else None,
+             'home_land_psf_min': round(min(home_psf), 1) if len(home_psf) > 1 else None,
+             'home_land_psf_max': round(max(home_psf), 1) if len(home_psf) > 1 else None,
              **{f'{k}_median': round(statistics.median(v)) for k, v in pm.items() if v},
              # the block's whole assessed value, every lot (exempt ones too: they're still assessed)
              'land_total': sum(c['land'] or 0 for c in group), 'impr_total': sum(c['impr'] or 0 for c in group),
