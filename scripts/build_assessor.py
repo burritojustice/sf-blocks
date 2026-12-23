@@ -62,6 +62,14 @@ def address(raw):
     return ' '.join(x for x in (nums, name.title(), (kind or '').title(), f'#{unit}' if unit else '') if x)
 
 
+def street_num(raw):
+    """'1179 1177 CHURCH ST0000' → '1177–1179'; '' when the roll has no number. For the lot labels on the map."""
+    m = ADDR.match(' '.join((raw or '').split()))
+    if not m: return ''
+    a, b = m.group(1).lstrip('0'), m.group(2).lstrip('0')
+    return '–'.join(sorted({a, b} - {''}, key=lambda x: (len(x), x)))
+
+
 def lot_fields(r, last):
     """One roll row → the fields we keep (None for empty, which isn't stored)."""
     land, impr = whole(r.get('assessed_land_value')), whole(r.get('assessed_improvement_value'))
@@ -219,7 +227,7 @@ def main():
                 c = rows[-1]
                 c.update(m=m, blk=blk, hood=r.get('analysis_neighborhood') or '', sup=r.get('supervisor_district') or '',
                          hox=(num(r.get('homeowner_exemption_value')) or 0) > 0, sold=int(sales[-1][:4]) if sales else None,
-                         sales=[int(s[:4]) for s in sales])
+                         sales=[int(s[:4]) for s in sales], num=street_num(r.get('property_location')))
                 cur[p] = c
         work.update(work_events(hist, years[0], to_map))
         (out / 'blocks' / f'{blk}.json').write_text(json.dumps({'block': blk, 'years': [years[0], last], 'lots': rec}, separators=(',', ':')))
@@ -230,7 +238,8 @@ def main():
     # ---- the latest roll by outline: condo units and other lots sharing an outline added up
     by_m = defaultdict(list)
     for p, c in cur.items(): by_m[c['m']].append(c)
-    cols = ['mapblklot', 'use', 'cls', 'yb', 'units', 'stories', 'bldg', 'lot', 'land', 'impr', 'lpsf', 'sold', 'n', 'ntax']
+    # num: the outline's street number (its lots' most common; a condo building's units share one), for labels
+    cols = ['mapblklot', 'use', 'cls', 'yb', 'units', 'stories', 'bldg', 'lot', 'land', 'impr', 'lpsf', 'sold', 'n', 'ntax', 'num']
     lot_area = {}
     with open(out / 'lots.csv', 'w', newline='') as f:
         w = csv.writer(f); w.writerow(cols)
@@ -243,10 +252,11 @@ def main():
             yb = [c['yb'] for c in cs if c['yb']]
             uses, clss = Counter(c['use'] for c in cs if c['use']), Counter(c['cls'] for c in cs if c['cls'])
             ntax = all(c['status'] == 'N' for c in cs)
+            nums = Counter(c['num'] for c in cs if c.get('num'))
             w.writerow([m, uses.most_common(1)[0][0] if uses else '', clss.most_common(1)[0][0] if clss else '', min(yb) if yb else '',
                         s('units'), max((c['stories'] or 0) for c in cs) or '', s('bldg'), area or '', land or '',
                         s('impr'), round(land / area) if land and area else '', max((c['sold'] or 0) for c in cs) or '',
-                        len(cs), 1 if ntax else ''])
+                        len(cs), 1 if ntax else '', nums.most_common(1)[0][0] if nums else ''])
     log(f'{len(by_m):,} outlines in lots.csv; {sum(1 for m in by_m if m in areas):,} of them in our tiles')
 
     # ---- summaries by assessor block and by area

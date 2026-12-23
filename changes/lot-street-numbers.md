@@ -1,0 +1,1 @@
+- Lot tiles: each parcel gets `num`, its street number from the roll (`1177–1179`; a condo building's most common), so apps can label lots by address.
