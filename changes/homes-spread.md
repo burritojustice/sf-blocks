@@ -1,0 +1,1 @@
+- Assessor summaries: the spread for homes only (`homes`, `home_value_min` / `median` / `max`, `home_land_psf_min` / `max`): houses and condo units, each on its own. Shows after the next Assessor build.
