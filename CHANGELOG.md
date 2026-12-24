@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.12.24 (#265)
+- Assessor summaries: the spread for homes only (`homes`, `home_value_min` / `median` / `max`, `home_land_psf_min` / `max`): houses and condo units, each on its own. Shows after the next Assessor build.
+
 ## 2026.12.23.2 (#262)
 - Lot tiles: each parcel gets `num`, its street number from the roll (`1177–1179`; a condo building's most common), so apps can label lots by address.
 
